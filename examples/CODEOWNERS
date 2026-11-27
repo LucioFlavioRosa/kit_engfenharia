@@ -11,6 +11,7 @@
 
 /.github/                @sua-org/lideres-portfolio
 /azure-pipelines.yml     @sua-org/lideres-portfolio
+/quality-gates.toml      @sua-org/lideres-portfolio
 /pyproject.toml          @sua-org/lideres-portfolio
 /requirements*.txt       @sua-org/lideres-portfolio
 /vulture_whitelist.py    @sua-org/lideres-portfolio

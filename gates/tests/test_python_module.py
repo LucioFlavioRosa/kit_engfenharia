@@ -1,28 +1,21 @@
-"""Cenarios de regressao dos gates.
+"""Cenarios do modulo Python: nucleo + lint, arquitetura e sem-uso.
 
 Cada teste monta um projeto de exemplo em um repositorio git temporario, aplica uma
 mudanca em uma branch e confere que o gate certo, e so ele, acusa o problema.
-Rode antes de publicar uma versao do kit:  pytest gates/tests -q
 """
 from __future__ import annotations
 
-import os
-import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
-
-SCRIPT = Path(__file__).resolve().parents[1] / "run_gates.py"
-CI_VARIABLES = ("GITHUB_ACTIONS", "GITHUB_BASE_REF", "GITHUB_STEP_SUMMARY",
-                "TF_BUILD", "SYSTEM_PULLREQUEST_TARGETBRANCH", "AGENT_TEMPDIRECTORY")
+from helpers import append, commit, failed, git, make_repo, run_gates, write
 
 CUSTOMERS = '''def display_name(first: str, last: str) -> str:
     return f"{first.strip()} {last.strip()}".strip()
 '''
 
 PROJECT = {
+    "quality-gates.toml": 'profile = "python"\n',
     "pyproject.toml": '''[project]
 name = "sample"
 version = "0.1.0"
@@ -102,26 +95,6 @@ def test_initials():
 '''
 
 
-def git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True)
-
-
-def write(repo: Path, relative: str, content: str) -> None:
-    path = repo / relative
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
-
-
-def append(repo: Path, relative: str, content: str) -> None:
-    with open(repo / relative, "a") as handle:
-        handle.write(content)
-
-
-def commit(repo: Path, message: str) -> None:
-    git(repo, "add", "-A")
-    git(repo, "commit", "-q", "--allow-empty", "-m", message)
-
-
 def use_in_main(repo: Path, function: str, call: str) -> None:
     """Chama a funcao nova a partir do ponto de entrada, para ela contar como usada."""
     main = repo / "app/main.py"
@@ -155,38 +128,9 @@ def add_classify(repo: Path, branches: int) -> None:
     write(repo, "tests/test_classify.py", CLASSIFY_TEST)
 
 
-def run_gates(repo: Path, *args: str, env: dict | None = None):
-    """Commita o que mudou e roda os gates. Devolve (codigo de saida, {gate: status}, saida)."""
-    commit(repo, "mudanca do PR")
-    clean = {k: v for k, v in os.environ.items() if k not in CI_VARIABLES}
-    proc = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=repo, text=True,
-                          capture_output=True, env={**clean, **(env or {})})
-    output = proc.stdout + proc.stderr
-    statuses = {name: status for status, name in
-                re.findall(r"^\[(PASSOU|FALHOU|AVISO)\] (\S+)$", output, re.M)}
-    return proc.returncode, statuses, output
-
-
-def failed(statuses: dict) -> set[str]:
-    return {name for name, status in statuses.items() if status == "FALHOU"}
-
-
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    """Projeto de exemplo na branch `pr`, com `main` publicada em um remoto local."""
-    project = tmp_path / "project"
-    for relative, content in PROJECT.items():
-        write(project, relative, content)
-    git(project, "init", "-q", "-b", "main")
-    git(project, "config", "user.email", "kit@example.com")
-    git(project, "config", "user.name", "kit")
-    commit(project, "base")
-    remote = tmp_path / "remote.git"
-    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
-    git(project, "remote", "add", "origin", str(remote))
-    git(project, "push", "-q", "-u", "origin", "main")
-    git(project, "checkout", "-q", "-b", "pr")
-    return project
+    return make_repo(tmp_path, PROJECT)
 
 
 def test_clean_change_passes(repo):
@@ -338,9 +282,3 @@ def test_missing_base_is_a_setup_error(repo):
     assert code == 2
     assert statuses == {}
     assert "Ambiente incompleto" in output
-
-
-def test_reusable_workflow_points_to_this_version():
-    version = re.search(r'^VERSION = "(.+)"$', SCRIPT.read_text(), re.M).group(1)
-    workflow = (SCRIPT.parents[1] / ".github/workflows/quality-gates.yml").read_text()
-    assert f"/gates@v{version}\n" in workflow
