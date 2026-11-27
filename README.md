@@ -91,7 +91,7 @@ conta como sem uso; no front, os testes contam como uso.
 | `gates/action.yml` | Action do GitHub que instala e roda os gates |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `gates/azure-steps.yml` | Template de steps do Azure Pipelines |
-| `gates/tests/` | Suíte de regressão do kit (47 cenários) |
+| `gates/tests/` | Suíte de regressão do kit (57 cenários) |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
 | `examples/` | Arquivos que cada projeto copia |
 
@@ -142,8 +142,9 @@ Comum às duas plataformas:
   - copie `examples/dependency-cruiser.example.cjs` para a raiz como
     `.dependency-cruiser.cjs` e ajuste as pastas;
   - crie no `package.json` um script `test:coverage` que rode os testes e grave a
-    cobertura em `coverage/lcov.info` (há exemplos para vitest e jest no arquivo de
-    configuração);
+    cobertura em `coverage/lcov.info`, listando todos os arquivos de produção (há
+    exemplos para vitest e jest no arquivo de configuração; o motivo está em
+    "Calibrar o gate de testes");
   - no pipeline, informe `npm ci` como comando de instalação.
 - Nos dois módulos, o gate de arquitetura falha enquanto as regras não forem
   declaradas: a estrutura inicial precisa estar escrita.
@@ -208,6 +209,7 @@ No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo
 | `test_command` | pytest no Python, `npm run test:coverage` no front | Comando que roda os testes e gera o relatório de cobertura |
 | `coverage_report` | arquivo temporário no Python, `coverage/lcov.info` no front | Onde o comando grava o relatório (Cobertura, JaCoCo, Clover ou LCOV) |
 | `diff_coverage_min` | `70` | % mínimo de cobertura das linhas alteradas |
+| `diff_coverage_include` | nenhum: vale o repositório todo | Padrões das pastas onde esse mínimo é cobrado. Linha alterada fora delas não entra na conta |
 | `complexity_limit` | `15` | Linha a partir da qual a complexidade não pode nascer nem piorar |
 | `manifests` | os mais comuns de cada linguagem | Arquivos de dependência que geram aviso quando mudam |
 | `duplication_ignore` | arquivos de teste, no front | Arquivos fora do gate de duplicação. No front os testes ficam ao lado do código, e bloco repetido em teste é comum |
@@ -215,7 +217,53 @@ No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, tasks | Só Python: decoradores que contam como uso para o gate sem-uso |
 
 No `test_command`, `{coverage_report}`, `{source}`, `{tests}` e `{python}` são trocados
-pelos valores correspondentes.
+pelos valores correspondentes. `{changed_files}` é trocado pelos arquivos que o PR
+alterou (ver abaixo).
+
+### Calibrar o gate de testes
+
+As duas calibragens abaixo são opcionais. Sem elas, o gate roda o comando de teste como
+está escrito e cobra o mínimo de cobertura em todas as linhas alteradas.
+
+**Cobrar a cobertura só onde a regra mora.** Em front é comum a regra ficar em pastas
+de lógica, com teste, e a tela só montar. Um mínimo único bloquearia quase todo PR de
+tela. Declare as pastas onde o mínimo vale:
+
+```toml
+diff_coverage_include = ["src/dominio/**", "src/api/**"]
+```
+
+- `**` atravessa subpastas.
+- O resultado do gate passa a mostrar onde a cobertura foi cobrada.
+- Um padrão que não casa com nenhum arquivo é erro de configuração (código 2). Assim um
+  erro de digitação não desliga o gate em silêncio.
+- Os testes continuam rodando e continuam bloqueando se quebrarem, em qualquer pasta.
+
+**Rodar só os testes ligados ao PR.** Quando a suíte inteira é lenta e já roda em outro
+job do pipeline, o comando de teste pode receber os arquivos alterados. Com Vitest:
+
+```toml
+test_command = 'npx vitest related {changed_files} --run --coverage --coverage.reporter=lcov "--coverage.include=src/**/*.{ts,tsx}"'
+```
+
+- `{changed_files}` vira a lista dos arquivos que o PR criou ou alterou, com o caminho a
+  partir da raiz do repositório.
+- Se o PR só apagou arquivos, o comando não roda e o gate passa.
+- Quem escolhe os testes é a ferramenta do projeto, pelos imports. No Vitest, mudança no
+  `package.json` ou na configuração roda a suíte inteira.
+- Este modo não substitui a suíte inteira: mantenha-a em outro job.
+
+**O relatório de cobertura precisa listar todo arquivo de produção.** O gate só enxerga
+os arquivos que aparecem no relatório. Vitest e Jest, por padrão, listam só os arquivos
+que algum teste carregou: um arquivo novo sem nenhum teste fica fora do relatório e
+passa pelo gate. Isso vale com ou sem as calibragens acima. Peça a lista completa no
+comando de teste, com `--coverage.include` no Vitest ou `--collectCoverageFrom` no Jest.
+No módulo Python não é preciso fazer nada: o comando padrão já lista tudo.
+
+Limite conhecido: quando algum teste lê um arquivo de produção como texto (por exemplo
+`import.meta.glob` com `?raw`, comum em teste de arquitetura), o Vitest registra o
+arquivo como carregado e sem linhas medidas. Um arquivo novo nessa situação fica fora da
+conta mesmo com a lista completa, se esse teste rodar.
 
 Falso positivo do gate sem-uso (código chamado por reflexão ou por framework): no
 Python, registre o nome em `vulture_whitelist.py` na raiz do projeto; no front, declare
@@ -291,13 +339,16 @@ suíte dizer o que mudou de comportamento.
 
 Testado localmente:
 
-- A suíte de regressão (47 cenários):
+- A suíte de regressão (57 cenários):
   - módulo Python: PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
     problema antigo em arquivo tocado não bloqueia;
   - módulo de front, em um projeto TypeScript: o mesmo, incluindo o mínimo de lint
     quando o projeto desliga a regra e a linha de base de arquitetura;
   - núcleo sozinho, em um projeto JavaScript: os quatro gates funcionam sem módulo, com
     cobertura em LCOV;
+  - calibragens do gate de testes: cobertura cobrada só nas pastas declaradas; padrão
+    errado vira erro de configuração; `{changed_files}` roda só o que o PR tocou; sem as
+    duas opções, o resultado é o de antes;
   - detecção da branch de destino com as variáveis do GitHub Actions e do Azure
     Pipelines; erros de configuração; versão do workflow coerente com a do pacote.
 - Instalação em ambiente virtual novo a partir de `pip install ./gates`, como faz o CI
@@ -312,8 +363,12 @@ Não testado, porque depende das plataformas reais:
   obrigatório no Azure Repos.
 - O módulo de front rodou localmente em um projeto real de React com Vite e Vitest
   (cerca de 380 arquivos). Foi esse teste que mostrou a necessidade de cobrar só o que
-  é novo no lint e de registrar as violações de arquitetura existentes. Não há teste
-  com Next, Vue, Angular ou Svelte.
+  é novo no lint, de registrar as violações de arquitetura existentes e das duas
+  calibragens do gate de testes. Não há teste com Next, Vue, Angular ou Svelte.
+- O Jest não foi executado: a opção `--collectCoverageFrom` citada nos exemplos vem da
+  documentação dele.
+- `{changed_files}` no Windows com centenas de arquivos alterados: o shell do Windows
+  limita a linha de comando a 8.191 caracteres. No CI em Linux o limite é muito maior.
 - O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas
   suportam Java e C#, mas não há cenário na suíte para elas.
 

@@ -4,9 +4,13 @@
 profile = "typescript"    # `javascript` e um nome alternativo para o mesmo modulo
 
 # Convencao do modulo: o package.json do projeto tem um script `test:coverage` que roda
-# os testes e grava a cobertura em LCOV em coverage/lcov.info. Exemplos:
-#   vitest:  "test:coverage": "vitest run --coverage --coverage.reporter=lcov"
-#   jest:    "test:coverage": "jest --coverage --coverageReporters=lcov"
+# os testes e grava a cobertura em LCOV em coverage/lcov.info.
+#
+# O relatorio precisa listar TODO arquivo de producao, e nao so os que algum teste
+# carregou. Sem isso, um arquivo novo sem nenhum teste fica fora do relatorio e passa
+# pelo gate. E a opcao --coverage.include (vitest) ou --collectCoverageFrom (jest):
+#   vitest:  "test:coverage": "vitest run --coverage --coverage.reporter=lcov \"--coverage.include=src/**/*.{ts,tsx}\""
+#   jest:    "test:coverage": "jest --coverage --coverageReporters=lcov \"--collectCoverageFrom=src/**/*.{ts,tsx}\""
 #
 # Tudo abaixo e opcional; os valores mostrados sao os padroes do modulo.
 # source = "src"                              # pasta do codigo de producao
@@ -14,3 +18,14 @@ profile = "typescript"    # `javascript` e um nome alternativo para o mesmo modu
 # coverage_report = "coverage/lcov.info"
 # diff_coverage_min = 70                      # % minimo de cobertura das linhas alteradas no PR
 # complexity_limit = 15                       # acima disso, funcao nao pode nascer nem piorar
+
+# --- Calibragens opcionais. Sem elas, nada muda no comportamento acima. ---
+
+# Cobrar a cobertura minima so nas pastas onde a regra mora (as telas ficam de fora).
+# `**` atravessa subpastas. Padrao que nao casa com nenhum arquivo e erro de configuracao.
+# diff_coverage_include = ["src/dominio/**", "src/api/**"]
+
+# Rodar so os testes ligados aos arquivos que o PR alterou, em vez da suite inteira.
+# {changed_files} vira a lista desses arquivos. Use quando a suite inteira ja roda em
+# outro job do pipeline: este modo nao a substitui.
+# test_command = 'npx vitest related {changed_files} --run --coverage --coverage.reporter=lcov "--coverage.include=src/**/*.{ts,tsx}"'

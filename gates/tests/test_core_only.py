@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from helpers import failed, make_repo, run_gates, write
+from helpers import append, failed, git, make_repo, run_gates, write
 
 CORE_GATES = {"testes", "duplicacao", "complexidade", "dependencias"}
 
@@ -159,3 +159,182 @@ def test_changed_dependency_file_only_warns(repo):
     assert code == 0, output
     assert statuses["dependencias"] == "AVISO"
     assert 'package.json: + "left-pad": "1.3.0"' in output
+
+
+# --- diff_coverage_include: a cobertura minima vale so nas pastas escolhidas ---
+
+# Corpos longos e diferentes entre si: sem teste, derrubam a cobertura das linhas
+# alteradas do PR; iguais, cairiam no gate de duplicacao.
+TAX = '''function tax(value) {
+  let rate = 0.05;
+  if (value > 100) {
+    rate = 0.1;
+  }
+  if (value > 1000) {
+    rate = 0.2;
+  }
+  if (value > 10000) {
+    rate = 0.3;
+  }
+  let due = value * rate;
+  if (due > 5000) {
+    due = 5000;
+  }
+  const rounded = Math.round(due * 100) / 100;
+  return rounded;
+}
+
+module.exports = { tax };
+'''
+BANNER = '''function banner(name, unread) {
+  const parts = [];
+  parts.push("Ola");
+  parts.push(name.trim());
+  const plural = unread === 1 ? "mensagem" : "mensagens";
+  const suffix = unread > 0 ? `voce tem ${unread} ${plural}` : "nada novo";
+  const text = `${parts.join(", ")}: ${suffix}`;
+  const limit = 60;
+  const clipped = text.length > limit ? `${text.slice(0, limit)}...` : text;
+  const words = clipped.split(" ");
+  const first = words.shift();
+  const rest = words.join(" ");
+  const shout = unread > 10;
+  const head = shout ? first.toUpperCase() : first;
+  return `${head} ${rest}`;
+}
+
+module.exports = { banner };
+'''
+
+
+def add_logic_and_page(repo: Path, tested: str) -> None:
+    """O PR cria uma regra (src/domain) e uma tela (src/pages). So `tested` ganha teste de verdade.
+
+    O outro arquivo e carregado pelo teste, mas a funcao dele nunca e chamada: aparece
+    no relatorio de cobertura com as linhas novas descobertas.
+    """
+    write(repo, "src/domain/tax.js", TAX)
+    write(repo, "src/pages/banner.js", BANNER)
+    calls = {"domain": "assert.strictEqual(tax(100000), 5000);",
+             "pages": 'assert.strictEqual(banner(" Ana ", 2), "Ola, Ana: voce tem 2 mensagens");'}
+    write(repo, "test/new.test.js", f'''const test = require("node:test");
+const assert = require("node:assert");
+const {{ tax }} = require("../src/domain/tax.js");
+const {{ banner }} = require("../src/pages/banner.js");
+
+test("novo", () => {{
+  assert.ok(tax && banner);
+  {calls[tested]}
+}});
+''')
+
+
+def test_without_the_option_untested_code_fails_in_any_folder(repo):
+    add_logic_and_page(repo, tested="domain")
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "src/pages/banner.js" in output
+    assert "cobertura cobrada so em" not in output
+
+
+def test_coverage_scope_lets_untested_code_pass_outside_the_folders(repo):
+    add_logic_and_page(repo, tested="domain")
+    append(repo, "quality-gates.toml", 'diff_coverage_include = ["src/domain/**"]\n')
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["testes"] == "PASSOU", output
+    assert "cobertura cobrada so em: src/domain/**" in output
+
+
+def test_coverage_scope_still_fails_untested_code_inside_the_folders(repo):
+    add_logic_and_page(repo, tested="pages")
+    append(repo, "quality-gates.toml", 'diff_coverage_include = "src/domain/**"\n')  # texto simples tambem vale
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "src/domain/tax.js" in output
+    assert "src/pages/banner.js" not in output
+    assert "cobertura cobrada so em: src/domain/**" in output
+
+
+def test_coverage_scope_pattern_that_matches_nothing_is_a_setup_error(repo):
+    append(repo, "quality-gates.toml", 'diff_coverage_include = ["src/domian/**"]\n')
+    code, _, output = run_gates(repo)
+    assert code == 2, output
+    assert "'src/domian/**' nao casa com nenhum arquivo" in output
+
+
+def test_coverage_scope_with_the_wrong_type_is_a_setup_error(repo):
+    append(repo, "quality-gates.toml", "diff_coverage_include = 70\n")
+    code, _, output = run_gates(repo)
+    assert code == 2, output
+    assert "deve ser uma lista de padroes" in output
+
+
+def test_empty_coverage_scope_behaves_as_if_it_was_not_declared(repo):
+    add_logic_and_page(repo, tested="domain")
+    append(repo, "quality-gates.toml", "diff_coverage_include = []\n")
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "cobertura cobrada so em" not in output
+
+
+# --- {changed_files}: o comando de teste recebe os arquivos alterados ---
+
+NODE_TEST = "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info"
+ALWAYS_FAILS = '''const test = require("node:test");
+const assert = require("node:assert");
+
+test("teste que ninguem deveria rodar neste PR", () => {
+  assert.fail("rodou a suite inteira");
+});
+'''
+
+
+@pytest.fixture
+def related_repo(tmp_path: Path) -> Path:
+    """Projeto cujo comando roda so os arquivos alterados, com um teste quebrado na base."""
+    config = f'source = "src"\ntest_command = "{NODE_TEST} {{changed_files}}"\ncoverage_report = "lcov.info"\n'
+    return make_repo(tmp_path, {**PROJECT, "quality-gates.toml": config, "test/unrelated.test.js": ALWAYS_FAILS})
+
+
+def test_changed_files_placeholder_runs_only_what_the_pr_touched(related_repo):
+    write(related_repo, "src/customers.js", CUSTOMERS + INITIALS + "\nmodule.exports = { displayName, initials };\n")
+    write(related_repo, "test/initials com espaco.test.js", '''const test = require("node:test");
+const assert = require("node:assert");
+const { initials } = require("../src/customers.js");
+
+test("initials", () => {
+  assert.strictEqual(initials("ana", "lima"), "AL");
+});
+''')
+    code, statuses, output = run_gates(related_repo)
+    assert code == 0, output  # o teste quebrado da base nao foi tocado, entao nao rodou
+    assert set(statuses.values()) == {"PASSOU"}, output
+
+
+def test_changed_files_placeholder_still_demands_coverage(related_repo):
+    write(related_repo, "src/customers.js", CUSTOMERS + INITIALS + "\nmodule.exports = { displayName, initials };\n")
+    code, statuses, output = run_gates(related_repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "cobertura das linhas alteradas abaixo de 70%" in output
+
+
+def test_changed_files_placeholder_with_no_file_left_skips_the_command(related_repo):
+    git(related_repo, "rm", "-q", "test/unrelated.test.js")
+    code, statuses, output = run_gates(related_repo)
+    assert code == 0, output
+    assert statuses["testes"] == "PASSOU", output
+    assert "o comando de teste nao rodou" in output
+
+
+def test_without_the_placeholder_the_whole_suite_runs(related_repo):
+    write(related_repo, "quality-gates.toml",
+          f'source = "src"\ntest_command = "{NODE_TEST}"\ncoverage_report = "lcov.info"\n')
+    code, statuses, output = run_gates(related_repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "testes falharam" in output  # o teste quebrado da base rodou junto

@@ -5,10 +5,11 @@ configuracao (quality-gates.toml) ou dos padroes do modulo de linguagem.
 """
 from __future__ import annotations
 
+import glob
 import subprocess
 import sys
 
-from .common import CONFIG_FILE, Context, Result, file_at, npx, quote, run, tool
+from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, quote, run, tool
 
 JSCPD = "jscpd@5.4.3"
 
@@ -27,16 +28,37 @@ HINTS = {
 }
 
 
+def coverage_scope(ctx: Context) -> list[str]:
+    """Padroes de `diff_coverage_include`. Lista vazia: a cobertura vale no repositorio todo."""
+    declared = ctx.config.get("diff_coverage_include") or []
+    patterns = [declared] if isinstance(declared, str) else declared
+    if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
+        raise SetupError(f"`diff_coverage_include` em {CONFIG_FILE} deve ser uma lista de padroes, "
+                         'como ["src/dominio/**"].')
+    for pattern in patterns:
+        # um padrao que nao casa com nada (erro de digitacao) desligaria o gate em silencio
+        if next(glob.iglob(pattern, root_dir=ctx.root, recursive=True), None) is None:
+            raise SetupError(f"`diff_coverage_include` em {CONFIG_FILE}: o padrao '{pattern}' nao "
+                             "casa com nenhum arquivo do repositorio.")
+    return patterns
+
+
 def gate_tests(ctx: Context) -> Result:
     """Roda o comando de teste do projeto e exige cobertura nas linhas alteradas."""
     command = ctx.config.get("test_command")
     if not command:
         return "FALHOU", [f"`test_command` nao declarado em {CONFIG_FILE}."]
+    scope = coverage_scope(ctx)
     declared = ctx.config.get("coverage_report")
     report = ctx.root / declared if declared else ctx.tmp / "coverage.xml"
     report.unlink(missing_ok=True)  # um relatorio antigo nao pode valer por este PR
     values = {"python": quote(sys.executable), "coverage_report": quote(str(report)),
               "source": ctx.config["source"], "tests": ctx.config.get("tests", "")}
+    if "{changed_files}" in command:  # o projeto escolheu rodar so os testes ligados ao PR
+        files = sorted(f for f in ctx.changed if (ctx.root / f).is_file())
+        if not files:
+            return "PASSOU", ["nenhum arquivo alterado existe na branch: o comando de teste nao rodou."]
+        values["changed_files"] = " ".join(quote(f) for f in files)
     for key, value in values.items():
         command = command.replace("{" + key + "}", value)
     proc = subprocess.run(command, shell=True, text=True, capture_output=True)
@@ -46,13 +68,18 @@ def gate_tests(ctx: Context) -> Result:
         return "FALHOU", [f"o comando de teste nao gerou o relatorio de cobertura em {report}."]
 
     minimum = ctx.config["diff_coverage_min"]
-    proc = run([tool("diff-cover"), str(report), "--compare-branch", ctx.merge_base,
-                "--fail-under", str(minimum)])
+    cmd = [tool("diff-cover"), str(report), "--compare-branch", ctx.merge_base,
+           "--fail-under", str(minimum)]
+    where = []
+    if scope:
+        cmd += ["--include", *scope]
+        where = [f"cobertura cobrada so em: {', '.join(scope)}"]
+    proc = run(cmd)
     detail = [line for line in proc.stdout.splitlines() if line.strip() and not set(line) <= {"-"}]
     if proc.returncode != 0:
-        return "FALHOU", [f"cobertura das linhas alteradas abaixo de {minimum}%:",
+        return "FALHOU", [f"cobertura das linhas alteradas abaixo de {minimum}%:", *where,
                           *detail, *proc.stderr.strip().splitlines()[-3:]]
-    return "PASSOU", [line for line in detail if line.startswith(("Coverage", "No lines"))]
+    return "PASSOU", [*where, *[line for line in detail if line.startswith(("Coverage", "No lines"))]]
 
 
 def gate_duplication(ctx: Context) -> Result:
