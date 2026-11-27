@@ -1,0 +1,17 @@
+# Para projetos em linguagens sem modulo no kit: roda so o nucleo
+# (testes e cobertura das linhas alteradas, duplicacao, complexidade, dependencias).
+# Copie para a raiz do repositorio do projeto como quality-gates.toml.
+
+source = "src"            # obrigatorio: pasta do codigo de producao
+
+# Obrigatorio: o comando que roda os testes e gera um relatorio de cobertura.
+# Formatos aceitos: Cobertura, JaCoCo, Clover (XML) ou LCOV.
+# Este exemplo e o de um projeto JavaScript com o test runner do Node, que e o cenario
+# coberto pela suite do kit.
+test_command = "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info"
+coverage_report = "lcov.info"     # onde o comando grava o relatorio
+
+# Opcionais, com os padroes do nucleo:
+# diff_coverage_min = 70
+# complexity_limit = 15
+# manifests = ["package.json"]    # arquivos de dependencia que geram aviso quando mudam

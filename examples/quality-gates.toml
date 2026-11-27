@@ -1,0 +1,10 @@
+# Copie para a raiz do repositorio do projeto como quality-gates.toml.
+# Este arquivo diz ao kit qual modulo de linguagem usar e ajusta os limites.
+
+profile = "python"        # modulo de linguagem: acrescenta lint, arquitetura e sem-uso
+
+# Tudo abaixo e opcional; os valores mostrados sao os padroes do modulo Python.
+# source = "app"            # pasta do codigo de producao
+# tests = "tests"           # pasta dos testes
+# diff_coverage_min = 70    # % minimo de cobertura das linhas alteradas no PR
+# complexity_limit = 15     # acima disso, funcao nao pode nascer nem piorar
