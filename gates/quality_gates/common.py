@@ -49,7 +49,20 @@ class Context:
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, text=True, capture_output=True, **kw)
+    # UTF-8 fixo: o padrao do Windows estragaria nomes de arquivo com acento
+    return subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", **kw)
+
+
+def show_real_paths_in_git() -> None:
+    """Faz o git devolver os nomes de arquivo como eles sao.
+
+    Por padrao ele poe entre aspas e escapa os nomes com acento, e o arquivo deixaria de
+    ser reconhecido pelos gates. Vale tambem para as ferramentas que chamam o git.
+    """
+    count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+    os.environ[f"GIT_CONFIG_KEY_{count}"] = "core.quotepath"
+    os.environ[f"GIT_CONFIG_VALUE_{count}"] = "off"
+    os.environ["GIT_CONFIG_COUNT"] = str(count + 1)
 
 
 def tool(name: str) -> str:

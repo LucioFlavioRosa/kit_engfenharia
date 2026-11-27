@@ -6,9 +6,10 @@ profile = "typescript"    # `javascript` e um nome alternativo para o mesmo modu
 # Convencao do modulo: o package.json do projeto tem um script `test:coverage` que roda
 # os testes e grava a cobertura em LCOV em coverage/lcov.info.
 #
-# O relatorio precisa listar TODO arquivo de producao, e nao so os que algum teste
-# carregou. Sem isso, um arquivo novo sem nenhum teste fica fora do relatorio e passa
-# pelo gate. E a opcao --coverage.include (vitest) ou --collectCoverageFrom (jest):
+# Peca ao runner para listar TODO arquivo de producao no relatorio, e nao so os que
+# algum teste carregou: assim o gate mostra as linhas exatas de um arquivo novo sem
+# teste. Sem isso ele ainda acusa o arquivo, mas por uma contagem aproximada.
+# E a opcao --coverage.include (vitest) ou --collectCoverageFrom (jest):
 #   vitest:  "test:coverage": "vitest run --coverage --coverage.reporter=lcov \"--coverage.include=src/**/*.{ts,tsx}\""
 #   jest:    "test:coverage": "jest --coverage --coverageReporters=lcov \"--collectCoverageFrom=src/**/*.{ts,tsx}\""
 #

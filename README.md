@@ -91,7 +91,7 @@ conta como sem uso; no front, os testes contam como uso.
 | `gates/action.yml` | Action do GitHub que instala e roda os gates |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `gates/azure-steps.yml` | Template de steps do Azure Pipelines |
-| `gates/tests/` | Suíte de regressão do kit (57 cenários) |
+| `gates/tests/` | Suíte de regressão do kit (66 cenários) |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
 | `examples/` | Arquivos que cada projeto copia |
 
@@ -213,6 +213,7 @@ No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo
 | `complexity_limit` | `15` | Linha a partir da qual a complexidade não pode nascer nem piorar |
 | `manifests` | os mais comuns de cada linguagem | Arquivos de dependência que geram aviso quando mudam |
 | `duplication_ignore` | arquivos de teste, no front | Arquivos fora do gate de duplicação. No front os testes ficam ao lado do código, e bloco repetido em teste é comum |
+| `test_files` | nomes usuais: `*.test.*`, `*.spec.*`, `*_test.*`, `test_*.py`, `*Test.java`, `__tests__/` | Como reconhecer arquivo de teste. Ele não é cobrado por ficar fora do relatório de cobertura |
 | `tests` | `tests` | Só Python: pasta dos testes |
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, tasks | Só Python: decoradores que contam como uso para o gate sem-uso |
 
@@ -253,22 +254,17 @@ test_command = 'npx vitest related {changed_files} --run --coverage --coverage.r
   `package.json` ou na configuração roda a suíte inteira.
 - Este modo não substitui a suíte inteira: mantenha-a em outro job.
 
-**O relatório de cobertura precisa listar todo arquivo de produção.** O gate só enxerga
-os arquivos que aparecem no relatório. Vitest e Jest, por padrão, listam só os arquivos
-que algum teste carregou: um arquivo novo sem nenhum teste fica fora do relatório e
-passa pelo gate. Isso vale com ou sem as calibragens acima. Peça a lista completa no
-comando de teste, com `--coverage.include` no Vitest ou `--collectCoverageFrom` no Jest.
-No módulo Python não é preciso fazer nada: o comando padrão já lista tudo.
+**Arquivo que nenhum teste executa.** Vitest e Jest, por padrão, só põem no relatório
+de cobertura os arquivos que algum teste carregou. Para um arquivo novo sem teste não
+passar despercebido, o gate confere os arquivos alterados que têm função em linha nova:
+se o relatório não mede nenhuma linha do arquivo, as linhas novas dentro de função
+contam como sem cobertura, junto com o resto do PR. Vale com ou sem as calibragens.
 
-Limite conhecido: quando algum teste lê um arquivo de produção como texto (por exemplo
-`import.meta.glob` com `?raw`, comum em teste de arquitetura), o Vitest registra o
-arquivo como carregado e sem linhas medidas. Um arquivo novo nessa situação fica fora da
-conta mesmo com a lista completa, se esse teste rodar.
-
-Falso positivo do gate sem-uso (código chamado por reflexão ou por framework): no
-Python, registre o nome em `vulture_whitelist.py` na raiz do projeto; no front, declare
-o ponto de entrada em um `knip.json`. Os dois arquivos ficam sob revisor obrigatório de
-propósito.
+- Arquivos de teste ficam fora dessa conferência (chave `test_files`).
+- Pedir a lista completa de arquivos no comando de teste continua recomendado, com
+  `--coverage.include` no Vitest ou `--collectCoverageFrom` no Jest: o resultado passa a
+  mostrar as linhas exatas, em vez de uma contagem aproximada.
+- No módulo Python o comando padrão já lista tudo.
 
 ## 3. Rodar na máquina (pessoa ou agente)
 
@@ -282,7 +278,8 @@ quality-gates --base origin/develop
 ```
 
 Precisa de Python 3.11+, Node.js (o gate de duplicação roda o jscpd via `npx`) e do
-histórico do git. Mudanças ainda não commitadas entram na comparação. A primeira linha
+histórico do git. Mudanças ainda não commitadas entram na comparação, inclusive arquivo
+novo. A primeira linha
 da saída mostra a versão do kit e o módulo em uso. Para atualizar depois de uma versão
 nova, repita o mesmo `pip install`. Códigos de saída: 0 passou, 1 algum gate falhou,
 2 ambiente incompleto.
@@ -339,7 +336,7 @@ suíte dizer o que mudou de comportamento.
 
 Testado localmente:
 
-- A suíte de regressão (57 cenários):
+- A suíte de regressão (66 cenários):
   - módulo Python: PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
     problema antigo em arquivo tocado não bloqueia;
   - módulo de front, em um projeto TypeScript: o mesmo, incluindo o mínimo de lint
@@ -347,8 +344,11 @@ Testado localmente:
   - núcleo sozinho, em um projeto JavaScript: os quatro gates funcionam sem módulo, com
     cobertura em LCOV;
   - calibragens do gate de testes: cobertura cobrada só nas pastas declaradas; padrão
-    errado vira erro de configuração; `{changed_files}` roda só o que o PR tocou; sem as
-    duas opções, o resultado é o de antes;
+    errado vira erro de configuração; `{changed_files}` roda só o que o PR tocou;
+  - arquivo novo que nenhum teste executa conta como sem cobertura, esteja fora do
+    relatório ou dentro dele sem linhas; comentário em arquivo medido e arquivo de teste
+    não são acusados; arquivo novo ainda não commitado entra na conta; arquivo com
+    acento no nome é enxergado;
   - detecção da branch de destino com as variáveis do GitHub Actions e do Azure
     Pipelines; erros de configuração; versão do workflow coerente com a do pacote.
 - Instalação em ambiente virtual novo a partir de `pip install ./gates`, como faz o CI
@@ -369,6 +369,7 @@ Não testado, porque depende das plataformas reais:
   documentação dele.
 - `{changed_files}` no Windows com centenas de arquivos alterados: o shell do Windows
   limita a linha de comando a 8.191 caracteres. No CI em Linux o limite é muito maior.
+- Nomes de arquivo com acento no Windows: a suíte roda em Linux.
 - O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas
   suportam Java e C#, mas não há cenário na suíte para elas.
 

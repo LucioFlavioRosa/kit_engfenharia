@@ -338,3 +338,147 @@ def test_without_the_placeholder_the_whole_suite_runs(related_repo):
     assert code == 1
     assert failed(statuses) == {"testes"}, output
     assert "testes falharam" in output  # o teste quebrado da base rodou junto
+
+
+# --- arquivo com funcao nova que nenhum teste executa ---
+
+HALF = "function half(value) {\n  return value / 2;\n}\n\nmodule.exports = { half };\n"
+
+
+def test_new_file_that_no_test_loads_counts_as_uncovered(repo):
+    write(repo, "src/domain/tax.js", TAX)  # ninguem importa: o runner nem o poe no relatorio
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "src/domain/tax.js (0%): nenhum teste executa este arquivo" in output
+
+
+def test_unloaded_file_is_weighed_with_the_rest_of_the_pr(repo):
+    add_logic_and_page(repo, tested="domain")
+    write(repo, "test/banner.test.js", '''const test = require("node:test");
+const assert = require("node:assert");
+const { banner } = require("../src/pages/banner.js");
+
+test("banner", () => {
+  assert.strictEqual(banner(" Ana ", 2), "Ola, Ana: voce tem 2 mensagens");
+});
+''')
+    write(repo, "src/domain/half.js", HALF)  # pequeno e sem teste, no meio de muita linha coberta
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["testes"] == "PASSOU", output
+    assert "src/domain/half.js (0%): nenhum teste executa este arquivo; 3 linha(s)" in output
+
+
+def test_new_file_outside_the_coverage_scope_is_not_charged(repo):
+    write(repo, "src/domain/half.js", HALF)
+    write(repo, "src/pages/banner.js", BANNER)  # tela sem teste, fora das pastas cobradas
+    append(repo, "quality-gates.toml", 'diff_coverage_include = ["src/domain/**"]\n')
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "src/domain/half.js (0%)" in output
+    assert "src/pages/banner.js" not in output
+
+
+# Relatorio fixo, para reproduzir o que alguns runners gravam: o arquivo aparece no
+# relatorio sem nenhuma linha medida (caso de quem le o fonte como texto em um teste).
+FIXED_REPORT = '''TN:
+SF:src/orders.js
+DA:2,1
+DA:3,1
+DA:4,1
+LF:3
+LH:3
+end_of_record
+TN:
+SF:src/domain/tax.js
+LF:0
+LH:0
+end_of_record
+'''
+
+
+@pytest.fixture
+def fixed_repo(tmp_path: Path) -> Path:
+    copy = "import shutil; shutil.copy('fixed.info', 'lcov.info')"
+    config = f'source = "src"\ntest_command = "{{python}} -c \\"{copy}\\""\ncoverage_report = "lcov.info"\n'
+    return make_repo(tmp_path, {**PROJECT, "quality-gates.toml": config, "fixed.info": FIXED_REPORT})
+
+
+def test_file_listed_in_the_report_without_any_line_counts_as_uncovered(fixed_repo):
+    write(fixed_repo, "src/domain/tax.js", TAX)
+    code, statuses, output = run_gates(fixed_repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "src/domain/tax.js (0%): nenhum teste executa este arquivo" in output
+
+
+def test_comment_inside_a_function_of_a_measured_file_is_not_flagged(fixed_repo):
+    changed = PROJECT["src/orders.js"].replace("    total += price;", "    // soma o item\n    total += price;")
+    write(fixed_repo, "src/orders.js", changed)
+    code, statuses, output = run_gates(fixed_repo)
+    assert code == 0, output
+    assert statuses["testes"] == "PASSOU", output
+    assert "nenhum teste executa" not in output
+
+
+def test_test_file_next_to_the_code_is_not_flagged(fixed_repo):
+    write(fixed_repo, "src/orders.test.js", '''const test = require("node:test");
+
+test("exemplo", () => {
+  const total = 1 + 1;
+  return total;
+});
+''')
+    code, statuses, output = run_gates(fixed_repo)
+    assert code == 0, output
+    assert "nenhum teste executa" not in output
+
+
+# --- arquivo novo ainda nao commitado ---
+
+def test_new_file_not_committed_yet_counts_for_coverage(repo):
+    add_logic_and_page(repo, tested="domain")
+    code, statuses, output = run_gates(repo, commit_first=False)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "src/pages/banner.js" in output
+
+
+# --- nome de arquivo com acento ---
+
+def test_file_with_accent_in_the_name_is_seen_by_the_complexity_gate(repo):
+    branches = "".join(f"  if (score < {(i + 1) * 5}) {{\n    return 'faixa-{i}';\n  }}\n" for i in range(17))
+    write(repo, "src/classificação.js",
+          f"function classify(score) {{\n{branches}  return 'topo';\n}}\n\nmodule.exports = {{ classify }};\n")
+    write(repo, "test/classify.test.js", '''const test = require("node:test");
+const assert = require("node:assert");
+const { classify } = require("../src/classificação.js");
+
+test("classify", () => {
+  for (let score = 0; score < 120; score += 5) {
+    assert.ok(classify(score));
+  }
+});
+''')
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"complexidade"}, output
+    assert "src/classificação.js: classify nasceu com complexidade 18" in output
+
+
+def test_file_with_accent_in_the_name_is_seen_by_the_tests_gate(repo):
+    write(repo, "src/cobrança.js", TAX)
+    write(repo, "test/tax.test.js", '''const test = require("node:test");
+const assert = require("node:assert");
+const { tax } = require("../src/cobrança.js");
+
+test("carrega sem exercitar", () => {
+  assert.ok(tax);
+});
+''')
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "src/cobrança.js" in output

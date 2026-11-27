@@ -17,8 +17,9 @@ coverage_report = "lcov.info"     # onde o comando grava o relatorio
 # manifests = ["package.json"]    # arquivos de dependencia que geram aviso quando mudam
 # diff_coverage_include = ["src/dominio/**"]   # cobertura minima so nestas pastas
 
-# O relatorio de cobertura precisa listar todo arquivo de producao, inclusive os que
-# nenhum teste carrega: arquivo fora do relatorio nao entra na conta do gate.
+# Arquivo alterado com funcao nova e nenhuma linha medida no relatorio de cobertura
+# conta como sem cobertura. Os arquivos de teste ficam fora dessa conferencia:
+# test_files = ["*.test.*", "*.spec.*"]        # padrao: os nomes usuais de cada linguagem
 #
 # No test_command, {changed_files} vira a lista dos arquivos que o PR alterou. Serve para
 # rodar so os testes ligados ao PR, quando a ferramenta de teste da linguagem sabe fazer isso.

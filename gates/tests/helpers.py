@@ -50,9 +50,14 @@ def make_repo(tmp_path: Path, files: dict[str, str]) -> Path:
     return project
 
 
-def run_gates(repo: Path, *args: str, env: dict | None = None):
-    """Commita o que mudou e roda os gates. Devolve (codigo de saida, {gate: status}, saida)."""
-    commit(repo, "mudanca do PR")
+def run_gates(repo: Path, *args: str, env: dict | None = None, commit_first: bool = True):
+    """Commita o que mudou e roda os gates. Devolve (codigo de saida, {gate: status}, saida).
+
+    Com commit_first=False a mudanca fica so na pasta de trabalho, como na maquina de quem
+    ainda nao commitou.
+    """
+    if commit_first:
+        commit(repo, "mudanca do PR")
     clean = {k: v for k, v in os.environ.items() if k not in CI_VARIABLES}
     # o codigo desta copia do kit vem antes de qualquer versao instalada
     clean["PYTHONPATH"] = str(GATES_DIR) + os.pathsep + clean.get("PYTHONPATH", "")

@@ -21,7 +21,8 @@ from types import ModuleType
 import tomllib
 
 from . import VERSION, core, profiles
-from .common import CONFIG_FILE, Context, SetupError, changed_files, git, resolve_base
+from .common import (CONFIG_FILE, Context, SetupError, changed_files, git, resolve_base,
+                     show_real_paths_in_git)
 
 # Ordem em que os gates aparecem no resultado. Gates fora da lista vao para o fim.
 ORDER = ["lint", "testes", "arquitetura", "duplicacao", "complexidade", "sem-uso", "dependencias"]
@@ -70,6 +71,7 @@ def main() -> int:
     parser.add_argument("--base", help="ref da branch de destino (padrao: detecta no CI, senao origin/main)")
     args = parser.parse_args()
 
+    show_real_paths_in_git()
     root = Path(git("rev-parse", "--show-toplevel").strip())
     os.chdir(root)
     config, profile = load_config(root)

@@ -266,8 +266,10 @@ def test_file_nobody_imports_fails_unused(repo):
 ''')
     code, statuses, output = run_gates(repo)
     assert code == 1
-    assert failed(statuses) == {"sem-uso"}, output
+    # ninguem importa, nem os testes: alem de sem uso, o arquivo nao tem cobertura
+    assert failed(statuses) == {"sem-uso", "testes"}, output
     assert "src/features/customers/orphan.ts: arquivo que ninguem importa" in output
+    assert "src/features/customers/orphan.ts (0%): nenhum teste executa este arquivo" in output
 
 
 def test_new_dependency_only_warns(repo):
