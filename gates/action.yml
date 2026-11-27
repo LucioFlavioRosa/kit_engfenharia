@@ -1,0 +1,35 @@
+name: Gates de qualidade
+description: Instala e roda os gates de qualidade do kit de engenharia no repositorio ja baixado (com historico completo).
+
+inputs:
+  python-version:
+    description: Versao do Python do projeto.
+    default: "3.12"
+  install-command:
+    description: Comando que instala as dependencias do projeto.
+    default: pip install -r requirements.txt
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - uses: actions/setup-node@v7 # o gate de duplicacao usa o jscpd via npx
+      with:
+        node-version: "22"
+
+    - name: Instalar dependencias do projeto
+      shell: bash
+      env:
+        INSTALL_COMMAND: ${{ inputs.install-command }}
+      run: eval "$INSTALL_COMMAND"
+
+    - name: Instalar os gates
+      shell: bash
+      run: pip install "$GITHUB_ACTION_PATH"
+
+    - name: Gates de qualidade
+      shell: bash
+      run: quality-gates

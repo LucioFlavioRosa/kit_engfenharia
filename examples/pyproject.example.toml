@@ -1,0 +1,26 @@
+# Copie estes blocos para o pyproject.toml do projeto e ajuste os nomes dos pacotes.
+
+# --- Limites dos gates (todos opcionais; estes sao os padroes) ----------------
+[tool.quality_gates]
+source = "app"            # pasta do codigo de producao
+tests = "tests"           # pasta dos testes
+diff_coverage_min = 70    # % minimo de cobertura das linhas alteradas no PR
+complexity_limit = 15     # acima disso, funcao nao pode nascer nem piorar
+
+# --- Arquitetura: a estrutura inicial escrita como regra ----------------------
+# O gate de arquitetura falha se este bloco nao existir.
+[tool.importlinter]
+root_package = "app"
+
+# Cada funcionalidade e independente: orders nao importa customers e vice-versa.
+# O que for comum vai para app.shared.
+[[tool.importlinter.contracts]]
+name = "Funcionalidades nao importam umas das outras"
+type = "independence"
+modules = ["app.features.*"]
+
+# Dependencia so desce: main > features > shared.
+[[tool.importlinter.contracts]]
+name = "Camadas: main > features > shared"
+type = "layers"
+layers = ["app.main", "app.features", "app.shared"]

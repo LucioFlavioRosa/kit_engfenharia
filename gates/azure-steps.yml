@@ -1,0 +1,40 @@
+# Template de steps do Azure Pipelines. O pipeline do projeto declara este repositorio
+# como recurso com o nome `kit` e inclui:
+#   - template: gates/azure-steps.yml@kit
+# Veja examples/azure-pipelines.yml.
+
+parameters:
+  - name: pythonVersion
+    type: string
+    default: "3.12"
+  - name: installCommand
+    type: string
+    default: pip install -r requirements.txt
+
+steps:
+  - checkout: self
+    path: s/project
+    fetchDepth: 0 # os gates comparam com o ponto em que a branch saiu da base
+    persistCredentials: true # permite buscar a branch de destino se ela nao vier no checkout
+
+  - checkout: kit # o script dos gates, na versao indicada em `ref` pelo projeto
+    path: s/gates-kit
+
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: ${{ parameters.pythonVersion }}
+
+  - task: UseNode@1 # o gate de duplicacao usa o jscpd via npx
+    inputs:
+      version: "22.x"
+
+  - script: ${{ parameters.installCommand }}
+    displayName: Instalar dependencias do projeto
+    workingDirectory: $(Pipeline.Workspace)/s/project
+
+  - script: pip install "$(Pipeline.Workspace)/s/gates-kit/gates"
+    displayName: Instalar os gates
+
+  - script: quality-gates
+    displayName: Gates de qualidade
+    workingDirectory: $(Pipeline.Workspace)/s/project

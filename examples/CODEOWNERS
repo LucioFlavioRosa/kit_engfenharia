@@ -1,0 +1,16 @@
+# Copie para .github/CODEOWNERS no repositorio do projeto (GitHub).
+# No Azure Repos, o equivalente e a politica "Automatically included reviewers" com
+# estes mesmos caminhos (veja o README do kit).
+#
+# Quem precisa aprovar mudancas nos limites dos gates, nos contratos de arquitetura,
+# na chamada do pipeline e nas dependencias. Sem isso, o mesmo PR que falha em um
+# gate pode afrouxar o gate.
+#
+# Troque @sua-org/lideres-portfolio pelo time real e ative, na protecao da branch main,
+# "Require review from Code Owners".
+
+/.github/                @sua-org/lideres-portfolio
+/azure-pipelines.yml     @sua-org/lideres-portfolio
+/pyproject.toml          @sua-org/lideres-portfolio
+/requirements*.txt       @sua-org/lideres-portfolio
+/vulture_whitelist.py    @sua-org/lideres-portfolio

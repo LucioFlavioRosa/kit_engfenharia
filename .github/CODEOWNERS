@@ -1,0 +1,4 @@
+# Toda mudanca no kit atinge todos os projetos: exige aprovacao do dono do kit.
+# Ative "Require review from Code Owners" na branch main. Quando o kit for para uma
+# organizacao, troque o usuario por um time (por exemplo, os Lideres de Portfolio).
+*    @LucioFlavioRosa
