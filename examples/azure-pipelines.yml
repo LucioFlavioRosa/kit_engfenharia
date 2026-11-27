@@ -1,0 +1,32 @@
+# Copie para azure-pipelines.yml no repositorio do projeto e crie um pipeline apontando
+# para ele. Os gates vem do kit de engenharia (GitHub), na versao indicada em `ref`.
+#
+# Codigo no Azure Repos: o gatilho de PR NAO vem deste arquivo. Configure em
+#   Repos > Branches > main > Branch policies > Build validation
+# apontando para este pipeline e marcando como obrigatorio.
+# Codigo no GitHub rodando Azure Pipelines: o bloco `pr` abaixo ja dispara.
+
+trigger: none
+
+pr:
+  branches:
+    include:
+      - main
+
+resources:
+  repositories:
+    - repository: kit # o template espera exatamente este nome
+      type: github
+      name: LucioFlavioRosa/kit_engfenharia
+      ref: refs/tags/v0
+      endpoint: github-kit-engenharia # service connection do GitHub neste projeto do Azure DevOps
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - template: gates/azure-steps.yml@kit
+    # Descomente se o projeto nao usa requirements.txt ou Python 3.12:
+    # parameters:
+    #   pythonVersion: "3.12"
+    #   installCommand: pip install -r requirements.txt
