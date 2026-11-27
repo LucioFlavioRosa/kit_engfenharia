@@ -5,11 +5,13 @@ configuracao (quality-gates.toml) ou dos padroes do modulo de linguagem.
 """
 from __future__ import annotations
 
-import shutil
+import fnmatch
+import glob
+import json
 import subprocess
 import sys
 
-from .common import CONFIG_FILE, Context, Result, SetupError, file_at, quote, run, tool
+from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, quote, run, tool
 
 JSCPD = "jscpd@5.4.3"
 
@@ -18,6 +20,9 @@ DEFAULTS = {
     "complexity_limit": 15,    # acima disso, funcao nao pode nascer nem piorar
     "manifests": ["pyproject.toml", "requirements*.txt", "package.json", "pom.xml",
                   "build.gradle", "build.gradle.kts", "go.mod", "Cargo.toml", "*.csproj"],
+    # arquivos de teste: nao sao cobrados por ficarem fora do relatorio de cobertura
+    "test_files": ["*.test.*", "*.spec.*", "*_test.*", "test_*.py", "*Test.java", "*Tests.java",
+                   "*Test.cs", "*Tests.cs", "*/__tests__/*"],
 }
 
 HINTS = {
@@ -28,16 +33,89 @@ HINTS = {
 }
 
 
+def coverage_scope(ctx: Context) -> list[str]:
+    """Padroes de `diff_coverage_include`. Lista vazia: a cobertura vale no repositorio todo."""
+    declared = ctx.config.get("diff_coverage_include") or []
+    patterns = [declared] if isinstance(declared, str) else declared
+    if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
+        raise SetupError(f"`diff_coverage_include` em {CONFIG_FILE} deve ser uma lista de padroes, "
+                         'como ["src/dominio/**"].')
+    for pattern in patterns:
+        # um padrao que nao casa com nada (erro de digitacao) desligaria o gate em silencio
+        if next(glob.iglob(pattern, root_dir=ctx.root, recursive=True), None) is None:
+            raise SetupError(f"`diff_coverage_include` em {CONFIG_FILE}: o padrao '{pattern}' nao "
+                             "casa com nenhum arquivo do repositorio.")
+    return patterns
+
+
+def new_function_lines(ctx: Context, path: str) -> int:
+    """Quantas linhas que a branch adicionou ou alterou ficam dentro de alguma funcao."""
+    import lizard
+
+    if lizard.get_reader_for(path) is None:
+        return 0
+    text = (ctx.root / path).read_text(errors="replace")
+    lines = text.splitlines()
+    inside: set[int] = set()
+    for function in lizard.analyze_file.analyze_source_code(path, text).function_list:
+        inside.update(range(function.start_line, function.end_line + 1))
+    return sum(1 for number in inside
+               if number <= len(lines) and lines[number - 1].strip() and ctx.is_new_line(path, number))
+
+
+def diff_cover(ctx: Context, report: Path, *args: str) -> tuple[subprocess.CompletedProcess, dict]:
+    """Roda o diff-cover. Devolve o processo e os numeros dele: arquivos medidos e totais."""
+    numbers = ctx.tmp / "diff-cover.json"
+    numbers.unlink(missing_ok=True)
+    proc = run([tool("diff-cover"), str(report), "--format", f"json:{numbers}", *args])
+    return proc, json.loads(numbers.read_text()) if numbers.exists() else {}
+
+
+def unmeasured_code(ctx: Context, report: Path, scope: list[str], measured: set[str]) -> dict[str, int]:
+    """Arquivos com funcao nova em que o relatorio de cobertura nao mede nenhuma linha.
+
+    E o arquivo que nenhum teste executa: fica fora do relatorio, ou entra nele sem
+    linhas, e por isso o diff-cover nao o conta. Devolve {arquivo: linhas novas em funcao}.
+    """
+    in_scope = {path.replace("\\", "/") for pattern in scope
+                for path in glob.glob(pattern, root_dir=ctx.root, recursive=True)}
+    patterns = ctx.config["test_files"]
+    candidates = {}
+    for path in sorted(ctx.changed - measured):
+        name = path.rsplit("/", 1)[-1]
+        is_test = any(fnmatch.fnmatchcase(name, p) or fnmatch.fnmatchcase(path, p) for p in patterns)
+        if (ctx.in_source(path) and (ctx.root / path).is_file() and not is_test
+                and (not scope or path in in_scope) and (count := new_function_lines(ctx, path))):
+            candidates[path] = count
+    if not candidates:
+        return {}
+    # A mudanca pode ter tocado so linhas sem codigo de um arquivo que o relatorio mede.
+    # Tira a duvida com um diff em que todas as linhas de cada candidato sao novas.
+    whole = ctx.tmp / "whole-files.diff"
+    with open(whole, "w", encoding="utf-8") as handle:
+        for path in candidates:
+            total = len((ctx.root / path).read_text(errors="replace").splitlines())
+            handle.write(f"diff --git a/{path} b/{path}\n@@ -0,0 +1,{total} @@\n" + "+\n" * total)
+    _, numbers = diff_cover(ctx, report, "--diff-file", str(whole), "--quiet")
+    return {path: count for path, count in candidates.items() if path not in numbers.get("src_stats", {})}
+
+
 def gate_tests(ctx: Context) -> Result:
     """Roda o comando de teste do projeto e exige cobertura nas linhas alteradas."""
     command = ctx.config.get("test_command")
     if not command:
         return "FALHOU", [f"`test_command` nao declarado em {CONFIG_FILE}."]
+    scope = coverage_scope(ctx)
     declared = ctx.config.get("coverage_report")
     report = ctx.root / declared if declared else ctx.tmp / "coverage.xml"
     report.unlink(missing_ok=True)  # um relatorio antigo nao pode valer por este PR
     values = {"python": quote(sys.executable), "coverage_report": quote(str(report)),
               "source": ctx.config["source"], "tests": ctx.config.get("tests", "")}
+    if "{changed_files}" in command:  # o projeto escolheu rodar so os testes ligados ao PR
+        files = sorted(f for f in ctx.changed if (ctx.root / f).is_file())
+        if not files:
+            return "PASSOU", ["nenhum arquivo alterado existe na branch: o comando de teste nao rodou."]
+        values["changed_files"] = " ".join(quote(f) for f in files)
     for key, value in values.items():
         command = command.replace("{" + key + "}", value)
     proc = subprocess.run(command, shell=True, text=True, capture_output=True)
@@ -47,23 +125,39 @@ def gate_tests(ctx: Context) -> Result:
         return "FALHOU", [f"o comando de teste nao gerou o relatorio de cobertura em {report}."]
 
     minimum = ctx.config["diff_coverage_min"]
-    proc = run([tool("diff-cover"), str(report), "--compare-branch", ctx.merge_base,
-                "--fail-under", str(minimum)])
+    where = [f"cobertura cobrada so em: {', '.join(scope)}"] if scope else []
+    # arquivo novo ainda nao commitado tambem conta: na maquina, o resultado e o do CI
+    proc, numbers = diff_cover(ctx, report, "--compare-branch", ctx.merge_base, "--include-untracked",
+                               "--fail-under", str(minimum), *(["--include", *scope] if scope else []))
     detail = [line for line in proc.stdout.splitlines() if line.strip() and not set(line) <= {"-"}]
+    measured = set(numbers.get("src_stats", {}))
+    unmeasured = unmeasured_code(ctx, report, scope, measured) if "src_stats" in numbers else {}
+    if unmeasured:  # entram na conta como linhas sem cobertura
+        extra = sum(unmeasured.values())
+        total = numbers["total_num_lines"] + extra
+        missing = numbers["total_num_violations"] + extra
+        percent = int((total - missing) / total * 100)
+        lines = [*where, *[line for line in detail if "%)" in line],
+                 *[f"{path} (0%): nenhum teste executa este arquivo; {count} linha(s) nova(s) em funcao"
+                   for path, count in unmeasured.items()],
+                 f"Total: {total} linhas; sem cobertura: {missing}; cobertura: {percent}%"]
+        if percent < minimum:
+            return "FALHOU", [f"cobertura das linhas alteradas abaixo de {minimum}%:", *lines]
+        return "PASSOU", lines
     if proc.returncode != 0:
-        return "FALHOU", [f"cobertura das linhas alteradas abaixo de {minimum}%:",
+        return "FALHOU", [f"cobertura das linhas alteradas abaixo de {minimum}%:", *where,
                           *detail, *proc.stderr.strip().splitlines()[-3:]]
-    return "PASSOU", [line for line in detail if line.startswith(("Coverage", "No lines"))]
+    return "PASSOU", [*where, *[line for line in detail if line.startswith(("Coverage", "No lines"))]]
 
 
 def gate_duplication(ctx: Context) -> Result:
     """Nenhum bloco copiado que nao existia na branch de destino."""
-    if not shutil.which("npx"):
-        raise SetupError("npx nao encontrado: o gate de duplicacao precisa do Node.js.")
-    cmd = ["npx", "--yes", JSCPD, ctx.config["source"], "--baseline-from-ref", ctx.merge_base,
-           "--fail-on-new-clones", "--reporters", "console", "--no-colors", "--no-tips"]
+    cmd = npx([JSCPD], "jscpd", ctx.config["source"], "--baseline-from-ref", ctx.merge_base,
+              "--fail-on-new-clones", "--reporters", "console", "--no-colors", "--no-tips")
     if ctx.config.get("duplication_format"):
         cmd += ["--format", ctx.config["duplication_format"]]
+    if ctx.config.get("duplication_ignore"):
+        cmd += ["--ignore", ctx.config["duplication_ignore"]]
     proc = run(cmd)
     lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
     return ("PASSOU", []) if proc.returncode == 0 else ("FALHOU", lines[-25:])

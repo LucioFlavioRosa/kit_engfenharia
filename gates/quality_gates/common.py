@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 
@@ -30,14 +31,38 @@ class Context:
     merge_base: str
     changed: set[str]
     tmp: Path
+    _added: dict[str, set[int]] = field(default_factory=dict)
 
     def in_source(self, path: str) -> bool:
         source = self.config["source"].strip("/")
         return source in ("", ".") or path.startswith(source + "/")
 
+    def is_new_line(self, path: str, line: int | str | None) -> bool:
+        """A linha foi adicionada ou alterada por esta branch?
+
+        E o que deixa os gates de lint e sem-uso cobrarem so o que e novo: problema
+        antigo em linha que a branch nao tocou nao bloqueia.
+        """
+        if path not in self._added:
+            self._added[path] = added_lines(self.merge_base, path)
+        return str(line).isdigit() and int(line) in self._added[path]
+
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, text=True, capture_output=True, **kw)
+    # UTF-8 fixo: o padrao do Windows estragaria nomes de arquivo com acento
+    return subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", **kw)
+
+
+def show_real_paths_in_git() -> None:
+    """Faz o git devolver os nomes de arquivo como eles sao.
+
+    Por padrao ele poe entre aspas e escapa os nomes com acento, e o arquivo deixaria de
+    ser reconhecido pelos gates. Vale tambem para as ferramentas que chamam o git.
+    """
+    count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+    os.environ[f"GIT_CONFIG_KEY_{count}"] = "core.quotepath"
+    os.environ[f"GIT_CONFIG_VALUE_{count}"] = "off"
+    os.environ["GIT_CONFIG_COUNT"] = str(count + 1)
 
 
 def tool(name: str) -> str:
@@ -47,6 +72,17 @@ def tool(name: str) -> str:
     if not found:
         raise SetupError(f"'{name}' nao encontrado. Instale os gates no ambiente do projeto.")
     return found
+
+
+def npx(packages: list[str], binary: str, *args: str) -> list[str]:
+    """Comando npx com as versoes fixadas pelo kit, sem depender do node_modules do projeto."""
+    executable = shutil.which("npx")  # caminho completo: no Windows o npx e um .cmd
+    if not executable:
+        raise SetupError("npx nao encontrado: este gate precisa do Node.js.")
+    command = [executable, "--yes"]
+    for package in packages:
+        command += ["-p", package]
+    return [*command, binary, *args]
 
 
 def quote(value: str) -> str:
@@ -87,6 +123,20 @@ def changed_files(merge_base: str) -> set[str]:
     tracked = git("diff", "--name-only", "--diff-filter=ACMR", merge_base).split("\n")
     untracked = git("ls-files", "--others", "--exclude-standard").split("\n")
     return {f for f in tracked + untracked if f}
+
+
+def added_lines(merge_base: str, path: str) -> set[int]:
+    """Numeros das linhas do arquivo que a branch adicionou ou alterou em relacao a base."""
+    if run(["git", "ls-files", "--error-unmatch", path]).returncode != 0:
+        try:  # arquivo novo ainda nao rastreado: todas as linhas sao novas
+            return set(range(1, len(Path(path).read_text(errors="replace").splitlines()) + 1))
+        except OSError:
+            return set()
+    lines: set[int] = set()
+    diff = git("diff", "-U0", merge_base, "--", path)
+    for start, count in re.findall(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", diff, re.M):
+        lines.update(range(int(start), int(start) + (int(count) if count else 1)))
+    return lines
 
 
 def file_at(ref: str, path: str) -> str | None:

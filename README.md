@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.3.0)
+# Kit de engenharia: gates de qualidade (v0.4.0)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código
 escrito por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório
@@ -24,7 +24,8 @@ Os gates se dividem em duas partes:
 gates/quality_gates/
 ├── core.py            núcleo: vale para qualquer linguagem
 └── profiles/          um módulo por linguagem
-    └── python.py
+    ├── python.py
+    └── typescript.py  front: TypeScript e JavaScript
 ```
 
 | Gate | Onde | O que pega | Ferramenta | Resultado |
@@ -33,18 +34,32 @@ gates/quality_gates/
 | duplicacao | Núcleo | Bloco copiado que não existia na branch de destino | jscpd | Bloqueia |
 | complexidade | Núcleo | Função acima de 15 que nasce no PR ou que piora | lizard | Bloqueia |
 | dependencias | Núcleo | Mudança nos arquivos de dependência | script | Avisa |
-| lint | Módulo Python | Regras do ruff do projeto, com um mínimo garantido: import, variável e argumento sem uso; código comentado; `except` genérico | ruff | Bloqueia |
-| arquitetura | Módulo Python | Funcionalidade importando outra; dependência na direção errada | import-linter | Bloqueia |
-| sem-uso | Módulo Python | Função, classe ou método novo que ninguém chama | vulture | Bloqueia |
+| lint | Módulo | Erros prováveis e código sem uso dentro do arquivo: import, variável e parâmetro | ruff (Python), Biome (front) | Bloqueia |
+| arquitetura | Módulo | Funcionalidade importando outra; dependência na direção errada | import-linter (Python), dependency-cruiser (front) | Bloqueia |
+| sem-uso | Módulo | Código novo que ninguém chama ou importa | vulture (Python), knip (front) | Bloqueia |
 
-Um projeto escolhe o módulo com uma linha no `quality-gates.toml` (`profile = "python"`).
+Um projeto escolhe o módulo com uma linha no `quality-gates.toml`:
+
+| `profile` | Cobre | Como roda |
+|---|---|---|
+| `python` | Python | Ferramentas instaladas com o kit, no ambiente do projeto |
+| `typescript` (ou `javascript`) | TypeScript e JavaScript, incluindo JSX e TSX | Ferramentas via `npx`, nas versões fixadas pelo kit, sem depender do `node_modules` do projeto |
+
 Sem essa linha, roda só o núcleo: é assim que uma linguagem sem módulo já fica coberta,
 desde que o projeto declare a pasta do código e o comando de teste.
 
 Princípios que valem para todos os gates:
 
 - **Tudo é medido contra a branch de destino.** Dívida antiga não bloqueia ninguém; o
-  que bloqueia é piorar. Dá para ligar em projeto que já existe.
+  que bloqueia é piorar. Dá para ligar em projeto que já existe. Na prática:
+  - **lint:** código sem uso bloqueia em qualquer ponto de um arquivo que o PR tocou,
+    porque apagar é barato. As demais regras só bloqueiam nas linhas que o PR adicionou
+    ou alterou;
+  - **sem-uso:** só bloqueia o que foi declarado em linha nova. Função ou export antigo
+    sem uso não bloqueia;
+  - **arquitetura:** as violações que já existem ficam registradas uma vez (ver a
+    adoção, abaixo) e só violação nova bloqueia;
+  - **duplicação e complexidade:** comparam com o que existia na branch de destino.
 - **Complexidade é catraca, não teto apertado.** Função abaixo de 15 cresce à vontade.
   Acima de 15 ela não pode nascer nem piorar. Teto apertado leva o agente a fatiar o
   código em funções minúsculas, que é outra forma de over-engineering.
@@ -53,9 +68,17 @@ Princípios que valem para todos os gates:
 - **Dependência só avisa** porque quem bloqueia é o revisor obrigatório dos arquivos de
   dependência.
 
-Sobre o lint do módulo Python: se o projeto não configura o ruff, valem os padrões da
-versão fixada (0.17.6), que já são amplos (cerca de 400 regras de erro provável,
-simplificação e modernização). Nenhuma delas é teto de complexidade ou de tamanho de função.
+Sobre o lint:
+
+- **Python:** se o projeto não configura o ruff, valem os padrões da versão fixada
+  (0.17.6), que já são amplos (cerca de 400 regras de erro provável, simplificação e
+  modernização). Nenhuma delas é teto de complexidade ou de tamanho de função.
+- **Front:** valem as regras recomendadas do Biome, com avisos tratados como erro. Se o
+  projeto tem um `biome.json`, ele é respeitado, mas import, variável e parâmetro sem
+  uso continuam bloqueando. O ESLint do projeto, se houver, não é rodado pelo kit.
+
+Diferença entre os módulos no gate sem-uso: no Python, código usado só pelos testes
+conta como sem uso; no front, os testes contam como uso.
 
 ## Conteúdo
 
@@ -68,7 +91,7 @@ simplificação e modernização). Nenhuma delas é teto de complexidade ou de t
 | `gates/action.yml` | Action do GitHub que instala e roda os gates |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `gates/azure-steps.yml` | Template de steps do Azure Pipelines |
-| `gates/tests/` | Suíte de regressão do kit (26 cenários) |
+| `gates/tests/` | Suíte de regressão do kit (66 cenários) |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
 | `examples/` | Arquivos que cada projeto copia |
 
@@ -78,8 +101,8 @@ simplificação e modernização). Nenhuma delas é teto de complexidade ou de t
 
    ```
    git checkout main && git pull
-   git tag v0.3.0 && git tag v0
-   git push origin v0.3.0 v0
+   git tag v0.4.0 && git tag v0
+   git push origin v0.4.0 v0
    ```
 
 2. Em Settings > Actions > General > Access, libere o uso por outros repositórios.
@@ -109,13 +132,38 @@ O consumo pelo Azure Pipelines não tem essa restrição: depende só da service
 Comum às duas plataformas:
 
 - Copie para a raiz do projeto, com o nome `quality-gates.toml`:
-  - `examples/quality-gates.toml`, se o projeto é Python;
+  - `examples/quality-gates.python.toml`, se o projeto é Python;
+  - `examples/quality-gates.typescript.toml`, se é front em TypeScript ou JavaScript;
   - `examples/quality-gates.sem-modulo.toml`, se a linguagem não tem módulo. Nesse
     caso, ajuste a pasta do código e o comando de teste.
 - **Só Python:** copie o bloco de `examples/pyproject.example.toml` para o
-  `pyproject.toml` do projeto e ajuste os nomes dos pacotes. O gate de arquitetura
-  falha enquanto os contratos não forem declarados: a estrutura inicial precisa estar
-  escrita.
+  `pyproject.toml` do projeto e ajuste os nomes dos pacotes.
+- **Só front:**
+  - copie `examples/dependency-cruiser.example.cjs` para a raiz como
+    `.dependency-cruiser.cjs` e ajuste as pastas;
+  - crie no `package.json` um script `test:coverage` que rode os testes e grave a
+    cobertura em `coverage/lcov.info`, listando todos os arquivos de produção (há
+    exemplos para vitest e jest no arquivo de configuração; o motivo está em
+    "Calibrar o gate de testes");
+  - no pipeline, informe `npm ci` como comando de instalação.
+- Nos dois módulos, o gate de arquitetura falha enquanto as regras não forem
+  declaradas: a estrutura inicial precisa estar escrita.
+
+**Projeto que já existe e tem violações de arquitetura.** Registre-as uma vez, para o
+gate cobrar só as novas:
+
+- **Front:** gere a linha de base e faça commit do arquivo
+  `.dependency-cruiser-known-violations.json`:
+
+  ```
+  npx -p dependency-cruiser@18.9.0 -p typescript@6.0.3 depcruise src --config .dependency-cruiser.cjs --baseline
+  ```
+
+- **Python:** liste as exceções em `ignore_imports`, dentro do contrato correspondente
+  no `pyproject.toml`.
+
+**Front com Vitest:** a cobertura precisa do pacote `@vitest/coverage-v8` nas
+dependências de desenvolvimento.
 - Adicione ao `AGENTS.md` do projeto:
 
   ```
@@ -128,7 +176,7 @@ Comum às duas plataformas:
 
 1. Copie `examples/github-workflow.yml` para `.github/workflows/quality-gates.yml`.
    Se o projeto não é Python, descomente `install-command` e informe o comando que
-   instala as dependências dele.
+   instala as dependências dele (`npm ci` no front).
 2. Copie `examples/CODEOWNERS` para `.github/CODEOWNERS` e ajuste o time.
 3. Na regra da branch `main` (Settings > Rules), exija o status check dos gates e
    ative "Require review from Code Owners". O check de um workflow reutilizável costuma
@@ -142,7 +190,7 @@ Comum às duas plataformas:
    `main` > Branch policies > Build validation, adicione o pipeline como obrigatório.
 3. Na mesma tela, em "Automatically included reviewers", adicione o grupo dos Líderes
    de Portfólio como revisor obrigatório para os caminhos:
-   `/azure-pipelines.yml;/quality-gates.toml;/pyproject.toml;/requirements*.txt;/vulture_whitelist.py`
+   `/azure-pipelines.yml;/quality-gates.toml;/pyproject.toml;/requirements*.txt;/vulture_whitelist.py;/package.json;/.dependency-cruiser.cjs;/.dependency-cruiser-known-violations.json;/biome.json`
 4. **Código no GitHub rodando Azure Pipelines:** o bloco `pr` do YAML já dispara, e a
    proteção da branch é a do GitHub (use o `examples/CODEOWNERS`).
 
@@ -151,27 +199,72 @@ impedir que o mesmo PR que falha em um gate afrouxe o gate.
 
 ### Ajustes por projeto
 
-No `quality-gates.toml` do projeto. Com `profile = "python"` tudo é opcional; sem
-módulo, `source` e `test_command` são obrigatórios.
+No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo,
+`source` e `test_command` são obrigatórios.
 
 | Chave | Padrão | Para que serve |
 |---|---|---|
-| `profile` | nenhum | Módulo de linguagem. Hoje: `python` |
-| `source` | `app` no Python | Pasta do código de produção |
-| `test_command` | pytest no Python | Comando que roda os testes e gera o relatório de cobertura |
-| `coverage_report` | arquivo temporário | Onde o comando grava o relatório (Cobertura, JaCoCo, Clover ou LCOV) |
+| `profile` | nenhum | Módulo de linguagem. Hoje: `python`, `typescript` |
+| `source` | `app` no Python, `src` no front | Pasta do código de produção |
+| `test_command` | pytest no Python, `npm run test:coverage` no front | Comando que roda os testes e gera o relatório de cobertura |
+| `coverage_report` | arquivo temporário no Python, `coverage/lcov.info` no front | Onde o comando grava o relatório (Cobertura, JaCoCo, Clover ou LCOV) |
 | `diff_coverage_min` | `70` | % mínimo de cobertura das linhas alteradas |
+| `diff_coverage_include` | nenhum: vale o repositório todo | Padrões das pastas onde esse mínimo é cobrado. Linha alterada fora delas não entra na conta |
 | `complexity_limit` | `15` | Linha a partir da qual a complexidade não pode nascer nem piorar |
 | `manifests` | os mais comuns de cada linguagem | Arquivos de dependência que geram aviso quando mudam |
+| `duplication_ignore` | arquivos de teste, no front | Arquivos fora do gate de duplicação. No front os testes ficam ao lado do código, e bloco repetido em teste é comum |
+| `test_files` | nomes usuais: `*.test.*`, `*.spec.*`, `*_test.*`, `test_*.py`, `*Test.java`, `__tests__/` | Como reconhecer arquivo de teste. Ele não é cobrado por ficar fora do relatório de cobertura |
 | `tests` | `tests` | Só Python: pasta dos testes |
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, tasks | Só Python: decoradores que contam como uso para o gate sem-uso |
 
 No `test_command`, `{coverage_report}`, `{source}`, `{tests}` e `{python}` são trocados
-pelos valores correspondentes.
+pelos valores correspondentes. `{changed_files}` é trocado pelos arquivos que o PR
+alterou (ver abaixo).
 
-Falso positivo do gate sem-uso (código chamado por reflexão ou por framework): registre
-o nome em `vulture_whitelist.py` na raiz do projeto. O arquivo fica sob revisor
-obrigatório de propósito.
+### Calibrar o gate de testes
+
+As duas calibragens abaixo são opcionais. Sem elas, o gate roda o comando de teste como
+está escrito e cobra o mínimo de cobertura em todas as linhas alteradas.
+
+**Cobrar a cobertura só onde a regra mora.** Em front é comum a regra ficar em pastas
+de lógica, com teste, e a tela só montar. Um mínimo único bloquearia quase todo PR de
+tela. Declare as pastas onde o mínimo vale:
+
+```toml
+diff_coverage_include = ["src/dominio/**", "src/api/**"]
+```
+
+- `**` atravessa subpastas.
+- O resultado do gate passa a mostrar onde a cobertura foi cobrada.
+- Um padrão que não casa com nenhum arquivo é erro de configuração (código 2). Assim um
+  erro de digitação não desliga o gate em silêncio.
+- Os testes continuam rodando e continuam bloqueando se quebrarem, em qualquer pasta.
+
+**Rodar só os testes ligados ao PR.** Quando a suíte inteira é lenta e já roda em outro
+job do pipeline, o comando de teste pode receber os arquivos alterados. Com Vitest:
+
+```toml
+test_command = 'npx vitest related {changed_files} --run --coverage --coverage.reporter=lcov "--coverage.include=src/**/*.{ts,tsx}"'
+```
+
+- `{changed_files}` vira a lista dos arquivos que o PR criou ou alterou, com o caminho a
+  partir da raiz do repositório.
+- Se o PR só apagou arquivos, o comando não roda e o gate passa.
+- Quem escolhe os testes é a ferramenta do projeto, pelos imports. No Vitest, mudança no
+  `package.json` ou na configuração roda a suíte inteira.
+- Este modo não substitui a suíte inteira: mantenha-a em outro job.
+
+**Arquivo que nenhum teste executa.** Vitest e Jest, por padrão, só põem no relatório
+de cobertura os arquivos que algum teste carregou. Para um arquivo novo sem teste não
+passar despercebido, o gate confere os arquivos alterados que têm função em linha nova:
+se o relatório não mede nenhuma linha do arquivo, as linhas novas dentro de função
+contam como sem cobertura, junto com o resto do PR. Vale com ou sem as calibragens.
+
+- Arquivos de teste ficam fora dessa conferência (chave `test_files`).
+- Pedir a lista completa de arquivos no comando de teste continua recomendado, com
+  `--coverage.include` no Vitest ou `--collectCoverageFrom` no Jest: o resultado passa a
+  mostrar as linhas exatas, em vez de uma contagem aproximada.
+- No módulo Python o comando padrão já lista tudo.
 
 ## 3. Rodar na máquina (pessoa ou agente)
 
@@ -185,7 +278,8 @@ quality-gates --base origin/develop
 ```
 
 Precisa de Python 3.11+, Node.js (o gate de duplicação roda o jscpd via `npx`) e do
-histórico do git. Mudanças ainda não commitadas entram na comparação. A primeira linha
+histórico do git. Mudanças ainda não commitadas entram na comparação, inclusive arquivo
+novo. A primeira linha
 da saída mostra a versão do kit e o módulo em uso. Para atualizar depois de uma versão
 nova, repita o mesmo `pip install`. Códigos de saída: 0 passou, 1 algum gate falhou,
 2 ambiente incompleto.
@@ -193,7 +287,7 @@ nova, repita o mesmo `pip install`. Códigos de saída: 0 passou, 1 algum gate f
 ## 4. Adicionar um módulo de linguagem
 
 Um módulo é um arquivo em `gates/quality_gates/profiles/`, com o nome da linguagem.
-Use `python.py` como modelo. Ele declara:
+Use `python.py` ou `typescript.py` como modelo. Cada um declara:
 
 | Nome | O que é |
 |---|---|
@@ -227,12 +321,12 @@ Toda mudança no kit atinge todos os projetos no próximo pull request deles.
 3. Depois do merge, crie a tag exata e mova a tag do major:
 
    ```
-   git tag v0.4.0 && git tag -f v0
-   git push origin v0.4.0 && git push -f origin v0
+   git tag v0.5.0 && git tag -f v0
+   git push origin v0.5.0 && git push -f origin v0
    ```
 
 Projetos em `@v0` (GitHub) ou `refs/tags/v0` (Azure) passam a usar a versão nova.
-Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.3.0`). Mudança
+Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.4.0`). Mudança
 incompatível vira `v1`, e os projetos migram quando trocarem a referência.
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
@@ -242,10 +336,19 @@ suíte dizer o que mudou de comportamento.
 
 Testado localmente:
 
-- A suíte de regressão (26 cenários):
+- A suíte de regressão (66 cenários):
   - módulo Python: PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
+    problema antigo em arquivo tocado não bloqueia;
+  - módulo de front, em um projeto TypeScript: o mesmo, incluindo o mínimo de lint
+    quando o projeto desliga a regra e a linha de base de arquitetura;
   - núcleo sozinho, em um projeto JavaScript: os quatro gates funcionam sem módulo, com
     cobertura em LCOV;
+  - calibragens do gate de testes: cobertura cobrada só nas pastas declaradas; padrão
+    errado vira erro de configuração; `{changed_files}` roda só o que o PR tocou;
+  - arquivo novo que nenhum teste executa conta como sem cobertura, esteja fora do
+    relatório ou dentro dele sem linhas; comentário em arquivo medido e arquivo de teste
+    não são acusados; arquivo novo ainda não commitado entra na conta; arquivo com
+    acento no nome é enxergado;
   - detecção da branch de destino com as variáveis do GitHub Actions e do Azure
     Pipelines; erros de configuração; versão do workflow coerente com a do pacote.
 - Instalação em ambiente virtual novo a partir de `pip install ./gates`, como faz o CI
@@ -258,14 +361,23 @@ Não testado, porque depende das plataformas reais:
 - O acesso entre repositórios privados e a service connection do Azure.
 - O nome exato do status check no GitHub e o formato do filtro de caminhos do revisor
   obrigatório no Azure Repos.
-- O núcleo em linguagens além de Python e JavaScript. As ferramentas suportam Java,
-  TypeScript e C#, mas não há cenário na suíte para elas.
+- O módulo de front rodou localmente em um projeto real de React com Vite e Vitest
+  (cerca de 380 arquivos). Foi esse teste que mostrou a necessidade de cobrar só o que
+  é novo no lint, de registrar as violações de arquitetura existentes e das duas
+  calibragens do gate de testes. Não há teste com Next, Vue, Angular ou Svelte.
+- O Jest não foi executado: a opção `--collectCoverageFrom` citada nos exemplos vem da
+  documentação dele.
+- `{changed_files}` no Windows com centenas de arquivos alterados: o shell do Windows
+  limita a linha de comando a 8.191 caracteres. No CI em Linux o limite é muito maior.
+- Nomes de arquivo com acento no Windows: a suíte roda em Linux.
+- O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas
+  suportam Java e C#, mas não há cenário na suíte para elas.
 
 Antes de tornar o check obrigatório, abra um PR de teste em um projeto de cada plataforma.
 
 ## Fora desta versão
 
-- Módulos TypeScript e Java.
+- Módulo Java.
 - Comando próprio do projeto como gate adicional.
 - Mais de um projeto por repositório (por exemplo, front e back em linguagens diferentes).
 - Orçamento por ponto de BCP, abstração de uso único e revisão por agente: dependem de
