@@ -26,6 +26,10 @@ module.exports = {
     },
   ],
   options: {
+    doNotFollow: { path: "node_modules" }, // as regras valem para o codigo do projeto
     tsPreCompilationDeps: true, // conta tambem os imports so de tipo
+    // Se o projeto usa atalhos de import (por exemplo `@/` para `src/`), aponte para o
+    // tsconfig que os declara:
+    // tsConfig: { fileName: "tsconfig.app.json" },
   },
 };

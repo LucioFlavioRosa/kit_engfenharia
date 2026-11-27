@@ -282,3 +282,67 @@ def test_missing_base_is_a_setup_error(repo):
     assert code == 2
     assert statuses == {}
     assert "Ambiente incompleto" in output
+
+
+LEGACY = '''
+
+def safe_div(a: float, b: float) -> float:
+    try:
+        return a / b
+    except Exception:
+        return 0.0
+
+
+def never_called() -> int:
+    return 1
+'''
+
+
+def test_old_problems_in_a_touched_file_do_not_block(tmp_path):
+    """Lint em linha antiga e funcao antiga sem uso ja existiam: so o que e novo e cobrado."""
+    files = {**PROJECT, "app/features/customers/service.py": CUSTOMERS + LEGACY}
+    repo = make_repo(tmp_path, files)
+    append(repo, "app/features/customers/service.py", INITIALS)
+    use_in_main(repo, "initials", 'initials("Ana", "Lima")')
+    write(repo, "tests/test_initials.py", INITIALS_TEST)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert set(statuses.values()) == {"PASSOU"}, output
+
+
+def test_new_lint_problem_on_a_changed_line_blocks(tmp_path):
+    files = {**PROJECT, "app/features/customers/service.py": CUSTOMERS + LEGACY}
+    repo = make_repo(tmp_path, files)
+    append(repo, "app/features/customers/service.py", '''
+
+def to_int(value: str) -> int:
+    try:
+        return int(value)
+    except Exception:
+        return 0
+''')
+    use_in_main(repo, "to_int", 'to_int("3")')
+    write(repo, "tests/test_to_int.py", '''from app.features.customers.service import to_int
+
+
+def test_to_int():
+    assert to_int("3") == 3
+    assert to_int("x") == 0
+''')
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"lint"}, output
+    assert output.count("BLE001") == 1, output  # so o except novo, nao o antigo
+
+
+def test_old_unused_import_in_a_touched_file_blocks(tmp_path):
+    """Codigo sem uso vale no arquivo inteiro que a branch tocou, mesmo em linha antiga."""
+    files = {**PROJECT, "app/features/customers/service.py": "import os\n\n\n" + CUSTOMERS}
+    repo = make_repo(tmp_path, files)
+    append(repo, "app/features/customers/service.py", INITIALS)
+    use_in_main(repo, "initials", 'initials("Ana", "Lima")')
+    write(repo, "tests/test_initials.py", INITIALS_TEST)
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"lint"}, output
+    assert "F401" in output

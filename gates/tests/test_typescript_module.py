@@ -5,10 +5,13 @@ que executa TypeScript direto. As ferramentas do modulo vem por npx, nas versoes
 """
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
-from helpers import KIT_ROOT, append, failed, make_repo, run_gates, write
+from helpers import KIT_ROOT, append, commit, failed, git, make_repo, run_gates, write
+from quality_gates.common import npx
+from quality_gates.profiles import typescript as front
 
 SERVICE = "src/features/customers/service.ts"
 
@@ -273,3 +276,109 @@ def test_new_dependency_only_warns(repo):
     assert code == 0, output
     assert statuses["dependencias"] == "AVISO"
     assert "dependencia nova: left-pad" in output
+
+
+LEGACY = '''
+export function isOne(value: number | string): boolean {
+  return value == 1;
+}
+
+export const OLD_LIMIT = 10;
+'''
+
+
+def test_old_problems_in_a_touched_file_do_not_block(tmp_path):
+    """Lint em linha antiga e export antigo sem uso ja existiam: so o que e novo e cobrado."""
+    repo = make_repo(tmp_path, {**PROJECT, SERVICE: CUSTOMERS + LEGACY})
+    add_initials_with_test(repo)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert set(statuses.values()) == {"PASSOU"}, output
+
+
+def test_new_lint_problem_on_a_changed_line_blocks(tmp_path):
+    repo = make_repo(tmp_path, {**PROJECT, SERVICE: CUSTOMERS + LEGACY})
+    append(repo, SERVICE, '''
+export function isTwo(value: number | string): boolean {
+  return value == 2;
+}
+''')
+    add_test(repo, "isTwo", "  assert.strictEqual(isTwo(2), true);")
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"lint"}, output
+    assert output.count("noDoubleEquals") == 1, output  # so a comparacao nova, nao a antiga
+
+
+def with_known_violation(tmp_path: Path) -> Path:
+    """Projeto que ja tinha uma violacao de arquitetura, registrada na linha de base."""
+    repo = make_repo(tmp_path, {**PROJECT, SERVICE: (
+        'import { type Item, orderTotal } from "../orders/service.ts";\n\n' + CUSTOMERS + '''
+export function customerTotal(items: Item[]): number {
+  return orderTotal(items);
+}
+''')})
+    git(repo, "checkout", "-q", "main")
+    command = npx([front.DEPCRUISE, front.TYPESCRIPT], "depcruise", "src",
+                  "--config", ".dependency-cruiser.cjs", "--baseline")
+    subprocess.run(command, cwd=repo, capture_output=True, text=True)
+    assert (repo / front.KNOWN_VIOLATIONS).exists()
+    commit(repo, "linha de base das violacoes conhecidas")
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "checkout", "-q", "-B", "pr")
+    return repo
+
+
+def test_known_architecture_violation_does_not_block(tmp_path):
+    repo = with_known_violation(tmp_path)
+    add_initials_with_test(repo)
+    code, statuses, output = run_gates(repo)
+    assert statuses["arquitetura"] == "PASSOU", output
+    assert "sem-uso" not in failed(statuses), output
+
+
+def test_new_architecture_violation_blocks_despite_the_baseline(tmp_path):
+    repo = with_known_violation(tmp_path)
+    write(repo, "src/shared/money.ts", '''import { displayName } from "../features/customers/service.ts";
+
+export function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export function label(first: string, last: string): string {
+  return displayName(first, last);
+}
+''')
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert statuses["arquitetura"] == "FALHOU", output
+    assert "shared-nao-conhece-funcionalidades" in output
+    assert "funcionalidades-independentes" not in output  # a violacao antiga segue ignorada
+
+
+def colocated_tests_with_a_repeated_block(repo: Path) -> None:
+    add_initials_with_test(repo)
+    body = "\n".join(f'  assert.strictEqual(initials("a{i}", "b{i}"), "AB");' for i in range(12))
+    for name in ("primeiro", "segundo"):
+        write(repo, f"src/features/customers/{name}.test.ts", f'''import assert from "node:assert";
+import test from "node:test";
+import {{ initials }} from "./service.ts";
+
+test("{name}", () => {{
+{body}
+}});
+''')
+
+
+def test_repeated_block_in_test_files_is_not_duplication(repo):
+    colocated_tests_with_a_repeated_block(repo)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["duplicacao"] == "PASSOU"
+
+
+def test_test_files_count_as_duplication_when_the_project_asks(repo):
+    write(repo, "quality-gates.toml", 'profile = "typescript"\nduplication_ignore = ""\n')
+    colocated_tests_with_a_repeated_block(repo)
+    code, statuses, output = run_gates(repo)
+    assert failed(statuses) == {"duplicacao"}, output

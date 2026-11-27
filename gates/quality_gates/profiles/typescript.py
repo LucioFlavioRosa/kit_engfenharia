@@ -31,6 +31,8 @@ DEFAULTS = {
     "test_command": "npm run test:coverage",
     "coverage_report": "coverage/lcov.info",
     "duplication_format": "typescript,tsx,javascript,jsx",
+    # no front os testes costumam ficar ao lado do codigo, e bloco repetido em teste e comum
+    "duplication_ignore": "**/*.test.*,**/*.spec.*",
     "manifests": ["package.json"],
 }
 
@@ -49,9 +51,17 @@ LINT_FLOOR = ["correctness/noUnusedImports", "correctness/noUnusedVariables",
 
 ARCHITECTURE_CONFIGS = (".dependency-cruiser.cjs", ".dependency-cruiser.js",
                         ".dependency-cruiser.mjs", ".dependency-cruiser.json")
+# Violacoes que ja existiam quando o projeto adotou o kit. Com este arquivo na raiz, so
+# violacao nova bloqueia.
+KNOWN_VIOLATIONS = ".dependency-cruiser-known-violations.json"
 
 
-def _biome(command: list[str]) -> list[str]:
+def _biome(ctx: Context, command: list[str]) -> list[str]:
+    """Apontamentos do Biome que valem para esta branch.
+
+    Codigo sem uso bloqueia em qualquer ponto de um arquivo que a branch tocou. As demais
+    regras so bloqueiam nas linhas que a branch adicionou ou alterou.
+    """
     proc = run(command)
     try:
         diagnostics = json.loads(proc.stdout)["diagnostics"]
@@ -61,17 +71,21 @@ def _biome(command: list[str]) -> list[str]:
     for item in diagnostics:
         location = item.get("location") or {}
         start = location.get("start") or {}
-        lines.append(f"{location.get('path', '?')}:{start.get('line', '?')}:{start.get('column', '?')} "
-                     f"{item.get('category', '')}: {item.get('message', '')}")
+        path, line, rule = location.get("path", ""), start.get("line"), item.get("category", "")
+        if item.get("severity") not in ("error", "warning") or path not in ctx.changed:
+            continue
+        if "noUnused" in rule or ctx.is_new_line(path, line):
+            lines.append(f"{path}:{line}:{start.get('column', '?')} {rule}: {item.get('message', '')}")
     return lines
 
 
 def gate_lint(ctx: Context) -> Result:
     command = npx([BIOME], "biome", "lint", ctx.config["source"], "--error-on-warnings",
-                  "--reporter=json", "--colors=off", "--no-errors-on-unmatched")
-    problems = _biome(command)
+                  "--reporter=json", "--colors=off", "--no-errors-on-unmatched",
+                  "--max-diagnostics=none")
+    problems = _biome(ctx, command)
     if any((ctx.root / name).exists() for name in ("biome.json", "biome.jsonc")):
-        floor = _biome([*command, *[f"--only={rule}" for rule in LINT_FLOOR]])
+        floor = _biome(ctx, [*command, *[f"--only={rule}" for rule in LINT_FLOOR]])
         problems += [line for line in floor if line not in problems]
     return ("FALHOU", problems) if problems else ("PASSOU", [])
 
@@ -81,8 +95,11 @@ def gate_architecture(ctx: Context) -> Result:
     if not config:
         return "FALHOU", ["arquitetura nao declarada: adicione as regras em .dependency-cruiser.cjs "
                           "na raiz do projeto (modelo em examples/ no kit)."]
-    proc = run(npx([DEPCRUISE, TYPESCRIPT], "depcruise", ctx.config["source"],
-                   "--config", config, "--output-type", "err"))
+    command = npx([DEPCRUISE, TYPESCRIPT], "depcruise", ctx.config["source"],
+                  "--config", config, "--output-type", "err")
+    if (ctx.root / KNOWN_VIOLATIONS).exists():
+        command += ["--ignore-known", KNOWN_VIOLATIONS]
+    proc = run(command)
     output = proc.stdout + proc.stderr
     if "missing-tsc-transpiler" in output or re.search(r"\b0 modules", output):
         raise SetupError("dependency-cruiser nao conseguiu ler nenhum arquivo de "
@@ -108,7 +125,8 @@ def gate_unused(ctx: Context) -> Result:
             found.append(f"{path}: arquivo que ninguem importa")
         for kind, label in (("exports", "export"), ("types", "tipo")):
             for item in issue.get(kind, []):
-                found.append(f"{path}:{item.get('line', '?')}: {label} '{item.get('name')}' sem uso")
+                if ctx.is_new_line(path, item.get("line")):  # export antigo sem uso nao bloqueia
+                    found.append(f"{path}:{item.get('line')}: {label} '{item.get('name')}' sem uso")
     return ("FALHOU", found) if found else ("PASSOU", [])
 
 

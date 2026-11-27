@@ -51,7 +51,15 @@ desde que o projeto declare a pasta do código e o comando de teste.
 Princípios que valem para todos os gates:
 
 - **Tudo é medido contra a branch de destino.** Dívida antiga não bloqueia ninguém; o
-  que bloqueia é piorar. Dá para ligar em projeto que já existe.
+  que bloqueia é piorar. Dá para ligar em projeto que já existe. Na prática:
+  - **lint:** código sem uso bloqueia em qualquer ponto de um arquivo que o PR tocou,
+    porque apagar é barato. As demais regras só bloqueiam nas linhas que o PR adicionou
+    ou alterou;
+  - **sem-uso:** só bloqueia o que foi declarado em linha nova. Função ou export antigo
+    sem uso não bloqueia;
+  - **arquitetura:** as violações que já existem ficam registradas uma vez (ver a
+    adoção, abaixo) e só violação nova bloqueia;
+  - **duplicação e complexidade:** comparam com o que existia na branch de destino.
 - **Complexidade é catraca, não teto apertado.** Função abaixo de 15 cresce à vontade.
   Acima de 15 ela não pode nascer nem piorar. Teto apertado leva o agente a fatiar o
   código em funções minúsculas, que é outra forma de over-engineering.
@@ -83,7 +91,7 @@ conta como sem uso; no front, os testes contam como uso.
 | `gates/action.yml` | Action do GitHub que instala e roda os gates |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `gates/azure-steps.yml` | Template de steps do Azure Pipelines |
-| `gates/tests/` | Suíte de regressão do kit (38 cenários) |
+| `gates/tests/` | Suíte de regressão do kit (47 cenários) |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
 | `examples/` | Arquivos que cada projeto copia |
 
@@ -139,6 +147,22 @@ Comum às duas plataformas:
   - no pipeline, informe `npm ci` como comando de instalação.
 - Nos dois módulos, o gate de arquitetura falha enquanto as regras não forem
   declaradas: a estrutura inicial precisa estar escrita.
+
+**Projeto que já existe e tem violações de arquitetura.** Registre-as uma vez, para o
+gate cobrar só as novas:
+
+- **Front:** gere a linha de base e faça commit do arquivo
+  `.dependency-cruiser-known-violations.json`:
+
+  ```
+  npx -p dependency-cruiser@18.9.0 -p typescript@6.0.3 depcruise src --config .dependency-cruiser.cjs --baseline
+  ```
+
+- **Python:** liste as exceções em `ignore_imports`, dentro do contrato correspondente
+  no `pyproject.toml`.
+
+**Front com Vitest:** a cobertura precisa do pacote `@vitest/coverage-v8` nas
+dependências de desenvolvimento.
 - Adicione ao `AGENTS.md` do projeto:
 
   ```
@@ -165,7 +189,7 @@ Comum às duas plataformas:
    `main` > Branch policies > Build validation, adicione o pipeline como obrigatório.
 3. Na mesma tela, em "Automatically included reviewers", adicione o grupo dos Líderes
    de Portfólio como revisor obrigatório para os caminhos:
-   `/azure-pipelines.yml;/quality-gates.toml;/pyproject.toml;/requirements*.txt;/vulture_whitelist.py;/package.json;/.dependency-cruiser.cjs;/biome.json`
+   `/azure-pipelines.yml;/quality-gates.toml;/pyproject.toml;/requirements*.txt;/vulture_whitelist.py;/package.json;/.dependency-cruiser.cjs;/.dependency-cruiser-known-violations.json;/biome.json`
 4. **Código no GitHub rodando Azure Pipelines:** o bloco `pr` do YAML já dispara, e a
    proteção da branch é a do GitHub (use o `examples/CODEOWNERS`).
 
@@ -186,6 +210,7 @@ No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo
 | `diff_coverage_min` | `70` | % mínimo de cobertura das linhas alteradas |
 | `complexity_limit` | `15` | Linha a partir da qual a complexidade não pode nascer nem piorar |
 | `manifests` | os mais comuns de cada linguagem | Arquivos de dependência que geram aviso quando mudam |
+| `duplication_ignore` | arquivos de teste, no front | Arquivos fora do gate de duplicação. No front os testes ficam ao lado do código, e bloco repetido em teste é comum |
 | `tests` | `tests` | Só Python: pasta dos testes |
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, tasks | Só Python: decoradores que contam como uso para o gate sem-uso |
 
@@ -266,10 +291,11 @@ suíte dizer o que mudou de comportamento.
 
 Testado localmente:
 
-- A suíte de regressão (38 cenários):
+- A suíte de regressão (47 cenários):
   - módulo Python: PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
+    problema antigo em arquivo tocado não bloqueia;
   - módulo de front, em um projeto TypeScript: o mesmo, incluindo o mínimo de lint
-    quando o projeto desliga a regra;
+    quando o projeto desliga a regra e a linha de base de arquitetura;
   - núcleo sozinho, em um projeto JavaScript: os quatro gates funcionam sem módulo, com
     cobertura em LCOV;
   - detecção da branch de destino com as variáveis do GitHub Actions e do Azure
@@ -284,9 +310,10 @@ Não testado, porque depende das plataformas reais:
 - O acesso entre repositórios privados e a service connection do Azure.
 - O nome exato do status check no GitHub e o formato do filtro de caminhos do revisor
   obrigatório no Azure Repos.
-- O módulo de front em um projeto real. O projeto da suíte é TypeScript sem
-  dependências, com o test runner do Node. Não há cenário com React, Vite ou Next
-  instalados, nem com Vue, Angular ou Svelte.
+- O módulo de front rodou localmente em um projeto real de React com Vite e Vitest
+  (cerca de 380 arquivos). Foi esse teste que mostrou a necessidade de cobrar só o que
+  é novo no lint e de registrar as violações de arquitetura existentes. Não há teste
+  com Next, Vue, Angular ou Svelte.
 - O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas
   suportam Java e C#, mas não há cenário na suíte para elas.
 

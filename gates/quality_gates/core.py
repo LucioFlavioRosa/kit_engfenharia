@@ -61,6 +61,8 @@ def gate_duplication(ctx: Context) -> Result:
               "--fail-on-new-clones", "--reporters", "console", "--no-colors", "--no-tips")
     if ctx.config.get("duplication_format"):
         cmd += ["--format", ctx.config["duplication_format"]]
+    if ctx.config.get("duplication_ignore"):
+        cmd += ["--ignore", ctx.config["duplication_ignore"]]
     proc = run(cmd)
     lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
     return ("PASSOU", []) if proc.returncode == 0 else ("FALHOU", lines[-25:])

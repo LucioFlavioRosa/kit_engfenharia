@@ -37,15 +37,27 @@ HINTS = {
 # sem uso, argumento sem uso, codigo comentado, except generico.
 RUFF_RULES = "F,ARG,ERA,BLE"
 
+# Codigo sem uso bloqueia em qualquer ponto de um arquivo que a branch tocou: apagar e
+# barato, e o import pode ter ficado sem uso por uma mudanca em outra linha. As demais
+# regras so bloqueiam nas linhas que a branch adicionou ou alterou.
+UNUSED_RULES = ("F401", "F841", "ARG")
+
 
 def gate_lint(ctx: Context) -> Result:
     paths = [p for p in (ctx.config["source"], ctx.config["tests"]) if (ctx.root / p).exists()]
     proc = run([tool("ruff"), "check", *paths, "--extend-select", RUFF_RULES,
                 "--extend-per-file-ignores", f"{ctx.config['tests']}/**:ARG",
                 "--output-format", "concise", "--no-cache"])
-    if proc.returncode == 0:
-        return "PASSOU", []
-    return "FALHOU", proc.stdout.strip().splitlines() or proc.stderr.strip().splitlines()[-5:]
+    if proc.returncode not in (0, 1):  # 1 = encontrou apontamentos; outro valor = ruff nao rodou
+        raise SetupError(f"ruff falhou: {(proc.stderr or proc.stdout).strip()[-300:]}")
+    problems = []
+    for line in proc.stdout.splitlines():
+        m = re.match(r"^(.+?):(\d+):\d+: (\w+) ", line)
+        if not m or m.group(1) not in ctx.changed:
+            continue
+        if m.group(3).startswith(UNUSED_RULES) or ctx.is_new_line(m.group(1), m.group(2)):
+            problems.append(line)
+    return ("FALHOU", problems) if problems else ("PASSOU", [])
 
 
 def gate_architecture(ctx: Context) -> Result:
@@ -75,7 +87,7 @@ def gate_unused(ctx: Context) -> Result:
     found = []
     for line in proc.stdout.splitlines():
         m = pattern.match(line)
-        if m and m.group(1) in ctx.changed:
+        if m and m.group(1) in ctx.changed and ctx.is_new_line(m.group(1), m.group(2)):
             found.append(f"{m.group(1)}:{m.group(2)}: {m.group(3)} '{m.group(4)}' sem uso")
     return ("FALHOU", found) if found else ("PASSOU", [])
 
