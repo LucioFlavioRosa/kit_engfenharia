@@ -436,6 +436,30 @@ test("exemplo", () => {
     assert "nenhum teste executa" not in output
 
 
+def test_file_type_the_report_does_not_measure_is_not_flagged(fixed_repo):
+    # migracao SQL com funcao dentro: a cobertura deste projeto so mede .js
+    write(fixed_repo, "src/migrations/0001_vincular.sql", '''create or replace function vincular(alvo uuid)
+returns integer
+language plpgsql
+as $$
+declare
+    quantos integer;
+begin
+    update contas set vinculada = true where id = alvo;
+    get diagnostics quantos = row_count;
+    if quantos = 0 then
+        raise notice 'nada a vincular';
+    end if;
+    return quantos;
+end;
+$$;
+''')
+    code, statuses, output = run_gates(fixed_repo)
+    assert code == 0, output
+    assert statuses["testes"] == "PASSOU", output
+    assert "nenhum teste executa" not in output
+
+
 # --- arquivo novo ainda nao commitado ---
 
 def test_new_file_not_committed_yet_counts_for_coverage(repo):

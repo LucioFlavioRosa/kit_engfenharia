@@ -8,8 +8,11 @@ from __future__ import annotations
 import fnmatch
 import glob
 import json
+import os
+import re
 import subprocess
 import sys
+from pathlib import Path
 
 from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, quote, run, tool
 
@@ -71,6 +74,16 @@ def diff_cover(ctx: Context, report: Path, *args: str) -> tuple[subprocess.Compl
     return proc, json.loads(numbers.read_text()) if numbers.exists() else {}
 
 
+def measured_suffixes(report: Path) -> set[str]:
+    """Extensoes dos arquivos listados no relatorio: os tipos que a cobertura sabe medir.
+
+    Vazio quando o relatorio nao lista arquivo nenhum (por exemplo, nenhum teste rodou).
+    """
+    text = report.read_text(errors="replace")
+    names = re.findall(r'(?:^SF:|\bfilename="|<sourcefile name="|\bpath=")([^"\n]+)', text, re.M)
+    return {os.path.splitext(name.strip())[1].lower() for name in names} - {""}
+
+
 def unmeasured_code(ctx: Context, report: Path, scope: list[str], measured: set[str]) -> dict[str, int]:
     """Arquivos com funcao nova em que o relatorio de cobertura nao mede nenhuma linha.
 
@@ -80,10 +93,15 @@ def unmeasured_code(ctx: Context, report: Path, scope: list[str], measured: set[
     in_scope = {path.replace("\\", "/") for pattern in scope
                 for path in glob.glob(pattern, root_dir=ctx.root, recursive=True)}
     patterns = ctx.config["test_files"]
+    # So entram os tipos de arquivo que o relatorio mede: uma migracao SQL com funcao
+    # dentro nao e codigo que a cobertura de Python ou de TypeScript deixou de ver.
+    kinds = measured_suffixes(report)
     candidates = {}
     for path in sorted(ctx.changed - measured):
         name = path.rsplit("/", 1)[-1]
         is_test = any(fnmatch.fnmatchcase(name, p) or fnmatch.fnmatchcase(path, p) for p in patterns)
+        if kinds and os.path.splitext(path)[1].lower() not in kinds:
+            continue
         if (ctx.in_source(path) and (ctx.root / path).is_file() and not is_test
                 and (not scope or path in in_scope) and (count := new_function_lines(ctx, path))):
             candidates[path] = count

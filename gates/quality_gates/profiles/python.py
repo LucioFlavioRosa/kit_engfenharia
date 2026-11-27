@@ -1,6 +1,8 @@
 """Modulo Python: lint (ruff), arquitetura (import-linter) e codigo sem uso (vulture)."""
 from __future__ import annotations
 
+import ast
+import fnmatch
 import re
 from pathlib import Path
 
@@ -17,12 +19,17 @@ DEFAULTS = {
                     "--cov-report=xml:{coverage_report} --cov-report=",
     "duplication_format": "python",
     "manifests": ["pyproject.toml", "requirements*.txt"],
-    # decoradores que contam como uso para o gate sem-uso
+    # Decoradores com que um framework registra a funcao (rota, validador, tratador de
+    # evento). A funcao conta como usada no gate sem-uso, e os argumentos dela nao sao
+    # cobrados no lint: a assinatura e ditada pelo framework.
     "ignore_decorators": [
         "@*.get", "@*.post", "@*.put", "@*.patch", "@*.delete", "@*.websocket",
         "@*.on_event", "@*.exception_handler", "@*.middleware", "@*.task", "@*.command",
-        "@field_validator", "@model_validator", "@validator", "@root_validator",
+        "@*.listens_for", "@field_validator", "@model_validator", "@validator", "@root_validator",
     ],
+    # Arquivos fora de `source` que usam o codigo dele (pontos de entrada). O que eles
+    # chamam conta como usado no gate sem-uso. Os que nao existem sao ignorados.
+    "entry_points": ["main.py"],
 }
 
 HINTS = {
@@ -37,10 +44,36 @@ HINTS = {
 # sem uso, argumento sem uso, codigo comentado, except generico.
 RUFF_RULES = "F,ARG,ERA,BLE"
 
-# Codigo sem uso bloqueia em qualquer ponto de um arquivo que a branch tocou: apagar e
-# barato, e o import pode ter ficado sem uso por uma mudanca em outra linha. As demais
-# regras so bloqueiam nas linhas que a branch adicionou ou alterou.
-UNUSED_RULES = ("F401", "F841", "ARG")
+# Import e variavel sem uso bloqueiam em qualquer ponto de um arquivo que a branch tocou:
+# apagar e barato, e o import pode ter ficado sem uso por uma mudanca em outra linha. As
+# demais regras so bloqueiam nas linhas que a branch adicionou ou alterou. Argumento sem
+# uso fica nesse segundo grupo: tira-lo muda a assinatura e todos os que chamam a funcao.
+UNUSED_RULES = ("F401", "F841")
+
+
+def _registered_by_decorator(ctx: Context, path: str, line: int, argument: str, trees: dict) -> bool:
+    """O argumento e de uma funcao que um framework registra por decorador?
+
+    Em uma rota, a dependencia que exige login e um argumento que o corpo nao usa, e
+    mesmo assim nao e codigo morto.
+    """
+    if path not in trees:
+        try:
+            trees[path] = ast.parse((ctx.root / path).read_text(encoding="utf-8", errors="replace"))
+        except (OSError, SyntaxError):
+            trees[path] = None
+    if trees[path] is None:
+        return False
+    patterns = [pattern.lstrip("@") for pattern in ctx.config["ignore_decorators"]]
+    for node in ast.walk(trees[path]):
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        spec = node.args
+        arguments = [*spec.posonlyargs, *spec.args, *spec.kwonlyargs, *filter(None, (spec.vararg, spec.kwarg))]
+        if any(arg.arg == argument and arg.lineno == line for arg in arguments):
+            names = [ast.unparse(d.func if isinstance(d, ast.Call) else d) for d in node.decorator_list]
+            return any(fnmatch.fnmatchcase(name, pattern) for name in names for pattern in patterns)
+    return False
 
 
 def gate_lint(ctx: Context) -> Result:
@@ -51,9 +84,13 @@ def gate_lint(ctx: Context) -> Result:
     if proc.returncode not in (0, 1):  # 1 = encontrou apontamentos; outro valor = ruff nao rodou
         raise SetupError(f"ruff falhou: {(proc.stderr or proc.stdout).strip()[-300:]}")
     problems = []
+    trees: dict = {}
     for line in proc.stdout.splitlines():
         m = re.match(r"^(.+?):(\d+):\d+: (\w+) ", line)
         if not m or m.group(1) not in ctx.changed:
+            continue
+        argument = re.search(r"`(\w+)`", line) if m.group(3).startswith("ARG") else None
+        if argument and _registered_by_decorator(ctx, m.group(1), int(m.group(2)), argument.group(1), trees):
             continue
         if m.group(3).startswith(UNUSED_RULES) or ctx.is_new_line(m.group(1), m.group(2)):
             problems.append(line)
@@ -76,7 +113,10 @@ def gate_architecture(ctx: Context) -> Result:
 
 
 def gate_unused(ctx: Context) -> Result:
-    cmd = [tool("vulture"), ctx.config["source"], "--min-confidence", "60",
+    declared = ctx.config.get("entry_points") or []
+    entries = [path for path in ([declared] if isinstance(declared, str) else declared)
+               if (ctx.root / path).exists() and not ctx.in_source(path)]
+    cmd = [tool("vulture"), ctx.config["source"], *entries, "--min-confidence", "60",
            "--ignore-decorators", ",".join(ctx.config["ignore_decorators"])]
     if (ctx.root / "vulture_whitelist.py").exists():
         cmd.append("vulture_whitelist.py")
@@ -87,7 +127,9 @@ def gate_unused(ctx: Context) -> Result:
     found = []
     for line in proc.stdout.splitlines():
         m = pattern.match(line)
-        if m and m.group(1) in ctx.changed and ctx.is_new_line(m.group(1), m.group(2)):
+        # os pontos de entrada so emprestam os usos: o que se cobra continua sendo `source`
+        if (m and ctx.in_source(m.group(1)) and m.group(1) in ctx.changed
+                and ctx.is_new_line(m.group(1), m.group(2))):
             found.append(f"{m.group(1)}:{m.group(2)}: {m.group(3)} '{m.group(4)}' sem uso")
     return ("FALHOU", found) if found else ("PASSOU", [])
 

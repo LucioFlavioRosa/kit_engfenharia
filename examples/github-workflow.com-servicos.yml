@@ -1,0 +1,50 @@
+# Para projetos cujos testes precisam de um servico: banco, fila, emulador.
+#
+# O workflow reutilizavel do kit nao recebe servicos. Aqui o kit entra como um passo
+# dentro de um job do proprio projeto, e e esse job que declara os servicos.
+#
+# Copie para .github/workflows/quality-gates.yml no repositorio do projeto e ajuste o
+# servico, a variavel de ambiente e o comando de instalacao.
+
+name: Gates de qualidade
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app_teste
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # As variaveis do job chegam ao comando de teste que os gates rodam.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_teste
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # os gates comparam com o ponto em que a branch saiu da base
+
+      - uses: LucioFlavioRosa/kit_engfenharia/gates@v0
+        with:
+          python-version: "3.12"
+          install-command: pip install -r requirements.txt
