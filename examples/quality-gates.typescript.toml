@@ -1,0 +1,16 @@
+# Copie para a raiz do repositorio do projeto como quality-gates.toml.
+# Modulo de front: TypeScript e JavaScript, incluindo JSX e TSX.
+
+profile = "typescript"    # `javascript` e um nome alternativo para o mesmo modulo
+
+# Convencao do modulo: o package.json do projeto tem um script `test:coverage` que roda
+# os testes e grava a cobertura em LCOV em coverage/lcov.info. Exemplos:
+#   vitest:  "test:coverage": "vitest run --coverage --coverage.reporter=lcov"
+#   jest:    "test:coverage": "jest --coverage --coverageReporters=lcov"
+#
+# Tudo abaixo e opcional; os valores mostrados sao os padroes do modulo.
+# source = "src"                              # pasta do codigo de producao
+# test_command = "npm run test:coverage"
+# coverage_report = "coverage/lcov.info"
+# diff_coverage_min = 70                      # % minimo de cobertura das linhas alteradas no PR
+# complexity_limit = 15                       # acima disso, funcao nao pode nascer nem piorar

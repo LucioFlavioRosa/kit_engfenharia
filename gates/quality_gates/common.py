@@ -49,6 +49,17 @@ def tool(name: str) -> str:
     return found
 
 
+def npx(packages: list[str], binary: str, *args: str) -> list[str]:
+    """Comando npx com as versoes fixadas pelo kit, sem depender do node_modules do projeto."""
+    executable = shutil.which("npx")  # caminho completo: no Windows o npx e um .cmd
+    if not executable:
+        raise SetupError("npx nao encontrado: este gate precisa do Node.js.")
+    command = [executable, "--yes"]
+    for package in packages:
+        command += ["-p", package]
+    return [*command, binary, *args]
+
+
 def quote(value: str) -> str:
     """Protege um valor para uso em um comando de shell declarado pelo projeto."""
     return subprocess.list2cmdline([value]) if os.name == "nt" else shlex.quote(value)

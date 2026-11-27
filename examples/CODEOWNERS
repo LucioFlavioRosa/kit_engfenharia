@@ -14,4 +14,8 @@
 /quality-gates.toml      @sua-org/lideres-portfolio
 /pyproject.toml          @sua-org/lideres-portfolio
 /requirements*.txt       @sua-org/lideres-portfolio
+/package.json            @sua-org/lideres-portfolio
+/.dependency-cruiser.*   @sua-org/lideres-portfolio
+/biome.json*             @sua-org/lideres-portfolio
+/knip.json*              @sua-org/lideres-portfolio
 /vulture_whitelist.py    @sua-org/lideres-portfolio

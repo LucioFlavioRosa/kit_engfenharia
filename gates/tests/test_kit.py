@@ -25,7 +25,7 @@ def test_unknown_language_module_is_a_setup_error(tmp_path):
     repo = make_repo(tmp_path, {"quality-gates.toml": 'profile = "cobol"\n'})
     code, _, output = run_gates(repo)
     assert code == 2
-    assert "modulo de linguagem 'cobol' nao existe. Disponiveis: python" in output
+    assert "modulo de linguagem 'cobol' nao existe. Disponiveis: python, typescript" in output
 
 
 def test_core_alone_requires_the_source_folder(tmp_path):

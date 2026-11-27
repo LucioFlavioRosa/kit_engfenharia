@@ -5,11 +5,10 @@ configuracao (quality-gates.toml) ou dos padroes do modulo de linguagem.
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 
-from .common import CONFIG_FILE, Context, Result, SetupError, file_at, quote, run, tool
+from .common import CONFIG_FILE, Context, Result, file_at, npx, quote, run, tool
 
 JSCPD = "jscpd@5.4.3"
 
@@ -58,10 +57,8 @@ def gate_tests(ctx: Context) -> Result:
 
 def gate_duplication(ctx: Context) -> Result:
     """Nenhum bloco copiado que nao existia na branch de destino."""
-    if not shutil.which("npx"):
-        raise SetupError("npx nao encontrado: o gate de duplicacao precisa do Node.js.")
-    cmd = ["npx", "--yes", JSCPD, ctx.config["source"], "--baseline-from-ref", ctx.merge_base,
-           "--fail-on-new-clones", "--reporters", "console", "--no-colors", "--no-tips"]
+    cmd = npx([JSCPD], "jscpd", ctx.config["source"], "--baseline-from-ref", ctx.merge_base,
+              "--fail-on-new-clones", "--reporters", "console", "--no-colors", "--no-tips")
     if ctx.config.get("duplication_format"):
         cmd += ["--format", ctx.config["duplication_format"]]
     proc = run(cmd)
