@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.4.0)
+# Kit de engenharia: gates de qualidade (v0.4.1)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código
 escrito por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório
@@ -52,9 +52,10 @@ Princípios que valem para todos os gates:
 
 - **Tudo é medido contra a branch de destino.** Dívida antiga não bloqueia ninguém; o
   que bloqueia é piorar. Dá para ligar em projeto que já existe. Na prática:
-  - **lint:** código sem uso bloqueia em qualquer ponto de um arquivo que o PR tocou,
-    porque apagar é barato. As demais regras só bloqueiam nas linhas que o PR adicionou
-    ou alterou;
+  - **lint:** import e variável sem uso bloqueiam em qualquer ponto de um arquivo que
+    o PR tocou, porque apagar é barato. As demais regras, incluindo argumento sem uso,
+    só bloqueiam nas linhas que o PR adicionou ou alterou: tirar um argumento antigo
+    muda a assinatura e todos os que chamam a função;
   - **sem-uso:** só bloqueia o que foi declarado em linha nova. Função ou export antigo
     sem uso não bloqueia;
   - **arquitetura:** as violações que já existem ficam registradas uma vez (ver a
@@ -73,6 +74,10 @@ Sobre o lint:
 - **Python:** se o projeto não configura o ruff, valem os padrões da versão fixada
   (0.17.6), que já são amplos (cerca de 400 regras de erro provável, simplificação e
   modernização). Nenhuma delas é teto de complexidade ou de tamanho de função.
+  Argumento sem uso não é cobrado em função que um framework registra por decorador
+  (rota, validador, tratador de evento): em uma rota do FastAPI, a dependência que
+  exige login é um argumento que o corpo não usa. A lista de decoradores é a chave
+  `ignore_decorators`.
 - **Front:** valem as regras recomendadas do Biome, com avisos tratados como erro. Se o
   projeto tem um `biome.json`, ele é respeitado, mas import, variável e parâmetro sem
   uso continuam bloqueando. O ESLint do projeto, se houver, não é rodado pelo kit.
@@ -91,7 +96,7 @@ conta como sem uso; no front, os testes contam como uso.
 | `gates/action.yml` | Action do GitHub que instala e roda os gates |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `gates/azure-steps.yml` | Template de steps do Azure Pipelines |
-| `gates/tests/` | Suíte de regressão do kit (66 cenários) |
+| `gates/tests/` | Suíte de regressão do kit (72 cenários) |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
 | `examples/` | Arquivos que cada projeto copia |
 
@@ -101,8 +106,8 @@ conta como sem uso; no front, os testes contam como uso.
 
    ```
    git checkout main && git pull
-   git tag v0.4.0 && git tag v0
-   git push origin v0.4.0 v0
+   git tag v0.4.1 && git tag v0
+   git push origin v0.4.1 v0
    ```
 
 2. Em Settings > Actions > General > Access, libere o uso por outros repositórios.
@@ -177,6 +182,11 @@ dependências de desenvolvimento.
 1. Copie `examples/github-workflow.yml` para `.github/workflows/quality-gates.yml`.
    Se o projeto não é Python, descomente `install-command` e informe o comando que
    instala as dependências dele (`npm ci` no front).
+
+   **Se os testes precisam de um serviço** (banco, fila, emulador), copie
+   `examples/github-workflow.com-servicos.yml` no lugar. O workflow reutilizável não
+   recebe serviços; nesse arquivo o kit entra como um passo dentro de um job do
+   próprio projeto, que declara o serviço e as variáveis de ambiente.
 2. Copie `examples/CODEOWNERS` para `.github/CODEOWNERS` e ajuste o time.
 3. Na regra da branch `main` (Settings > Rules), exija o status check dos gates e
    ative "Require review from Code Owners". O check de um workflow reutilizável costuma
@@ -186,6 +196,9 @@ dependências de desenvolvimento.
 
 1. Copie `examples/azure-pipelines.yml` para a raiz do repositório e crie um pipeline
    apontando para ele. Se o projeto não é Python, descomente `installCommand`.
+   Se os testes precisam de um serviço, declare-o no job do próprio projeto
+   (`resources.containers` e `services`) e inclua o template normalmente: ele é só
+   uma lista de passos.
 2. **Código no Azure Repos:** o gatilho de PR não vem do YAML. Em Repos > Branches >
    `main` > Branch policies > Build validation, adicione o pipeline como obrigatório.
 3. Na mesma tela, em "Automatically included reviewers", adicione o grupo dos Líderes
@@ -215,7 +228,8 @@ No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo
 | `duplication_ignore` | arquivos de teste, no front | Arquivos fora do gate de duplicação. No front os testes ficam ao lado do código, e bloco repetido em teste é comum |
 | `test_files` | nomes usuais: `*.test.*`, `*.spec.*`, `*_test.*`, `test_*.py`, `*Test.java`, `__tests__/` | Como reconhecer arquivo de teste. Ele não é cobrado por ficar fora do relatório de cobertura |
 | `tests` | `tests` | Só Python: pasta dos testes |
-| `ignore_decorators` | rotas FastAPI, validadores Pydantic, tasks | Só Python: decoradores que contam como uso para o gate sem-uso |
+| `ignore_decorators` | rotas FastAPI, validadores Pydantic, eventos do SQLAlchemy, tasks | Só Python: decoradores com que um framework registra a função. Ela conta como usada no gate sem-uso, e os argumentos dela não são cobrados no lint |
+| `entry_points` | `["main.py"]` | Só Python: arquivos fora de `source` que usam o código dele. O que eles chamam conta como usado no gate sem-uso |
 
 No `test_command`, `{coverage_report}`, `{source}`, `{tests}` e `{python}` são trocados
 pelos valores correspondentes. `{changed_files}` é trocado pelos arquivos que o PR
@@ -261,6 +275,8 @@ se o relatório não mede nenhuma linha do arquivo, as linhas novas dentro de fu
 contam como sem cobertura, junto com o resto do PR. Vale com ou sem as calibragens.
 
 - Arquivos de teste ficam fora dessa conferência (chave `test_files`).
+- Só entram os tipos de arquivo que o relatório mede. Uma migração SQL com função
+  dentro não é cobrada em um projeto cuja cobertura só mede Python.
 - Pedir a lista completa de arquivos no comando de teste continua recomendado, com
   `--coverage.include` no Vitest ou `--collectCoverageFrom` no Jest: o resultado passa a
   mostrar as linhas exatas, em vez de uma contagem aproximada.
@@ -326,7 +342,7 @@ Toda mudança no kit atinge todos os projetos no próximo pull request deles.
    ```
 
 Projetos em `@v0` (GitHub) ou `refs/tags/v0` (Azure) passam a usar a versão nova.
-Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.4.0`). Mudança
+Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.4.1`). Mudança
 incompatível vira `v1`, e os projetos migram quando trocarem a referência.
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
@@ -336,7 +352,7 @@ suíte dizer o que mudou de comportamento.
 
 Testado localmente:
 
-- A suíte de regressão (66 cenários):
+- A suíte de regressão (72 cenários):
   - módulo Python: PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
     problema antigo em arquivo tocado não bloqueia;
   - módulo de front, em um projeto TypeScript: o mesmo, incluindo o mínimo de lint
@@ -346,9 +362,12 @@ Testado localmente:
   - calibragens do gate de testes: cobertura cobrada só nas pastas declaradas; padrão
     errado vira erro de configuração; `{changed_files}` roda só o que o PR tocou;
   - arquivo novo que nenhum teste executa conta como sem cobertura, esteja fora do
-    relatório ou dentro dele sem linhas; comentário em arquivo medido e arquivo de teste
-    não são acusados; arquivo novo ainda não commitado entra na conta; arquivo com
-    acento no nome é enxergado;
+    relatório ou dentro dele sem linhas; comentário em arquivo medido, arquivo de teste
+    e tipo de arquivo que o relatório não mede não são acusados; arquivo novo ainda não
+    commitado entra na conta; arquivo com acento no nome é enxergado;
+  - argumento sem uso: bloqueia em linha nova, não bloqueia em linha antiga nem em
+    função registrada por decorador; código usado só pelo ponto de entrada fora da
+    pasta do código conta como usado;
   - detecção da branch de destino com as variáveis do GitHub Actions e do Azure
     Pipelines; erros de configuração; versão do workflow coerente com a do pacote.
 - Instalação em ambiente virtual novo a partir de `pip install ./gates`, como faz o CI
@@ -361,6 +380,9 @@ Não testado, porque depende das plataformas reais:
 - O acesso entre repositórios privados e a service connection do Azure.
 - O nome exato do status check no GitHub e o formato do filtro de caminhos do revisor
   obrigatório no Azure Repos.
+- O módulo Python rodou localmente em um projeto real de FastAPI com Postgres (cerca
+  de 150 arquivos e 2.900 testes), com a suíte real em 14 commits. Foi esse teste que
+  mostrou os alarmes falsos de argumento sem uso e de migração SQL.
 - O módulo de front rodou localmente em um projeto real de React com Vite e Vitest
   (cerca de 380 arquivos). Foi esse teste que mostrou a necessidade de cobrar só o que
   é novo no lint, de registrar as violações de arquitetura existentes e das duas

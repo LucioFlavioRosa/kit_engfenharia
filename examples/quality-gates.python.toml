@@ -9,5 +9,8 @@ profile = "python"        # modulo de linguagem: acrescenta lint, arquitetura e 
 # diff_coverage_min = 70    # % minimo de cobertura das linhas alteradas no PR
 # complexity_limit = 15     # acima disso, funcao nao pode nascer nem piorar
 
+# Arquivos fora de `source` que usam o codigo dele; o que chamam conta como usado.
+# entry_points = ["main.py"]
+
 # Cobrar a cobertura minima so em algumas pastas. Sem a chave, vale o repositorio todo.
 # diff_coverage_include = ["app/dominio/**"]

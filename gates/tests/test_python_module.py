@@ -346,3 +346,109 @@ def test_old_unused_import_in_a_touched_file_blocks(tmp_path):
     assert code == 1
     assert failed(statuses) == {"lint"}, output
     assert "F401" in output
+
+
+# --- argumento sem uso: so em linha nova, e nunca em funcao registrada por decorador ---
+
+ROUTER = '''class Router:
+    """Imita o roteador de um framework: registra a funcao pelo decorador."""
+
+    def get(self, path: str):
+        def register(function):
+            function.path = path
+            return function
+
+        return register
+
+
+rotas = Router()
+'''
+
+ROUTE = '''
+
+@rotas.get("/customers")
+def list_customers(usuario: str) -> list[str]:
+    return ["Ana Lima"]
+'''
+
+LABEL = '''
+
+def label(first: str, last: str) -> str:
+    return first.strip().title()
+'''
+
+
+def test_unused_argument_of_a_function_registered_by_decorator_is_not_charged(repo):
+    # como a dependencia de login de uma rota: o corpo nao usa, e nao e codigo morto
+    write(repo, "app/shared/router.py", ROUTER)
+    write(repo, "app/features/customers/service.py",
+          "from app.shared.router import rotas\n\n\n" + CUSTOMERS + ROUTE)
+    write(repo, "tests/test_route.py", '''from app.features.customers.service import list_customers
+
+
+def test_list_customers():
+    assert list_customers("ana") == ["Ana Lima"]
+    assert list_customers.path == "/customers"
+''')
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert set(statuses.values()) == {"PASSOU"}, output
+
+
+def test_unused_argument_on_a_new_line_blocks(repo):
+    write(repo, "app/features/customers/service.py", CUSTOMERS + LABEL)
+    use_in_main(repo, "label", 'label("ana", "lima")')
+    write(repo, "tests/test_label.py", '''from app.features.customers.service import label
+
+
+def test_label():
+    assert label(" ana ", "lima") == "Ana"
+''')
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"lint"}, output
+    assert "ARG001" in output and "`last`" in output
+
+
+def test_old_unused_argument_in_a_touched_file_does_not_block(tmp_path):
+    # tirar um argumento antigo muda a assinatura e quem chama: nao e conta deste PR
+    project = dict(PROJECT)
+    project["app/features/customers/service.py"] = CUSTOMERS + LABEL
+    project["app/main.py"] = PROJECT["app/main.py"].replace(
+        "import display_name", "import display_name, label").replace(
+        "{display_name(first, last)}", "{display_name(first, last)}{label(first, last)[:0]}")
+    repo = make_repo(tmp_path, project)
+    append(repo, "app/features/customers/service.py", INITIALS)
+    use_in_main(repo, "initials", 'initials("ana", "lima")')
+    write(repo, "tests/test_initials.py", INITIALS_TEST)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert set(statuses.values()) == {"PASSOU"}, output
+
+
+# --- ponto de entrada fora da pasta do codigo ---
+
+ROOT_MAIN = '''from app.features.customers.service import initials
+
+print(initials("ana", "lima"))
+'''
+
+
+def test_code_used_only_by_the_entry_point_outside_source_counts_as_used(repo):
+    write(repo, "app/features/customers/service.py", CUSTOMERS + INITIALS)
+    write(repo, "tests/test_initials.py", INITIALS_TEST)
+    write(repo, "main.py", ROOT_MAIN)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["sem-uso"] == "PASSOU", output
+
+
+def test_without_the_entry_point_the_same_code_is_unused(repo):
+    write(repo, "app/features/customers/service.py", CUSTOMERS + INITIALS)
+    write(repo, "tests/test_initials.py", INITIALS_TEST)
+    write(repo, "main.py", ROOT_MAIN)
+    append(repo, "quality-gates.toml", "entry_points = []\n")
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"sem-uso"}, output
+    assert "function 'initials' sem uso" in output
