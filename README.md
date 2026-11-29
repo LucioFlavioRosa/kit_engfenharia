@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.4.1)
+# Kit de engenharia: gates de qualidade (v0.5.0)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código
 escrito por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório
@@ -23,9 +23,10 @@ Os gates se dividem em duas partes:
 ```
 gates/quality_gates/
 ├── core.py            núcleo: vale para qualquer linguagem
-└── profiles/          um módulo por linguagem
+└── profiles/          um módulo por linguagem ou tipo de projeto
     ├── python.py
-    └── typescript.py  front: TypeScript e JavaScript
+    ├── typescript.py  front: TypeScript e JavaScript
+    └── datascience.py ciência de dados: os gates de Python e mais três
 ```
 
 | Gate | Onde | O que pega | Ferramenta | Resultado |
@@ -37,6 +38,9 @@ gates/quality_gates/
 | lint | Módulo | Erros prováveis e código sem uso dentro do arquivo: import, variável e parâmetro | ruff (Python), Biome (front) | Bloqueia |
 | arquitetura | Módulo | Funcionalidade importando outra; dependência na direção errada | import-linter (Python), dependency-cruiser (front) | Bloqueia |
 | sem-uso | Módulo | Código novo que ninguém chama ou importa | vulture (Python), knip (front) | Bloqueia |
+| notebooks | Ciência de dados | Notebook alterado com resultado salvo; função ou classe nova dentro de notebook | script | Bloqueia |
+| arquivos | Ciência de dados | Arquivo de dados ou de modelo dentro do git; arquivo acima de 1 MB | script | Bloqueia |
+| modelo | Ciência de dados | Métrica do modelo pior que a referência versionada | comando do projeto | Bloqueia; opcional |
 
 Um projeto escolhe o módulo com uma linha no `quality-gates.toml`:
 
@@ -44,6 +48,7 @@ Um projeto escolhe o módulo com uma linha no `quality-gates.toml`:
 |---|---|---|
 | `python` | Python | Ferramentas instaladas com o kit, no ambiente do projeto |
 | `typescript` (ou `javascript`) | TypeScript e JavaScript, incluindo JSX e TSX | Ferramentas via `npx`, nas versões fixadas pelo kit, sem depender do `node_modules` do projeto |
+| `datascience` | Projeto de dados em Python: tudo do módulo `python`, mais notebooks, arquivos e modelo | Como o módulo `python` |
 
 Sem essa linha, roda só o núcleo: é assim que uma linguagem sem módulo já fica coberta,
 desde que o projeto declare a pasta do código e o comando de teste.
@@ -96,7 +101,7 @@ conta como sem uso; no front, os testes contam como uso.
 | `gates/action.yml` | Action do GitHub que instala e roda os gates |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `gates/azure-steps.yml` | Template de steps do Azure Pipelines |
-| `gates/tests/` | Suíte de regressão do kit (72 cenários) |
+| `gates/tests/` | Suíte de regressão do kit (98 cenários) |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
 | `examples/` | Arquivos que cada projeto copia |
 
@@ -106,8 +111,8 @@ conta como sem uso; no front, os testes contam como uso.
 
    ```
    git checkout main && git pull
-   git tag v0.4.1 && git tag v0
-   git push origin v0.4.1 v0
+   git tag v0.5.0 && git tag v0
+   git push origin v0.5.0 v0
    ```
 
 2. Em Settings > Actions > General > Access, libere o uso por outros repositórios.
@@ -139,10 +144,11 @@ Comum às duas plataformas:
 - Copie para a raiz do projeto, com o nome `quality-gates.toml`:
   - `examples/quality-gates.python.toml`, se o projeto é Python;
   - `examples/quality-gates.typescript.toml`, se é front em TypeScript ou JavaScript;
+  - `examples/quality-gates.datascience.toml`, se é um projeto de dados em Python;
   - `examples/quality-gates.sem-modulo.toml`, se a linguagem não tem módulo. Nesse
     caso, ajuste a pasta do código e o comando de teste.
-- **Só Python:** copie o bloco de `examples/pyproject.example.toml` para o
-  `pyproject.toml` do projeto e ajuste os nomes dos pacotes.
+- **Python e ciência de dados:** copie o bloco de `examples/pyproject.example.toml`
+  para o `pyproject.toml` do projeto e ajuste os nomes dos pacotes.
 - **Só front:**
   - copie `examples/dependency-cruiser.example.cjs` para a raiz como
     `.dependency-cruiser.cjs` e ajuste as pastas;
@@ -217,7 +223,7 @@ No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo
 
 | Chave | Padrão | Para que serve |
 |---|---|---|
-| `profile` | nenhum | Módulo de linguagem. Hoje: `python`, `typescript` |
+| `profile` | nenhum | Módulo do projeto. Hoje: `python`, `typescript`, `datascience` |
 | `source` | `app` no Python, `src` no front | Pasta do código de produção |
 | `test_command` | pytest no Python, `npm run test:coverage` no front | Comando que roda os testes e gera o relatório de cobertura |
 | `coverage_report` | arquivo temporário no Python, `coverage/lcov.info` no front | Onde o comando grava o relatório (Cobertura, JaCoCo, Clover ou LCOV) |
@@ -230,6 +236,14 @@ No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo
 | `tests` | `tests` | Só Python: pasta dos testes |
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, eventos do SQLAlchemy, tasks | Só Python: decoradores com que um framework registra a função. Ela conta como usada no gate sem-uso, e os argumentos dela não são cobrados no lint |
 | `entry_points` | `["main.py"]` | Só Python: arquivos fora de `source` que usam o código dele. O que eles chamam conta como usado no gate sem-uso |
+| `notebook_outputs_allowed` | nenhum | Só ciência de dados: notebooks que podem guardar o resultado das células |
+| `max_file_kb` | `1024` | Só ciência de dados: tamanho máximo de um arquivo que o PR cria ou altera |
+| `data_extensions` | CSV, Parquet, Excel, pickle, pesos de modelo e bancos locais | Só ciência de dados: extensões que não entram no git |
+| `data_allowed` | `["tests/**"]` | Só ciência de dados: onde arquivo de dados pode ficar |
+| `model_command`, `model_baseline` | nenhum: gate desligado | Só ciência de dados: comando que avalia o modelo e arquivo de referência das métricas |
+| `model_higher_is_better`, `model_lower_is_better` | nenhum | Só ciência de dados: as métricas conferidas e o sentido de cada uma |
+| `model_tolerance` | `0` | Só ciência de dados: oscilação aceita, como fração da referência (`0.01` é 1%) |
+| `model_paths` | nenhum: avalia sempre | Só ciência de dados: a avaliação só roda se o PR tocar um destes caminhos |
 
 No `test_command`, `{coverage_report}`, `{source}`, `{tests}` e `{python}` são trocados
 pelos valores correspondentes. `{changed_files}` é trocado pelos arquivos que o PR
@@ -282,6 +296,65 @@ contam como sem cobertura, junto com o resto do PR. Vale com ou sem as calibrage
   mostrar as linhas exatas, em vez de uma contagem aproximada.
 - No módulo Python o comando padrão já lista tudo.
 
+### Módulo de ciência de dados
+
+Com `profile = "datascience"` rodam todos os gates do módulo Python e mais três. Os
+gates de Python só alcançam arquivos `.py`; estes cobrem o que é próprio de um projeto
+de dados.
+
+**notebooks.** Vale para o notebook que o PR criou ou alterou:
+
+- Não pode ter resultado salvo nas células. Resultado salvo leva dado para dentro do
+  git e incha o repositório. Limpa-se com
+  `jupyter nbconvert --clear-output --inplace <arquivo>`.
+- Não pode ganhar função nem classe. A lógica vai para um `.py` do pacote, onde os
+  testes e os outros gates alcançam. O que já estava no notebook antes do PR não
+  bloqueia.
+- Notebook que precisa guardar o resultado, como um relatório, entra em
+  `notebook_outputs_allowed`.
+
+**arquivos.** Vale para o arquivo que o PR criou ou alterou:
+
+- Arquivo de dados ou de modelo não entra no git, a não ser amostra para teste, na
+  pasta de testes.
+- Nenhum arquivo passa de 1 MB.
+- Arquivo no Git LFS não é cobrado.
+
+**modelo.** É opcional: aparece como `DESLIGADO` até o projeto declarar o comando. O
+projeto fornece duas coisas:
+
+- um comando que avalia o modelo em um conjunto de validação fixo e grava, no caminho
+  `{model_report}`, um JSON plano como `{"auc": 0.91, "perda": 0.38}`;
+- um arquivo de referência com o mesmo formato, versionado no repositório.
+
+```toml
+profile = "datascience"
+model_command = "{python} avaliar.py {model_report}"
+model_baseline = "metricas/referencia.json"
+model_higher_is_better = ["auc"]
+model_lower_is_better = ["perda"]
+```
+
+O gate falha se alguma métrica ficar pior que a referência. É a mesma catraca da
+complexidade, aplicada ao resultado do modelo.
+
+- Se a métrica melhora, o gate passa e pede para atualizar a referência. É assim que o
+  ganho fica travado.
+- Se o próprio PR baixa a referência, o gate avisa e não bloqueia: quem aprova é o
+  revisor obrigatório do arquivo. Inclua o arquivo de referência no CODEOWNERS.
+- `model_tolerance` aceita uma oscilação pequena, para avaliação que não é exatamente
+  reprodutível.
+- `model_paths` evita rodar avaliação cara à toa: com ela, a avaliação só roda se o PR
+  tocar um dos caminhos listados.
+- O comando precisa conseguir avaliar dentro do pipeline: ou treina ali um modelo
+  pequeno, ou baixa o artefato de onde ele fica guardado.
+- Se o treino e a avaliação são scripts na raiz, liste-os em `entry_points`, para o
+  código que eles usam não aparecer como sem uso.
+
+O que o módulo não confere: erro de método, como vazamento de dados entre treino e
+validação. Isso se pega com testes de contrato dos dados (esquema, faixas, nulos), que
+são testes comuns e entram no gate de testes.
+
 ## 3. Rodar na máquina (pessoa ou agente)
 
 Em projeto Python, instale no ambiente virtual do projeto, porque os gates rodam os
@@ -314,8 +387,13 @@ Use `python.py` ou `typescript.py` como modelo. Cada um declara:
 | `dependency_names` | Opcional: lê os arquivos de dependência e devolve os nomes, para o aviso citar a biblioteca |
 
 Cada gate recebe um `Context` (raiz do repositório, configuração, commit de base,
-arquivos alterados) e devolve o status (`PASSOU`, `FALHOU` ou `AVISO`) com as linhas de
-detalhe. O núcleo, os pipelines e os projetos que já usam o kit não mudam.
+arquivos alterados) e devolve o status com as linhas de detalhe. Os status são
+`PASSOU`, `FALHOU`, `AVISO` (não bloqueia) e `DESLIGADO` (gate opcional que o projeto
+não ligou). O núcleo, os pipelines e os projetos que já usam o kit não mudam.
+
+Um módulo pode partir de outro. O de ciência de dados (`datascience.py`) reaproveita
+os padrões e os gates do módulo Python e acrescenta os seus; é o modelo a seguir para
+um tipo de projeto que usa uma linguagem que já tem módulo.
 
 Antes de publicar um módulo:
 
@@ -342,7 +420,7 @@ Toda mudança no kit atinge todos os projetos no próximo pull request deles.
    ```
 
 Projetos em `@v0` (GitHub) ou `refs/tags/v0` (Azure) passam a usar a versão nova.
-Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.4.1`). Mudança
+Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.5.0`). Mudança
 incompatível vira `v1`, e os projetos migram quando trocarem a referência.
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
@@ -352,7 +430,7 @@ suíte dizer o que mudou de comportamento.
 
 Testado localmente:
 
-- A suíte de regressão (72 cenários):
+- A suíte de regressão (98 cenários):
   - módulo Python: PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
     problema antigo em arquivo tocado não bloqueia;
   - módulo de front, em um projeto TypeScript: o mesmo, incluindo o mínimo de lint
@@ -368,6 +446,10 @@ Testado localmente:
   - argumento sem uso: bloqueia em linha nova, não bloqueia em linha antiga nem em
     função registrada por decorador; código usado só pelo ponto de entrada fora da
     pasta do código conta como usado;
+  - módulo de ciência de dados: notebook limpo passa; resultado salvo e função nova em
+    notebook são acusados, e o que já estava no notebook não é; arquivo de dados fora
+    da pasta de testes, arquivo grande e arquivo no Git LFS; métrica igual, pior,
+    melhor, dentro da tolerância e com a referência afrouxada no próprio PR;
   - detecção da branch de destino com as variáveis do GitHub Actions e do Azure
     Pipelines; erros de configuração; versão do workflow coerente com a do pacote.
 - Instalação em ambiente virtual novo a partir de `pip install ./gates`, como faz o CI
@@ -387,6 +469,11 @@ Não testado, porque depende das plataformas reais:
   (cerca de 380 arquivos). Foi esse teste que mostrou a necessidade de cobrar só o que
   é novo no lint, de registrar as violações de arquitetura existentes e das duas
   calibragens do gate de testes. Não há teste com Next, Vue, Angular ou Svelte.
+- O módulo de ciência de dados não rodou em projeto real. Rodou em um projeto de
+  exemplo com um modelo de verdade (scikit-learn) e um notebook gravado pelas
+  ferramentas do Jupyter: piorar os hiperparâmetros derrubou a métrica e o gate
+  acusou; melhorar passou. Não há teste com avaliação cara, com GPU ou com artefato
+  baixado de armazenamento.
 - O Jest não foi executado: a opção `--collectCoverageFrom` citada nos exemplos vem da
   documentação dele.
 - `{changed_files}` no Windows com centenas de arquivos alterados: o shell do Windows

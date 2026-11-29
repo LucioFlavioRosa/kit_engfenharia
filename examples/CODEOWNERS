@@ -19,3 +19,7 @@
 /biome.json*             @sua-org/lideres-portfolio
 /knip.json*              @sua-org/lideres-portfolio
 /vulture_whitelist.py    @sua-org/lideres-portfolio
+
+# Projeto de dados: a referencia das metricas do modelo. Baixar a referencia e aceitar
+# um modelo pior, e isso pede aprovacao.
+/metricas/referencia.json  @sua-org/lideres-portfolio

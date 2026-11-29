@@ -65,7 +65,7 @@ def run_gates(repo: Path, *args: str, env: dict | None = None, commit_first: boo
                           capture_output=True, env={**clean, **(env or {})})
     output = proc.stdout + proc.stderr
     statuses = {name: status for status, name in
-                re.findall(r"^\[(PASSOU|FALHOU|AVISO)\] (\S+)$", output, re.M)}
+                re.findall(r"^\[(PASSOU|FALHOU|AVISO|DESLIGADO)\] (\S+)$", output, re.M)}
     return proc.returncode, statuses, output
 
 

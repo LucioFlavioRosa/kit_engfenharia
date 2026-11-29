@@ -1,5 +1,8 @@
 """Modulos de linguagem. Cada arquivo desta pasta e um modulo.
 
+Um modulo pode partir de outro: o de ciencia de dados reaproveita os gates de Python e
+acrescenta os seus.
+
 Para adicionar uma linguagem, crie `<nome>.py` aqui com:
 
     NAME      nome do modulo, igual ao do arquivo
@@ -8,7 +11,8 @@ Para adicionar uma linguagem, crie `<nome>.py` aqui com:
     HINTS     a linha "Como corrigir" de cada gate do modulo
 
 Opcional: `dependency_names(arquivos)`, que devolve os nomes das dependencias declaradas.
-Cada gate recebe um `Context` e devolve (status, linhas de detalhe).
+Cada gate recebe um `Context` e devolve (status, linhas de detalhe). Os status sao
+PASSOU, FALHOU, AVISO (nao bloqueia) e DESLIGADO (gate opcional que o projeto nao ligou).
 Acrescente os cenarios do modulo em gates/tests antes de publicar.
 """
 from __future__ import annotations
