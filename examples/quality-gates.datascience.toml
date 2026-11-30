@@ -1,0 +1,40 @@
+# Copie para a raiz do repositorio do projeto como quality-gates.toml.
+# Modulo de ciencia de dados: todos os gates do modulo Python, mais notebooks,
+# arquivos e modelo.
+
+profile = "datascience"
+
+# Tudo abaixo e opcional; os valores mostrados sao os padroes do modulo.
+# source = "app"                  # pacote do codigo de producao
+# tests = "tests"
+# diff_coverage_min = 70          # % minimo de cobertura das linhas alteradas no PR
+# complexity_limit = 15
+
+# Scripts fora de `source` que usam o codigo dele (treino, avaliacao). O que chamam
+# conta como usado no gate sem-uso.
+# entry_points = ["main.py"]
+
+# Em projeto de dados e comum cobrar cobertura so onde a regra mora.
+# diff_coverage_include = ["app/atributos/**", "app/validacao/**"]
+
+# --- notebooks ---
+# Notebook que o PR cria ou altera nao pode ter resultado salvo nem ganhar funcao ou
+# classe. Os que precisam guardar o resultado (um relatorio) entram aqui:
+# notebook_outputs_allowed = ["relatorios/**"]
+
+# --- arquivos ---
+# max_file_kb = 1024              # tamanho maximo de um arquivo novo ou alterado
+# data_allowed = ["tests/**"]     # onde arquivo de dados pode ficar: amostra para teste
+# data_extensions = [".csv", ".parquet", ".pkl"]   # substitui a lista padrao do modulo
+
+# --- modelo ---
+# Desligado ate `model_command` ser declarado. O comando avalia o modelo em um conjunto
+# de validacao fixo e grava em {model_report} um JSON plano: {"auc": 0.91, "perda": 0.38}.
+# O arquivo de referencia tem o mesmo formato e fica no repositorio, com revisor
+# obrigatorio. Nenhuma metrica pode ficar pior que a referencia.
+# model_command = "{python} avaliar.py {model_report}"
+# model_baseline = "metricas/referencia.json"
+# model_higher_is_better = ["auc"]
+# model_lower_is_better = ["perda"]
+# model_tolerance = 0.01          # oscilacao aceita: 1% do valor de referencia
+# model_paths = ["app/**", "avaliar.py"]   # so avalia se o PR tocar um destes caminhos
