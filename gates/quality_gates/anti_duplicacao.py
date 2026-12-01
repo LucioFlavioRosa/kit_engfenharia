@@ -1,0 +1,294 @@
+"""Prepara um projeto para evitar duplicacao ANTES de o codigo ser escrito.
+
+Uso, na raiz do projeto:  anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice]
+
+O que faz:
+  1. Descobre a pasta do codigo e a linguagem principal (ou usa o que o quality-gates.toml
+     do projeto ja declara).
+  2. Cria o .mcp.json com dois servidores MCP: jscpd (procura clones de um trecho) e
+     CodeGraph (procura o que ja existe no codigo).
+  3. Cria o AGENTS.md com as regras de "ao escrever codigo" e "ao revisar um PR", ou
+     acrescenta o bloco ao que ja existe.
+  4. Indexa o projeto no CodeGraph e garante que .codegraph/ fica fora do git.
+
+Nunca sobrescreve: arquivo existente e preservado. Rodar de novo nao muda nada.
+Sai com 0 se terminou, 2 se nao foi possivel decidir pasta ou linguagem.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import tomllib
+
+from . import VERSION
+from .common import CONFIG_FILE, SetupError
+from .core import JSCPD
+
+CODEGRAPH = "@colbymchenry/codegraph@1.6.7"
+CODEGRAPH_TOOLS = "explore,search,callers,impact"
+MARKER = "<!-- anti-duplicacao: kit_engfenharia -->"
+
+# formato do jscpd e extensoes de cada linguagem que o kit sabe configurar
+LANGUAGES = {
+    "python": ("python", {".py"}),
+    "typescript": ("typescript,tsx,javascript,jsx", {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}),
+}
+PROFILE_LANGUAGE = {"python": "python", "datascience": "python", "typescript": "typescript"}
+
+# pastas que nunca contam como codigo do projeto
+SKIP_DIRS = {"node_modules", "venv", "env", "__pycache__", "dist", "build", "coverage",
+             "site-packages", "htmlcov"}
+# pastas que existem em muito projeto mas nao sao o codigo de producao
+NOT_PRODUCTION = {"tests", "test", "__tests__", "docs", "doc", "scripts", "examples",
+                  "migrations", "alembic", "e2e", "cypress"}
+
+AGENTS_BLOCK = f"""{MARKER}
+## Ao escrever código
+
+1. Procure o que já existe com `codegraph_explore` e `codegraph_search`.
+   Use as palavras do código (conferir, aplicar, casar, normalizar) e tente
+   duas ou três formulações antes de concluir que não existe.
+2. Achou um molde? Não copie: estenda ou parametrize a função original.
+3. Depois de escrever cada função nova, chame `check_duplication` com o
+   código dela e `kinds: ["exact", "renamed", "similar"]`. Se voltar
+   ocorrência, reutilize a função apontada.
+4. Antes de abrir o PR, se o projeto tiver `quality-gates.toml`, rode
+   `quality-gates` e corrija cada falha pela linha "Como corrigir".
+
+## Ao revisar um PR
+
+1. Se o projeto tiver `quality-gates.toml`, rode
+   `quality-gates --base origin/main`.
+2. Para cada função nova do diff, procure equivalente:
+   `npx {CODEGRAPH} query <nome>`.
+3. Rode os testes que
+   `npx {CODEGRAPH} affected <arquivos alterados>` listar.
+"""
+
+
+@dataclass
+class Detection:
+    source: str
+    language: str
+    notes: list[str] = field(default_factory=list)
+
+
+def scan(root: Path) -> dict[str, dict[str, int]]:
+    """Quantos arquivos de cada linguagem ha em cada pasta de primeiro nivel ("." = raiz)."""
+    counts: dict[str, dict[str, int]] = {name: {} for name in LANGUAGES}
+    for current, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS
+                   and not d.endswith(".egg-info")]
+        relative = Path(current).relative_to(root)
+        top = relative.parts[0] if relative.parts else "."
+        for name in files:
+            suffix = Path(name).suffix.lower()
+            for language, (_, extensions) in LANGUAGES.items():
+                if suffix in extensions:
+                    counts[language][top] = counts[language].get(top, 0) + 1
+    return counts
+
+
+def declared(root: Path) -> tuple[str | None, str | None]:
+    """Pasta e linguagem que o quality-gates.toml do projeto ja declara, se houver."""
+    path = root / CONFIG_FILE
+    if not path.exists():
+        return None, None
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise SetupError(f"{CONFIG_FILE} invalido: {exc}") from exc
+    source = data.get("source")
+    return (source.strip("/") or "." if isinstance(source, str) else None,
+            PROFILE_LANGUAGE.get(data.get("profile", "")))
+
+
+def detect(root: Path, source: str | None, language: str | None) -> Detection:
+    """Decide pasta do codigo e linguagem: o que a pessoa informou, depois o que o projeto
+    declara, depois o que o proprio codigo mostra."""
+    declared_source, declared_language = declared(root)
+    counts = scan(root)
+    notes: list[str] = []
+
+    language = language or declared_language
+    if not language:
+        totals = {name: sum(per_dir.values()) for name, per_dir in counts.items()}
+        language = max(totals, key=totals.get)
+        if totals[language] == 0:
+            raise SetupError("nao encontrei codigo Python, TypeScript ou JavaScript neste projeto. "
+                             "Informe --source e --format se a linguagem for outra.")
+        others = {n: t for n, t in totals.items() if n != language and t >= 5}
+        for other, total in others.items():
+            notes.append(f"ha tambem {total} arquivos de {other}; o jscpd foi configurado so "
+                         f"para {language}. Ajuste o .mcp.json se precisar dos dois.")
+
+    source = source or declared_source
+    if not source:
+        candidates = {d: n for d, n in counts.get(language, {}).items() if d not in NOT_PRODUCTION}
+        if not candidates:
+            raise SetupError(f"nao encontrei pasta com codigo {language} fora de testes e docs. "
+                             "Informe --source.")
+        source = max(candidates, key=lambda d: (candidates[d], d != "."))
+        if len(candidates) > 1:
+            notes.append(f"escolhi `{source}` entre as pastas com codigo {language}: "
+                         + ", ".join(f"{d} ({n})" for d, n in sorted(candidates.items(),
+                                                                       key=lambda i: -i[1])))
+    source = source.strip("/\\") or "."
+    if source != "." and not (root / source).is_dir():
+        raise SetupError(f"a pasta `{source}` nao existe em {root}.")
+    return Detection(source, language, notes)
+
+
+def mcp_config(source: str, jscpd_format: str) -> dict:
+    jscpd_package = JSCPD
+    return {"mcpServers": {
+        "jscpd": {"command": "npx",
+                  "args": ["--yes", "-p", jscpd_package, "jscpd", "--mcp", source,
+                           "--format", jscpd_format]},
+        "codegraph": {"command": "npx",
+                      "args": ["--yes", CODEGRAPH, "serve", "--mcp"],
+                      "env": {"CODEGRAPH_TELEMETRY": "0", "CODEGRAPH_MCP_TOOLS": CODEGRAPH_TOOLS}},
+    }}
+
+
+def write_mcp(root: Path, config: dict, dry_run: bool) -> str:
+    path = root / ".mcp.json"
+    text = json.dumps(config, indent=2) + "\n"
+    if path.exists():
+        try:
+            servers = json.loads(path.read_text(encoding="utf-8")).get("mcpServers", {})
+        except (json.JSONDecodeError, AttributeError):
+            servers = {}
+        if {"jscpd", "codegraph"} <= set(servers):
+            return "`.mcp.json` ja tem os servidores jscpd e codegraph: nao alterei."
+        return ("`.mcp.json` ja existe: nao alterei. Acrescente os servidores jscpd e codegraph "
+                "deste bloco ao que ja esta la:\n" + text)
+    if not dry_run:
+        path.write_text(text, encoding="utf-8")
+    return "`.mcp.json` criado."
+
+
+def write_agents(root: Path, dry_run: bool) -> list[str]:
+    path = root / "AGENTS.md"
+    messages = []
+    if path.exists():
+        current = path.read_text(encoding="utf-8")
+        if MARKER in current:
+            messages.append("`AGENTS.md` ja tem o bloco: nao alterei.")
+        else:
+            if not dry_run:
+                separator = "" if current.endswith("\n\n") or not current else (
+                    "\n" if current.endswith("\n") else "\n\n")
+                path.write_text(current + separator + AGENTS_BLOCK, encoding="utf-8")
+            messages.append("`AGENTS.md` ja existia: acrescentei o bloco no fim, sem mexer no resto.")
+    else:
+        if not dry_run:
+            path.write_text(AGENTS_BLOCK, encoding="utf-8")
+        messages.append("`AGENTS.md` criado.")
+    claude_md = root / "CLAUDE.md"
+    if claude_md.exists() and "@AGENTS.md" not in claude_md.read_text(encoding="utf-8"):
+        messages.append("ATENCAO: ha um `CLAUDE.md` que nao importa o `AGENTS.md`. O Claude Code "
+                        "so le o `AGENTS.md` quando nao existe `CLAUDE.md`; adicione a linha "
+                        "`@AGENTS.md` no `CLAUDE.md` para ele ver essas regras.")
+    return messages
+
+
+def is_git_repo(root: Path) -> bool:
+    return subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=root,
+                          capture_output=True, text=True, check=False).returncode == 0
+
+
+def ensure_ignored(root: Path, dry_run: bool) -> str | None:
+    """O indice do CodeGraph e local: fica fora do git."""
+    if not is_git_repo(root):
+        return None
+    ignored = subprocess.run(["git", "check-ignore", "-q", ".codegraph/"], cwd=root, check=False).returncode == 0
+    if ignored:
+        return None
+    gitignore = root / ".gitignore"
+    current = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
+    if not dry_run:
+        prefix = "" if not current or current.endswith("\n") else "\n"
+        gitignore.write_text(current + prefix + ".codegraph/\n", encoding="utf-8")
+    return "`.codegraph/` adicionado ao `.gitignore`."
+
+
+def index_project(root: Path) -> str:
+    """Cria o indice local do CodeGraph, sem telemetria e sem enviar nada para fora."""
+    executable = shutil.which("npx")  # caminho completo: no Windows o npx e um .cmd
+    if not executable:
+        return ("AVISO: npx nao encontrado (precisa do Node.js). Instale o Node.js e rode "
+                f"depois: npx --yes {CODEGRAPH} init -y --local-only")
+    env = {**os.environ, "CODEGRAPH_TELEMETRY": "0"}
+    proc = subprocess.run([executable, "--yes", CODEGRAPH, "init", "-y", "--local-only"],
+                          cwd=root, env=env, text=True, capture_output=True, check=False)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip().splitlines()[-3:]
+        return ("AVISO: o indice do CodeGraph nao foi criado. Rode depois: npx --yes "
+                f"{CODEGRAPH} init -y --local-only\n  " + "\n  ".join(detail))
+    summary = [line for line in proc.stdout.splitlines() if re.search(r"\d", line)][-3:]
+    return "indice do CodeGraph criado." + ("\n  " + "\n  ".join(summary) if summary else "")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--source", help="pasta do codigo de producao (padrao: descobre)")
+    parser.add_argument("--format", dest="jscpd_format",
+                        help="formato do jscpd, ex.: python ou typescript,tsx,javascript,jsx "
+                             "(padrao: descobre)")
+    parser.add_argument("--sem-indice", action="store_true",
+                        help="nao roda o init do CodeGraph")
+    parser.add_argument("--dry-run", action="store_true", help="mostra o que faria, sem escrever")
+    args = parser.parse_args(argv)
+
+    root = Path.cwd()
+    try:
+        language = None
+        if args.jscpd_format:
+            # formato informado: nao ha o que descobrir sobre a linguagem
+            found = [n for n, (fmt, _) in LANGUAGES.items() if fmt == args.jscpd_format]
+            language = found[0] if found else None
+        if args.source and args.jscpd_format:
+            detection = Detection(args.source.strip("/\\") or ".", language or "outra")
+            if detection.source != "." and not (root / detection.source).is_dir():
+                raise SetupError(f"a pasta `{detection.source}` nao existe em {root}.")
+        else:
+            detection = detect(root, args.source, language)
+    except SetupError as exc:
+        print(f"anti-duplicacao: {exc}", file=sys.stderr)
+        return 2
+
+    jscpd_format = args.jscpd_format or LANGUAGES[detection.language][0]
+    print(f"anti-duplicacao (kit {VERSION}) em {root}")
+    print(f"  pasta do codigo: {detection.source}")
+    print(f"  linguagem/formato do jscpd: {jscpd_format}")
+    for note in detection.notes:
+        print(f"  nota: {note}")
+    print()
+
+    print(write_mcp(root, mcp_config(detection.source, jscpd_format), args.dry_run))
+    for message in write_agents(root, args.dry_run):
+        print(message)
+    if args.sem_indice or args.dry_run:
+        print("indice do CodeGraph: nao executado.")
+    else:
+        print(index_project(root))
+        message = ensure_ignored(root, args.dry_run)
+        if message:
+            print(message)
+
+    print("\nProximo passo: feche e abra o Claude Code nesta pasta, aprove os dois servidores, "
+          "confira em /mcp e faca o commit de .mcp.json e AGENTS.md (nao do .codegraph/).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

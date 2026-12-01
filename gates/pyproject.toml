@@ -21,6 +21,7 @@ dependencies = [
 
 [project.scripts]
 quality-gates = "quality_gates.cli:cli"
+anti-duplicacao = "quality_gates.anti_duplicacao:main"
 
 [tool.setuptools]
 packages = ["quality_gates", "quality_gates.profiles"]

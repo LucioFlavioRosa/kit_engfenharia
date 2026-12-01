@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.6.0)
+# Kit de engenharia: gates de qualidade (v0.7.0)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código
 escrito por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório
@@ -97,11 +97,12 @@ conta como sem uso; no front, os testes contam como uso.
 | `gates/quality_gates/core.py` | Os quatro gates do núcleo |
 | `gates/quality_gates/profiles/` | Os módulos de linguagem |
 | `gates/quality_gates/cli.py` | O comando `quality-gates`: junta núcleo e módulo |
+| `gates/quality_gates/anti_duplicacao.py` | O comando `anti-duplicacao`: prepara o projeto para evitar duplicação antes da escrita |
 | `gates/pyproject.toml` | Empacotamento e versões fixadas das ferramentas |
 | `gates/action.yml` | Action do GitHub que instala e roda os gates |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `gates/azure-steps.yml` | Template de steps do Azure Pipelines |
-| `gates/tests/` | Suíte de regressão do kit (105 cenários) |
+| `gates/tests/` | Suíte de regressão do kit (123 cenários) |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
 | `examples/` | Arquivos que cada projeto copia |
 
@@ -111,8 +112,8 @@ conta como sem uso; no front, os testes contam como uso.
 
    ```
    git checkout main && git pull
-   git tag v0.6.0 && git tag v0
-   git push origin v0.6.0 v0
+   git tag v0.7.0 && git tag v0
+   git push origin v0.7.0 v0
    ```
 
 2. Em Settings > Actions > General > Access, libere o uso por outros repositórios.
@@ -408,6 +409,41 @@ da saída mostra a versão do kit e o módulo em uso. Para atualizar depois de u
 nova, repita o mesmo `pip install`. Códigos de saída: 0 passou, 1 algum gate falhou,
 2 ambiente incompleto.
 
+### Evitar duplicação antes de escrever o código
+
+Os gates cobram a duplicação depois que o código existe. Para o agente (Claude Code,
+Codex) já não escrever o que existe, o comando `anti-duplicacao` prepara o projeto:
+
+```
+cd meu-projeto
+anti-duplicacao
+```
+
+Ele vem no mesmo `pip install` dos gates, e faz quatro coisas:
+
+1. Descobre a pasta do código e a linguagem. Usa o que o `quality-gates.toml` já declara
+   (`source` e `profile`); sem ele, escolhe a pasta de primeiro nível com mais arquivos de
+   Python, TypeScript ou JavaScript, fora de testes e documentação. Se houver duas
+   linguagens relevantes, usa a maior e avisa.
+2. Cria o `.mcp.json` com dois servidores: `jscpd`, que diz se um trecho já existe em
+   outro lugar (cópia exata, com nomes trocados ou parecida), e o CodeGraph, que procura
+   no código o que já foi escrito. As versões são fixadas; a do `jscpd` é a mesma do gate.
+3. Cria o `AGENTS.md` com as regras "ao escrever código" e "ao revisar um PR", ou
+   acrescenta o bloco no fim do que já existe.
+4. Indexa o projeto no CodeGraph (local, sem telemetria) e põe `.codegraph/` no
+   `.gitignore` se ainda não estiver.
+
+Nunca sobrescreve: um `.mcp.json` que já existe é mostrado, não alterado, junto com o
+bloco a acrescentar; rodar de novo não muda nada. Opções: `--source` e `--format` para
+decidir no lugar do comando, `--sem-indice` para pular o passo 4 e `--dry-run` para só
+mostrar. Precisa de Node.js para o índice e para os servidores.
+
+Depois: feche e abra o Claude Code na pasta do projeto, aprove os dois servidores,
+confira em `/mcp` e faça o commit de `.mcp.json` e `AGENTS.md`, mas não do
+`.codegraph/`. O Claude Code só lê o `AGENTS.md` quando não há `CLAUDE.md`; se houver,
+o comando avisa para acrescentar a linha `@AGENTS.md` nele. Rode em cada projeto que
+quiser proteger: a configuração vive no repositório de cada um.
+
 ## 4. Adicionar um módulo de linguagem
 
 Um módulo é um arquivo em `gates/quality_gates/profiles/`, com o nome da linguagem.
@@ -450,12 +486,12 @@ Toda mudança no kit atinge todos os projetos no próximo pull request deles.
 3. Depois do merge, crie a tag exata e mova a tag do major:
 
    ```
-   git tag v0.6.0 && git tag -f v0
-   git push origin v0.6.0 && git push -f origin v0
+   git tag v0.7.0 && git tag -f v0
+   git push origin v0.7.0 && git push -f origin v0
    ```
 
 Projetos em `@v0` (GitHub) ou `refs/tags/v0` (Azure) passam a usar a versão nova.
-Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.6.0`). Mudança
+Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.7.0`). Mudança
 incompatível vira `v1`, e os projetos migram quando trocarem a referência.
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
@@ -465,13 +501,16 @@ suíte dizer o que mudou de comportamento.
 
 Testado localmente:
 
-- A suíte de regressão (105 cenários):
+- A suíte de regressão (123 cenários):
   - módulo Python: PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
     problema antigo em arquivo tocado não bloqueia;
   - módulo de front, em um projeto TypeScript: o mesmo, incluindo o mínimo de lint
     quando o projeto desliga a regra e a linha de base de arquitetura;
   - núcleo sozinho, em um projeto JavaScript: os quatro gates funcionam sem módulo, com
     cobertura em LCOV;
+  - comando `anti-duplicacao`: descobre pasta e linguagem, não sobrescreve arquivo
+    existente, é idempotente, usa as versões fixadas pelo kit e roda o índice sem
+    telemetria, com um `npx` de mentira (a suíte não baixa nada);
   - calibragens do gate de testes: cobertura cobrada só nas pastas declaradas; padrão
     errado vira erro de configuração; `{changed_files}` roda só o que o PR tocou;
   - arquivo novo que nenhum teste executa conta como sem cobertura, esteja fora do
@@ -537,8 +576,8 @@ Antes de tornar o check obrigatório, abra um PR de teste em um projeto de cada 
 - Orçamento por ponto de BCP, abstração de uso único e revisão por agente: dependem de
   histórico para calibrar.
 - Varredura de segurança (SAST, segredos, dependências vulneráveis).
-- Skills, AGENTS.md base e templates de projeto: este repositório é o lugar deles, mas
-  ainda não estão aqui.
+- Skills e templates de projeto além do comando `anti-duplicacao`: este repositório é o
+  lugar deles, mas ainda não estão aqui.
 - Obrigatoriedade no nível da organização. No GitHub Enterprise Cloud, um ruleset da
   organização pode exigir um workflow em todos os repositórios, sem depender de cada
   projeto adicionar a chamada.
