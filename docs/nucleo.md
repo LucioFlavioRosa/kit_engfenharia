@@ -1,0 +1,144 @@
+# Núcleo: os gates que valem para qualquer linguagem
+
+O núcleo (`gates/quality_gates/core.py`) não conhece Python, Java ou TypeScript. O que
+varia por projeto vem do `quality-gates.toml` ([todas as chaves](configuracao.md)) ou dos
+padrões do [módulo de linguagem](../README.md#módulos-de-linguagem).
+
+| Gate | O que pega | Ferramenta | Resultado |
+|---|---|---|---|
+| testes | Teste quebrado; linha alterada sem cobertura (mínimo 70%) | comando do projeto, diff-cover | Bloqueia |
+| duplicacao | Bloco copiado que não existia na branch de destino; se o projeto pedir, também a cópia com nomes ou valores trocados | jscpd | Bloqueia |
+| complexidade | Função acima de 15 que nasce no PR ou que piora | lizard | Bloqueia |
+| dependencias | Mudança nos arquivos de dependência | script | Avisa |
+
+Sem módulo de linguagem, roda só o núcleo. Uma linguagem sem módulo já fica coberta, desde
+que o projeto declare a pasta do código (`source`) e o comando de teste (`test_command`).
+
+## Princípios (valem para todos os gates, inclusive os dos módulos)
+
+- **Tudo é medido contra a branch de destino.** Dívida antiga não bloqueia ninguém; o que
+  bloqueia é piorar. Dá para ligar em projeto que já existe.
+  - **lint:** import e variável sem uso bloqueiam em qualquer ponto de um arquivo que o PR
+    tocou, porque apagar é barato. As demais regras, incluindo argumento sem uso, só
+    bloqueiam nas linhas que o PR adicionou ou alterou: tirar um argumento antigo muda a
+    assinatura e todos os que chamam a função;
+  - **sem-uso:** só bloqueia o que foi declarado em linha nova;
+  - **arquitetura:** as violações que já existem ficam registradas uma vez
+    ([adoção](adocao.md#projeto-que-já-existe-e-tem-violações-de-arquitetura)) e só
+    violação nova bloqueia;
+  - **duplicação e complexidade:** comparam com o que existia na branch de destino.
+- **Complexidade é catraca, não teto apertado.** Função abaixo de 15 cresce à vontade.
+  Acima de 15 ela não pode nascer nem piorar. Teto apertado leva o agente a fatiar o código
+  em funções minúsculas, que é outra forma de over-engineering.
+- **Cada falha traz uma linha "Como corrigir".** O agente lê essa linha. Ela diz, por
+  exemplo, para apagar o código sem uso em vez de inventar um uso para ele.
+- **Dependência só avisa**, porque quem bloqueia é o revisor obrigatório dos arquivos de
+  dependência.
+
+## Gate de testes
+
+Roda o comando de teste do projeto (`test_command`), que precisa gravar um relatório de
+cobertura (Cobertura, JaCoCo, Clover ou LCOV, em `coverage_report`). Falha se algum teste
+quebrar ou se as linhas alteradas pelo PR ficarem abaixo de `diff_coverage_min` (70%).
+
+No `test_command`, `{coverage_report}`, `{source}`, `{tests}` e `{python}` são trocados
+pelos valores correspondentes. `{changed_files}` é trocado pelos arquivos que o PR alterou.
+
+Duas calibragens, ambas opcionais. Sem elas, o gate roda o comando como está escrito e
+cobra o mínimo em todas as linhas alteradas.
+
+**Cobrar a cobertura só onde a regra mora.** Em front é comum a regra ficar em pastas de
+lógica, com teste, e a tela só montar. Um mínimo único bloquearia quase todo PR de tela.
+Declare as pastas onde o mínimo vale:
+
+```toml
+diff_coverage_include = ["src/dominio/**", "src/api/**"]
+```
+
+- `**` atravessa subpastas.
+- O resultado do gate passa a mostrar onde a cobertura foi cobrada.
+- Um padrão que não casa com nenhum arquivo é erro de configuração (código 2). Assim um
+  erro de digitação não desliga o gate em silêncio.
+- Os testes continuam rodando e continuam bloqueando se quebrarem, em qualquer pasta.
+
+**Rodar só os testes ligados ao PR.** Quando a suíte inteira é lenta e já roda em outro
+job, o comando de teste pode receber os arquivos alterados. Com Vitest:
+
+```toml
+test_command = 'npx vitest related {changed_files} --run --coverage --coverage.reporter=lcov "--coverage.include=src/**/*.{ts,tsx}"'
+```
+
+- `{changed_files}` vira a lista dos arquivos que o PR criou ou alterou, com o caminho a
+  partir da raiz do repositório.
+- Se o PR só apagou arquivos, o comando não roda e o gate passa.
+- Quem escolhe os testes é a ferramenta do projeto, pelos imports. No Vitest, mudança no
+  `package.json` ou na configuração roda a suíte inteira.
+- Este modo não substitui a suíte inteira: mantenha-a em outro job.
+
+**Arquivo que nenhum teste executa.** Vitest e Jest, por padrão, só põem no relatório de
+cobertura os arquivos que algum teste carregou. Para um arquivo novo sem teste não passar
+despercebido, o gate confere os arquivos alterados que têm função em linha nova: se o
+relatório não mede nenhuma linha do arquivo, as linhas novas dentro de função contam como
+sem cobertura, junto com o resto do PR. Vale com ou sem as calibragens.
+
+- Arquivos de teste ficam fora dessa conferência (chave `test_files`).
+- Só entram os tipos de arquivo que o relatório mede. Uma migração SQL com função dentro
+  não é cobrada em um projeto cuja cobertura só mede Python.
+- Pedir a lista completa de arquivos no comando de teste continua recomendado, com
+  `--coverage.include` no Vitest ou `--collectCoverageFrom` no Jest: o resultado passa a
+  mostrar as linhas exatas, em vez de uma contagem aproximada.
+- No módulo Python o comando padrão já lista tudo.
+
+## Gate de duplicação
+
+Por padrão o gate acusa o trecho que se repete **igual**, com pelo menos 5 linhas e 50
+tokens, e só o que nasceu no PR. A cópia adaptada escapa: quem copia uma função e troca o
+nome da tabela e das variáveis muda um nome em cada linha, e não sobra trecho idêntico.
+
+Para cobrar também essa cópia:
+
+```toml
+duplication_renamed = true
+```
+
+- Com a chave, dois trechos contam como iguais quando só mudam os nomes ou os valores
+  (texto e número). A troca precisa ser coerente: cada nome de um lado corresponde a um
+  nome só do outro.
+- Continua valendo a regra do kit: só bloqueia o que nasce no PR. A cópia que já está na
+  branch de destino não bloqueia ninguém.
+- A chave é opcional e vem desligada porque acusa bem mais. Em um projeto real de FastAPI
+  (cerca de 150 arquivos), os blocos que a ferramenta enxerga no código inteiro foram de
+  62 para 524. De 39 pares de funções copiadas e adaptadas que o projeto já tinha, o
+  padrão teria bloqueado o PR de 13 e a chave, o de 31.
+- Não foi medido quantos PRs legítimos a chave barra. Ligue em um projeto e observe alguns
+  PRs antes de tornar o check obrigatório.
+
+Quando o gate falha, o detalhe lista só os blocos que nasceram no PR, um por linha, com o
+lado novo na frente:
+
+```
+[FALHOU] duplicacao
+    app/features/customers/service.py:5-14 repete app/features/orders/service.py:4-13 (10 linhas)
+```
+
+Na cópia adaptada a linha diz `repete com nomes ou valores trocados`.
+
+Duplicação legítima existe. Para um trecho que precisa mesmo repetir, o jscpd aceita
+`# jscpd:ignore-start` e `# jscpd:ignore-end` em volta dele; arquivos inteiros saem do gate
+com `duplication_ignore`. A decisão de ignorar é de quem revisa: inclua o
+`quality-gates.toml` no CODEOWNERS.
+
+O gate só enxerga a duplicação que já está escrita. Para o agente consultar o que existe
+**antes** de escrever, veja [antes da escrita](antes-da-escrita.md).
+
+## Gate de complexidade
+
+Mede cada função alterada com o lizard. Uma função com complexidade acima de
+`complexity_limit` (15) não pode nascer no PR nem ficar mais complexa do que era.
+
+## Gate de dependências
+
+Só avisa quando um arquivo de dependência muda (`manifests`: `pyproject.toml`,
+`requirements*.txt`, `package.json`, `pom.xml`, `go.mod` e outros comuns), citando a
+biblioteca quando o módulo sabe lê-la. Quem bloqueia é o revisor obrigatório desses
+arquivos ([adoção](adocao.md)).

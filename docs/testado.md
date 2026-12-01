@@ -1,0 +1,95 @@
+# O que foi testado e o que não foi
+
+## Testado localmente
+
+A suíte de regressão (123 cenários, em `gates/tests/`):
+
+- **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
+  problema antigo em arquivo tocado não bloqueia.
+- **Módulo de front,** em um projeto TypeScript: o mesmo, incluindo o mínimo de lint quando
+  o projeto desliga a regra e a linha de base de arquitetura.
+- **Núcleo sozinho,** em um projeto JavaScript: os quatro gates funcionam sem módulo, com
+  cobertura em LCOV.
+- **Comando `anti-duplicacao`:** descobre pasta e linguagem, não sobrescreve arquivo
+  existente, é idempotente, usa as versões fixadas pelo kit e roda o índice sem telemetria,
+  com um `npx` de mentira (a suíte não baixa nada).
+- **Calibragens do gate de testes:** cobertura cobrada só nas pastas declaradas; padrão
+  errado vira erro de configuração; `{changed_files}` roda só o que o PR tocou.
+- **Arquivo novo que nenhum teste executa** conta como sem cobertura, esteja fora do
+  relatório ou dentro dele sem linhas; comentário em arquivo medido, arquivo de teste e tipo
+  de arquivo que o relatório não mede não são acusados; arquivo novo ainda não commitado
+  entra na conta; arquivo com acento no nome é enxergado.
+- **Argumento sem uso:** bloqueia em linha nova, não bloqueia em linha antiga nem em função
+  registrada por decorador; código usado só pelo ponto de entrada fora da pasta do código
+  conta como usado.
+- **Módulo de ciência de dados:** notebook limpo passa; resultado salvo e função nova em
+  notebook são acusados, e o que já estava no notebook não é; arquivo de dados fora da pasta
+  de testes, arquivo grande e arquivo no Git LFS; métrica igual, pior, melhor, dentro da
+  tolerância e com a referência afrouxada no próprio PR.
+- **Gate de duplicação:** o detalhe da falha traz só o bloco que nasceu no PR, com o lado
+  novo na frente e o caminho a partir da raiz, e deixa de fora o que já estava copiado; a
+  cópia com os nomes trocados passa por padrão e bloqueia com `duplication_renamed`, em
+  Python e em JavaScript; a mesma cópia, quando já está na branch de destino, não bloqueia;
+  valor que não é `true` nem `false` na chave é erro de configuração.
+- **Detecção da branch de destino** com as variáveis do GitHub Actions e do Azure
+  Pipelines; erros de configuração; versão do workflow coerente com a do pacote.
+
+Fora da suíte:
+
+- Instalação em ambiente virtual novo a partir de `pip install ./gates`, como faz o CI do
+  kit.
+- Sintaxe: os três workflows do GitHub passaram no `actionlint`.
+- O índice real do CodeGraph no código de um projeto FastAPI (149 arquivos), e os dois
+  servidores MCP (jscpd e CodeGraph) respondendo a um cliente de teste.
+
+## Não testado, porque depende das plataformas reais
+
+- Nenhum YAML foi executado com sucesso no GitHub nem no Azure DevOps.
+- O acesso entre repositórios privados e a service connection do Azure.
+- O nome exato do status check no GitHub e o formato do filtro de caminhos do revisor
+  obrigatório no Azure Repos.
+
+## Testado em projeto real, só localmente
+
+- **Python:** um projeto real de FastAPI com Postgres (cerca de 150 arquivos e 2.900
+  testes), com a suíte real em 14 commits. Foi esse teste que mostrou os alarmes falsos de
+  argumento sem uso e de migração SQL.
+- **Front:** um projeto real de React com Vite e Vitest (cerca de 380 arquivos). Foi esse
+  teste que mostrou a necessidade de cobrar só o que é novo no lint, de registrar as
+  violações de arquitetura existentes e das duas calibragens do gate de testes. Não há
+  teste com Next, Vue, Angular ou Svelte.
+- **Ciência de dados:** não rodou em projeto real. Rodou em um projeto de exemplo com um
+  modelo de verdade (scikit-learn) e um notebook gravado pelas ferramentas do Jupyter:
+  piorar os hiperparâmetros derrubou a métrica e o gate acusou; melhorar passou. Não há
+  teste com avaliação cara, com GPU ou com artefato baixado de armazenamento.
+
+## Lacunas conhecidas
+
+- O Jest não foi executado: a opção `--collectCoverageFrom` citada nos exemplos vem da
+  documentação dele.
+- `{changed_files}` no Windows com centenas de arquivos alterados: o shell do Windows limita
+  a linha de comando a 8.191 caracteres. No CI em Linux o limite é muito maior.
+- Nomes de arquivo com acento no Windows: a suíte roda em Linux.
+- A chave `duplication_renamed` não rodou em PRs reais. Rodou em simulação sobre o projeto
+  real de FastAPI: para cada função copiada, o repositório foi remontado sem ela e o gate
+  rodou como se o PR a acrescentasse. Não há cenário dela no módulo de front.
+- O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas suportam
+  Java e C#, mas não há cenário na suíte para elas.
+- **Antes da escrita:** não houve sessão real do Claude Code ou do Codex usando os
+  servidores com o `AGENTS.md` gerado, nem medição de quanta duplicação o agente deixa de
+  escrever por causa disso, nem execução do comando no Windows
+  ([detalhes](antes-da-escrita.md#o-que-foi-testado-e-o-que-não-foi)).
+
+## Fora desta versão
+
+- Módulo Java.
+- Comando próprio do projeto como gate adicional.
+- Mais de um projeto por repositório (por exemplo, front e back em linguagens diferentes).
+- Orçamento por ponto de BCP, abstração de uso único e revisão por agente: dependem de
+  histórico para calibrar.
+- Varredura de segurança (SAST, segredos, dependências vulneráveis).
+- Configuração de MCP para o Codex (`.codex/config.toml`) gerada pelo `anti-duplicacao`.
+- Skills e templates de projeto além do comando `anti-duplicacao`.
+- Obrigatoriedade no nível da organização. No GitHub Enterprise Cloud, um ruleset da
+  organização pode exigir um workflow em todos os repositórios, sem depender de cada projeto
+  adicionar a chamada.
