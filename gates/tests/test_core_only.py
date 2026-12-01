@@ -5,6 +5,7 @@ tem modulo: basta o projeto declarar a pasta do codigo e o comando de teste.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -140,6 +141,39 @@ function lifetimeValue(items) {
     code, statuses, output = run_gates(repo)
     assert code == 1
     assert failed(statuses) == {"duplicacao"}, output
+    # o detalhe diz onde esta a copia: o lado novo na frente, a partir da raiz do repositorio
+    assert re.search(r"src/customers\.js:\d+-\d+ repete src/orders\.js:\d+-\d+ \(\d+ linhas\)",
+                     output), output
+
+
+def test_renamed_copy_fails_duplication_only_when_the_project_asks(repo):
+    # o miolo de orderTotal com os nomes trocados: nenhuma linha fica identica a original
+    add_function(repo, '''
+function lifetimeValue(purchases) {
+  let amount = 0;
+  for (const purchase of purchases) {
+    if (purchase.quantity <= 0) {
+      continue;
+    }
+    let cost = purchase.price * purchase.quantity;
+    if (purchase.discount) {
+      cost = cost * (1 - purchase.discount);
+    }
+    amount += cost;
+  }
+  return amount;
+}
+''', "lifetimeValue", '''  const items = [{ price: 10, quantity: 1, discount: 0.5 }, { price: 1, quantity: 0 }];
+  assert.strictEqual(lifetimeValue(items), 5);''')
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["duplicacao"] == "PASSOU"
+
+    append(repo, "quality-gates.toml", "duplication_renamed = true\n")
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"duplicacao"}, output
+    assert "repete com nomes ou valores trocados src/orders.js:" in output
 
 
 def test_function_born_above_the_limit_fails_complexity(repo):

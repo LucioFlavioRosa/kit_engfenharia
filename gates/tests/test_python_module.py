@@ -5,6 +5,7 @@ mudanca em uma branch e confere que o gate certo, e so ele, acusa o problema.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -170,8 +171,8 @@ def test_customer_total():
     assert failed(statuses) == {"arquitetura"}, output
 
 
-def test_copied_block_fails_duplication(repo):
-    append(repo, "app/features/customers/service.py", '''
+# O miolo de `order_total`, copiado como esta.
+COPIED_BLOCK = '''
 
 def lifetime_value(items: list[dict]) -> float:
     total = 0.0
@@ -183,7 +184,41 @@ def lifetime_value(items: list[dict]) -> float:
             price = price * (1 - item["discount"])
         total += price
     return round(total, 2)
-''')
+'''
+
+# O mesmo miolo com todos os nomes trocados: nenhuma linha fica identica a original.
+RENAMED_COPY = '''
+
+def lifetime_value(purchases: list[dict]) -> float:
+    amount = 0.0
+    for purchase in purchases:
+        if purchase["quantity"] <= 0:
+            continue
+        cost = purchase["price"] * purchase["quantity"]
+        if purchase.get("discount"):
+            cost = cost * (1 - purchase["discount"])
+        amount += cost
+    return round(amount, 2)
+'''
+
+# Um bloco repetido que ja estava na branch de destino antes do PR.
+OLD_CLONE = '''def describe(rows: list[dict]) -> list[str]:
+    labels = []
+    for row in rows:
+        if not row.get("name"):
+            continue
+        label = row["name"].strip().title()
+        if row.get("code"):
+            label = f"{label} ({row['code']})"
+        if row.get("region"):
+            label = f"{label} - {row['region'].upper()}"
+        labels.append(label)
+    return sorted(labels)
+'''
+
+
+def add_lifetime_value(repo: Path, source: str) -> None:
+    append(repo, "app/features/customers/service.py", source)
     use_in_main(repo, "lifetime_value", "lifetime_value([])")
     write(repo, "tests/test_ltv.py", '''from app.features.customers.service import lifetime_value
 
@@ -192,9 +227,70 @@ def test_lifetime_value():
     items = [{"price": 10.0, "quantity": 1, "discount": 0.5}, {"price": 1.0, "quantity": 0}]
     assert lifetime_value(items) == 5.0
 ''')
+
+
+def test_copied_block_fails_duplication(repo):
+    add_lifetime_value(repo, COPIED_BLOCK)
     code, statuses, output = run_gates(repo)
     assert code == 1
     assert failed(statuses) == {"duplicacao"}, output
+
+
+def test_duplication_detail_points_to_the_new_block(repo):
+    add_lifetime_value(repo, COPIED_BLOCK)
+    _, statuses, output = run_gates(repo)
+    assert failed(statuses) == {"duplicacao"}, output
+    # o lado que a branch escreveu vem na frente, com o caminho a partir da raiz
+    assert re.search(r"app/features/customers/service\.py:\d+-\d+ repete "
+                     r"app/features/orders/service\.py:\d+-\d+ \(\d+ linhas\)", output), output
+
+
+def test_duplication_detail_leaves_out_what_was_already_copied(tmp_path):
+    repo = make_repo(tmp_path, {**PROJECT, "app/shared/report_a.py": OLD_CLONE,
+                                "app/shared/report_b.py": OLD_CLONE})
+    add_lifetime_value(repo, COPIED_BLOCK)
+    _, statuses, output = run_gates(repo)
+    assert failed(statuses) == {"duplicacao"}, output
+    assert "app/features/customers/service.py:" in output
+    assert "report_a.py" not in output and "report_b.py" not in output, output
+
+
+def test_renamed_copy_passes_duplication_by_default(repo):
+    add_lifetime_value(repo, RENAMED_COPY)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["duplicacao"] == "PASSOU"
+
+
+def test_renamed_copy_fails_duplication_when_the_project_asks(repo):
+    write(repo, "quality-gates.toml", 'profile = "python"\nduplication_renamed = true\n')
+    add_lifetime_value(repo, RENAMED_COPY)
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"duplicacao"}, output
+    assert re.search(r"app/features/customers/service\.py:\d+-\d+ repete com nomes ou valores "
+                     r"trocados app/features/orders/service\.py:\d+-\d+", output), output
+
+
+def test_old_renamed_copy_does_not_block(tmp_path):
+    repo = make_repo(tmp_path, {
+        **PROJECT,
+        "quality-gates.toml": 'profile = "python"\nduplication_renamed = true\n',
+        "app/features/customers/service.py": CUSTOMERS + RENAMED_COPY,
+    })
+    append(repo, "app/features/customers/service.py", INITIALS)
+    use_in_main(repo, "initials", 'initials("Ana", "Lima")')
+    write(repo, "tests/test_initials.py", INITIALS_TEST)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["duplicacao"] == "PASSOU"
+
+
+def test_duplication_renamed_must_be_true_or_false(repo):
+    write(repo, "quality-gates.toml", 'profile = "python"\nduplication_renamed = "sim"\n')
+    code, _, output = run_gates(repo)
+    assert code == 2
+    assert "`duplication_renamed` em quality-gates.toml deve ser true ou false" in output
 
 
 def test_function_born_above_the_limit_fails_complexity(repo):

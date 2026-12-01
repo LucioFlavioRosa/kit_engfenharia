@@ -17,6 +17,10 @@ profile = "datascience"
 # Em projeto de dados e comum cobrar cobertura so onde a regra mora.
 # diff_coverage_include = ["app/atributos/**", "app/validacao/**"]
 
+# O gate de duplicacao acusa o trecho que se repete igual. Com esta chave ele acusa
+# tambem a copia em que so mudaram os nomes ou os valores. Vem desligada.
+# duplication_renamed = true
+
 # --- notebooks ---
 # Notebook que o PR cria ou altera nao pode ter resultado salvo nem ganhar funcao ou
 # classe. Os que precisam guardar o resultado (um relatorio) entram aqui:
