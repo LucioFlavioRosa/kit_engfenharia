@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.7.0)
+# Kit de engenharia: gates de qualidade (v0.7.1)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito
 por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório só, no GitHub,
@@ -41,6 +41,7 @@ Python 3.11+ e Node.js.
 | complexidade | Núcleo | Função acima de 15 que nasce no PR ou que piora | Bloqueia |
 | dependencias | Núcleo | Mudança nos arquivos de dependência | Avisa |
 | lint | Módulo | Erros prováveis e código sem uso dentro do arquivo | Bloqueia |
+| docstring | Módulo Python | Função, método ou classe pública nova sem docstring | Bloqueia; opcional |
 | arquitetura | Módulo | Funcionalidade importando outra; dependência na direção errada | Bloqueia |
 | sem-uso | Módulo | Código novo que ninguém chama ou importa | Bloqueia |
 | notebooks | Ciência de dados | Notebook com resultado salvo; função ou classe nova dentro de notebook | Bloqueia |
@@ -95,7 +96,7 @@ código e o comando de teste.
 | `gates/action.yml`, `gates/azure-steps.yml` | Action do GitHub e template de steps do Azure Pipelines |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
-| `gates/tests/` | Suíte de regressão (123 cenários) |
+| `gates/tests/` | Suíte de regressão (141 cenários) |
 | `examples/` | Arquivos que cada projeto copia |
 | `docs/` | Documentação detalhada |
 

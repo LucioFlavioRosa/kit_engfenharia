@@ -1,6 +1,7 @@
 """Prepara um projeto para evitar duplicacao ANTES de o codigo ser escrito.
 
 Uso, na raiz do projeto:  anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice]
+                                          [--atualizar] [--dry-run]
 
 O que faz:
   1. Descobre a pasta do codigo e a linguagem principal (ou usa o que o quality-gates.toml
@@ -50,7 +51,41 @@ SKIP_DIRS = {"node_modules", "venv", "env", "__pycache__", "dist", "build", "cov
 NOT_PRODUCTION = {"tests", "test", "__tests__", "docs", "doc", "scripts", "examples",
                   "migrations", "alembic", "e2e", "cypress"}
 
+MARKER_END = "<!-- /anti-duplicacao -->"
+
 AGENTS_BLOCK = f"""{MARKER}
+## Ao escrever código
+
+1. Procure o que já existe com `codegraph_explore` e `codegraph_search`. A busca é por
+   palavras (nome, docstring e comentário), sem radical nem sinônimo: tente o começo da
+   palavra (`valid`, `venc`), sinônimos e duas ou três formulações antes de concluir que
+   não existe.
+2. Achou um molde? Não copie: estenda ou parametrize a função original.
+3. Depois de escrever cada função nova, chame `check_duplication` com o código dela e
+   `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilize a função
+   apontada.
+4. Toda função, método ou classe pública nova leva um docstring (ou, em linguagem sem
+   docstring, um comentário logo acima) de uma ou duas linhas: o que faz, no vocabulário
+   do negócio, com os sinônimos que a equipe usa (por exemplo, "vencimento, prazo,
+   expiração"). É por esse texto que a próxima busca vai achar a função. Não repita só o
+   nome.
+5. Antes de abrir o PR, se o projeto tiver `quality-gates.toml`, rode `quality-gates` e
+   corrija cada falha pela linha "Como corrigir".
+
+## Ao revisar um PR
+
+1. Se o projeto tiver `quality-gates.toml`, rode
+   `quality-gates --base origin/main`.
+2. Para cada função nova do diff, procure equivalente:
+   `npx {CODEGRAPH} query <nome>`.
+3. Rode os testes que
+   `npx {CODEGRAPH} affected <arquivos alterados>` listar.
+{MARKER_END}
+"""
+
+# Bloco que a versao 0.7.0 escrevia, sem marcador de fim. Serve para reconhecer, byte a byte,
+# o que o proprio comando escreveu e poder trocar por --atualizar sem tocar no resto do arquivo.
+OLD_BLOCK_V0_7_0 = f"""{MARKER}
 ## Ao escrever código
 
 1. Procure o que já existe com `codegraph_explore` e `codegraph_search`.
@@ -176,19 +211,45 @@ def write_mcp(root: Path, config: dict, dry_run: bool) -> str:
     return "`.mcp.json` criado."
 
 
-def write_agents(root: Path, dry_run: bool) -> list[str]:
+def replace_block(current: str) -> str | None:
+    """Troca o bloco do kit pela versao atual. None se nao da para ter certeza do que e dele."""
+    begin = current.index(MARKER)
+    finish = current.find(MARKER_END, begin)
+    if finish != -1:
+        finish += len(MARKER_END)
+        return current[:begin] + AGENTS_BLOCK.rstrip("\n") + current[finish:]
+    # bloco da 0.7.0, sem marcador de fim: so troca se o resto do arquivo for exatamente ele
+    if current[begin:].strip() == OLD_BLOCK_V0_7_0.strip():
+        return current[:begin] + AGENTS_BLOCK
+    return None
+
+
+def write_agents(root: Path, dry_run: bool, update: bool = False) -> list[str]:
     path = root / "AGENTS.md"
     messages = []
     if path.exists():
         current = path.read_text(encoding="utf-8")
-        if MARKER in current:
-            messages.append("`AGENTS.md` ja tem o bloco: nao alterei.")
-        else:
+        if MARKER not in current:
             if not dry_run:
                 separator = "" if current.endswith("\n\n") or not current else (
                     "\n" if current.endswith("\n") else "\n\n")
                 path.write_text(current + separator + AGENTS_BLOCK, encoding="utf-8")
             messages.append("`AGENTS.md` ja existia: acrescentei o bloco no fim, sem mexer no resto.")
+        elif AGENTS_BLOCK.strip() in current:
+            messages.append("`AGENTS.md` ja tem o bloco: nao alterei.")
+        elif not update:
+            messages.append("`AGENTS.md` ja tem o bloco de uma versao anterior do kit: nao alterei. "
+                            "Rode `anti-duplicacao --atualizar` para trocar pelo atual.")
+        else:
+            replaced = replace_block(current)
+            if replaced is None:
+                messages.append("ATENCAO: `AGENTS.md` tem o bloco do kit, mas editado ou sem a marca de "
+                                "fim: nao alterei. Apague o bloco antigo (da marca "
+                                f"`{MARKER}` ate o fim dele) e rode de novo.")
+            else:
+                if not dry_run:
+                    path.write_text(replaced, encoding="utf-8")
+                messages.append("`AGENTS.md`: bloco do kit atualizado, o resto do arquivo ficou como estava.")
     else:
         if not dry_run:
             path.write_text(AGENTS_BLOCK, encoding="utf-8")
@@ -244,6 +305,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--format", dest="jscpd_format",
                         help="formato do jscpd, ex.: python ou typescript,tsx,javascript,jsx "
                              "(padrao: descobre)")
+    parser.add_argument("--atualizar", action="store_true",
+                        help="troca o bloco do kit que ja esta no AGENTS.md pela versao atual")
     parser.add_argument("--sem-indice", action="store_true",
                         help="nao roda o init do CodeGraph")
     parser.add_argument("--dry-run", action="store_true", help="mostra o que faria, sem escrever")
@@ -275,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
     print()
 
     print(write_mcp(root, mcp_config(detection.source, jscpd_format), args.dry_run))
-    for message in write_agents(root, args.dry_run):
+    for message in write_agents(root, args.dry_run, args.atualizar):
         print(message)
     if args.sem_indice or args.dry_run:
         print("indice do CodeGraph: nao executado.")

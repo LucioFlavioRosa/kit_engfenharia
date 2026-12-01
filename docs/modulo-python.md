@@ -7,6 +7,7 @@ rodam os testes dele.
 | Gate | O que pega | Ferramenta | Resultado |
 |---|---|---|---|
 | lint | Erros prováveis e código sem uso dentro do arquivo: import, variável e argumento | ruff | Bloqueia |
+| docstring | Função, método ou classe pública nova sem docstring | AST do Python | Bloqueia; opcional, desligado por padrão |
 | arquitetura | Funcionalidade importando outra; dependência na direção errada | import-linter | Bloqueia |
 | sem-uso | Código novo que ninguém chama ou importa | vulture | Bloqueia |
 
@@ -19,6 +20,7 @@ rodam os testes dele.
 | `test_command` | pytest com cobertura da pasta do código, gravando o relatório em `{coverage_report}` |
 | `manifests` | `pyproject.toml`, `requirements*.txt` |
 | `entry_points` | `["main.py"]` |
+| `require_docstring` | `false` |
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, eventos do SQLAlchemy, tasks (lista abaixo) |
 
 O gate de duplicação usa o formato `python` do jscpd.
@@ -40,6 +42,36 @@ O gate de duplicação usa o formato `python` do jscpd.
   `@field_validator`, `@model_validator`, `@validator`, `@root_validator`.
 - **Como corrigir:** corrija o apontamento (vários têm correção automática,
   `ruff check --fix`); código sem uso se apaga; não silencie a regra com `noqa`.
+
+## Docstring (opcional)
+
+Desligado por padrão: aparece como `DESLIGADO` no resultado. Ligue com
+`require_docstring = true` no `quality-gates.toml`. O motivo é a busca do CodeGraph
+([antes da escrita](antes-da-escrita.md)): ela acha o código pelo nome e pelo texto do
+docstring, então uma função sem docstring só é achada por quem já sabe o nome.
+
+O que cobra, só em código que nasceu ou mudou de linha no PR (o que já existia sem docstring
+não bloqueia):
+
+- função e classe no topo do módulo, e métodos de classe pública;
+- docstring vazio (só espaços) conta como ausente.
+
+O que não cobra:
+
+- nomes que começam com sublinhado (privados, inclusive `__init__` e os demais dunders);
+- função dentro de função e classe dentro de classe (a `Config` do Pydantic, por exemplo);
+- `@x.setter`, `@x.deleter` e `@overload`;
+- arquivos de teste (`test_files`, ou a pasta `tests`) e arquivos fora de `source`.
+
+**O gate confere que o docstring existe, não que é bom.** Um docstring que repete só o nome
+da função passa. A qualidade vem da regra no `AGENTS.md`: o texto deve dizer o que o código
+faz no vocabulário do negócio, com os sinônimos que a equipe usa.
+
+**Como corrigir:** escreva um docstring de uma ou duas linhas, por exemplo
+`"""Valida o vencimento do boleto (prazo, data limite, expiração)."""`.
+
+Recomendação: ligue depois de ver o agente seguindo a regra de docstring do `AGENTS.md`.
+Ligar antes só gera retrabalho num projeto que ainda não tem o hábito.
 
 ## Arquitetura
 
@@ -92,6 +124,7 @@ profile = "python"
 # complexity_limit = 15
 # entry_points = ["main.py"]
 # duplication_renamed = true
+# require_docstring = true
 ```
 
 O modelo completo está em `examples/quality-gates.python.toml`.

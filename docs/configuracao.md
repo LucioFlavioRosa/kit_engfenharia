@@ -26,6 +26,7 @@ que o projeto escreve.
 | `tests` | `tests` | Só Python: pasta dos testes |
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, eventos do SQLAlchemy, tasks | Só Python: decoradores com que um framework registra a função. Ela conta como usada no gate sem-uso, e os argumentos dela não são cobrados no lint |
 | `entry_points` | `["main.py"]` | Só Python: arquivos fora de `source` que usam o código dele. O que eles chamam conta como usado no gate sem-uso |
+| `require_docstring` | `false` | Só Python: com `true`, função, método e classe públicos novos precisam de docstring (gate `docstring`). Ver [módulo Python](modulo-python.md#docstring-opcional) |
 | `notebook_outputs_allowed` | nenhum | Só ciência de dados: notebooks que podem guardar o resultado das células |
 | `max_file_kb` | `1024` | Só ciência de dados: tamanho máximo de um arquivo que o PR cria ou altera |
 | `data_extensions` | CSV, Parquet, Excel, pickle, pesos de modelo e bancos locais | Só ciência de dados: extensões que não entram no git |

@@ -140,8 +140,8 @@ def test_clean_change_passes(repo):
     write(repo, "tests/test_initials.py", INITIALS_TEST)
     code, statuses, output = run_gates(repo)
     assert code == 0, output
-    assert set(statuses.values()) == {"PASSOU"}, output
-    assert len(statuses) == 7
+    assert set(statuses.values()) - {"DESLIGADO"} == {"PASSOU"}, output
+    assert len(statuses) == 8
 
 
 def test_untested_change_fails_only_the_tests_gate(repo):
@@ -403,7 +403,7 @@ def test_old_problems_in_a_touched_file_do_not_block(tmp_path):
     write(repo, "tests/test_initials.py", INITIALS_TEST)
     code, statuses, output = run_gates(repo)
     assert code == 0, output
-    assert set(statuses.values()) == {"PASSOU"}, output
+    assert set(statuses.values()) - {"DESLIGADO"} == {"PASSOU"}, output
 
 
 def test_new_lint_problem_on_a_changed_line_blocks(tmp_path):
@@ -488,7 +488,7 @@ def test_list_customers():
 ''')
     code, statuses, output = run_gates(repo)
     assert code == 0, output
-    assert set(statuses.values()) == {"PASSOU"}, output
+    assert set(statuses.values()) - {"DESLIGADO"} == {"PASSOU"}, output
 
 
 def test_unused_argument_on_a_new_line_blocks(repo):
@@ -519,7 +519,7 @@ def test_old_unused_argument_in_a_touched_file_does_not_block(tmp_path):
     write(repo, "tests/test_initials.py", INITIALS_TEST)
     code, statuses, output = run_gates(repo)
     assert code == 0, output
-    assert set(statuses.values()) == {"PASSOU"}, output
+    assert set(statuses.values()) - {"DESLIGADO"} == {"PASSOU"}, output
 
 
 # --- ponto de entrada fora da pasta do codigo ---

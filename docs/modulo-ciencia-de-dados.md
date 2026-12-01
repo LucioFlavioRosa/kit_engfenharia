@@ -71,6 +71,10 @@ Erro de método, como vazamento de dados entre treino e validação. Isso se peg
 de contrato dos dados (esquema, faixas, nulos), que são testes comuns e entram no gate de
 testes.
 
+## Gate docstring
+
+O módulo herda o gate `docstring` do [módulo Python](modulo-python.md#docstring-opcional): opcional, desligado por padrão.
+
 ## Limite conhecido
 
 O módulo não rodou em projeto real; rodou em um projeto de exemplo ([o que foi

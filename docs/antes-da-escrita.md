@@ -14,7 +14,7 @@ seguir.
 |---|---|---|---|
 | 1. Antes de escrever | "Já existe algo que faz isso?" | CodeGraph: `codegraph_explore` e `codegraph_search` | O agente, por regra do `AGENTS.md` |
 | 2. Depois de escrever cada função | "O que acabei de escrever repete algo?" | jscpd: `check_duplication` | O agente, por regra do `AGENTS.md` |
-| 3. Antes de abrir o PR | "O PR passa nos gates?" | `quality-gates` (gate de duplicação, com `duplication_renamed`) | O agente, e depois o CI, sem opção |
+| 3. Antes de abrir o PR | "O PR passa nos gates?" | `quality-gates` (gate de duplicação, com `duplication_renamed`; e, se ligado, o gate `docstring`) | O agente, e depois o CI, sem opção |
 
 Os momentos 1 e 2 são conselho: dependem de o agente seguir o `AGENTS.md`. O momento 3 é
 a garantia, porque o CI bloqueia o PR. As três camadas se somam: quanto mais o agente
@@ -44,7 +44,7 @@ anti-duplicacao
 Saída esperada, num projeto Python:
 
 ```
-anti-duplicacao (kit 0.7.0) em /caminho/meu-projeto
+anti-duplicacao (kit 0.7.1) em /caminho/meu-projeto
   pasta do codigo: app
   linguagem/formato do jscpd: python
 
@@ -127,14 +127,17 @@ partes:
 
 **Ao escrever código**
 
-1. Procurar o que já existe com `codegraph_explore` e `codegraph_search`, usando as
-   palavras do código e tentando duas ou três formulações antes de concluir que não
-   existe.
+1. Procurar o que já existe com `codegraph_explore` e `codegraph_search`. A busca é por
+   palavras, sem radical nem sinônimo: tentar o começo da palavra (`valid`, `venc`),
+   sinônimos e duas ou três formulações antes de concluir que não existe.
 2. Achou um molde? Não copiar: estender ou parametrizar a função original.
 3. Depois de escrever cada função nova, chamar `check_duplication` com o código dela e
    `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilizar a função
    apontada.
-4. Antes de abrir o PR, se houver `quality-gates.toml`, rodar `quality-gates` e corrigir
+4. Toda função, método ou classe pública nova leva um docstring de uma ou duas linhas: o
+   que faz, no vocabulário do negócio, com os sinônimos que a equipe usa. É por esse texto
+   que a próxima busca vai achar a função. Não repetir só o nome.
+5. Antes de abrir o PR, se houver `quality-gates.toml`, rodar `quality-gates` e corrigir
    cada falha pela linha "Como corrigir".
 
 **Ao revisar um PR** (para quem revisa, por exemplo o Codex)
@@ -144,8 +147,9 @@ partes:
    `npx @colbymchenry/codegraph@1.6.7 query <nome>`.
 3. Rodar os testes que `npx @colbymchenry/codegraph@1.6.7 affected <arquivos>` listar.
 
-O bloco começa com uma marca (`<!-- anti-duplicacao: kit_engfenharia -->`). É por ela que
-o comando sabe que já escreveu e não repete.
+O bloco fica entre duas marcas (`<!-- anti-duplicacao: kit_engfenharia -->` e
+`<!-- /anti-duplicacao -->`). É por elas que o comando sabe que já escreveu, não repete e,
+com `--atualizar`, troca só o que está entre elas.
 
 ## Claude Code e Codex
 
@@ -183,7 +187,7 @@ O desenho previsto: o Claude Code escreve, com os dois servidores; o Codex revis
 ## Opções e código de saída
 
 ```
-anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice] [--dry-run]
+anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice] [--atualizar] [--dry-run]
 ```
 
 | Opção | Efeito |
@@ -191,6 +195,7 @@ anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice] [--dry-run]
 | `--source` | Pasta do código de produção, no lugar da descoberta |
 | `--format` | Formato do jscpd (`python` ou `typescript,tsx,javascript,jsx`), no lugar da descoberta. Com `--source` e `--format` juntos, o comando não olha o código |
 | `--sem-indice` | Não roda o índice do CodeGraph |
+| `--atualizar` | Troca o bloco do kit que já está no `AGENTS.md` pela versão atual. Só mexe no que está entre as duas marcas; o resto do arquivo fica como estava |
 | `--dry-run` | Mostra o que faria, sem escrever nada |
 
 Código de saída: `0` terminou (inclusive quando o índice falha, caso em que mostra o
@@ -200,7 +205,7 @@ pasta informada não existe.
 Depois do índice, se o `.codegraph/` não estiver ignorado pelo git, o comando acrescenta
 `.codegraph/` ao `.gitignore` do projeto.
 
-Garantias: nunca sobrescreve. `.mcp.json` que já existe é mostrado, junto com o bloco para
+Garantias: nunca sobrescreve (a única exceção é o `--atualizar`, que troca o bloco do kit no `AGENTS.md`, e só ele). `.mcp.json` que já existe é mostrado, junto com o bloco para
 acrescentar, e não é alterado; `AGENTS.md` que já existe recebe o bloco no fim, sem mexer
 no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
 
@@ -213,7 +218,24 @@ no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
   `anti_duplicacao.py`) e sobem com uma versão nova do kit, como as demais ferramentas
   ([como lançar](contribuir.md#lançar-uma-versão-do-kit)). Nos projetos que já rodaram o
   comando, o `.mcp.json` guarda a versão antiga até alguém editar.
+- **Atualizar o bloco do `AGENTS.md`.** Quando uma versão nova do kit muda as regras
+  (a 0.7.1 acrescentou a do docstring e a dica de busca), os projetos que já rodaram o
+  comando continuam com o bloco antigo. Atualize o kit (`pip install --upgrade`, como em
+  [Rodar na máquina](adocao.md#rodar-na-máquina)) e rode `anti-duplicacao --atualizar` na
+  pasta de cada projeto. Ele reconhece o bloco da 0.7.0 e o das versões seguintes; se o
+  bloco foi editado à mão, não mexe e diz como proceder.
 - **Remover.** Apague `.mcp.json`, o bloco do `AGENTS.md` e a pasta `.codegraph/`.
+
+## Docstring: o texto que a busca enxerga
+
+A busca do CodeGraph acha o código pelo nome e pelo texto do docstring e dos comentários.
+Por isso a regra 4 do `AGENTS.md` pede um docstring em todo código público novo, com o
+vocabulário do negócio e os sinônimos da equipe. O kit ainda oferece um gate opcional,
+`require_docstring`, que faz o CI cobrar a existência do docstring em função, método e
+classe novos ([módulo Python](modulo-python.md#docstring-opcional)). Ele só confere que o
+docstring existe, não que é bom, e só vale para Python. Em TypeScript o comando escreve a
+mesma regra no `AGENTS.md`, mas não há gate, e a busca por comentário nessa linguagem não
+foi testada.
 
 ## Problemas comuns
 

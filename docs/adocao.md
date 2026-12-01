@@ -9,8 +9,8 @@ rodar na máquina de quem desenvolve.
 
    ```
    git checkout main && git pull
-   git tag v0.7.0 && git tag v0
-   git push origin v0.7.0 v0
+   git tag v0.7.1 && git tag v0
+   git push origin v0.7.1 v0
    ```
 
    Faça o `git pull` **antes** de criar as tags: a tag marca o commit em que você está.

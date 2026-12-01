@@ -25,7 +25,7 @@ from .common import (CONFIG_FILE, Context, SetupError, changed_files, git, resol
                      show_real_paths_in_git)
 
 # Ordem em que os gates aparecem no resultado. Gates fora da lista vao para o fim.
-ORDER = ["lint", "testes", "arquitetura", "duplicacao", "complexidade", "sem-uso",
+ORDER = ["lint", "docstring", "testes", "arquitetura", "duplicacao", "complexidade", "sem-uso",
          "notebooks", "arquivos", "modelo", "dependencias"]
 
 
