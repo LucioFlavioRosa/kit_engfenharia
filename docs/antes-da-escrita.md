@@ -1,0 +1,246 @@
+# Antes de escrever o código: evitar duplicação
+
+Os [gates](nucleo.md) cobram a duplicação **depois** que o código existe: o agente escreve,
+o pull request falha, o agente reescreve. Esta parte do kit age **antes**, para o código
+chegar ao gate já limpo.
+
+O comando `anti-duplicacao` prepara um projeto para isso. Ele não bloqueia nada: dá ao
+agente (Claude Code ou Codex) duas ferramentas para consultar e regras escritas para ele
+seguir.
+
+## Como funciona: três momentos
+
+| Momento | Pergunta | Ferramenta | Quem aciona |
+|---|---|---|---|
+| 1. Antes de escrever | "Já existe algo que faz isso?" | CodeGraph: `codegraph_explore` e `codegraph_search` | O agente, por regra do `AGENTS.md` |
+| 2. Depois de escrever cada função | "O que acabei de escrever repete algo?" | jscpd: `check_duplication` | O agente, por regra do `AGENTS.md` |
+| 3. Antes de abrir o PR | "O PR passa nos gates?" | `quality-gates` (gate de duplicação, com `duplication_renamed`) | O agente, e depois o CI, sem opção |
+
+Os momentos 1 e 2 são conselho: dependem de o agente seguir o `AGENTS.md`. O momento 3 é
+a garantia, porque o CI bloqueia o PR. As três camadas se somam: quanto mais o agente
+pega nos dois primeiros, menos retrabalho no terceiro.
+
+O que cada ferramenta **não** faz:
+
+| Ferramenta | Não faz |
+|---|---|
+| CodeGraph | Não encontra por significado: a busca é por nome e por palavras do código. Uma função chamada `conferir_prazo` não aparece para quem busca "validar vencimento". Também não detecta código repetido |
+| jscpd (`check_duplication`) | Só enxerga o que se parece no texto do código: cópia exata, com nomes ou valores trocados, ou parecida acima de um limite. Duas funções que fazem a mesma coisa escritas de forma diferente passam |
+| `AGENTS.md` | É instrução, não trava. O agente pode não segui-la |
+
+Por isso o `AGENTS.md` orienta a buscar com mais de uma formulação, usando as palavras que
+o próprio código usa.
+
+## Instalar em um projeto
+
+Precisa de Python 3.11+ (para o comando), Node.js (para os dois servidores e o índice) e
+do kit instalado ([como instalar](adocao.md#rodar-na-máquina)).
+
+```
+cd meu-projeto
+anti-duplicacao
+```
+
+Saída esperada, num projeto Python:
+
+```
+anti-duplicacao (kit 0.7.0) em /caminho/meu-projeto
+  pasta do codigo: app
+  linguagem/formato do jscpd: python
+
+`.mcp.json` criado.
+`AGENTS.md` criado.
+indice do CodeGraph criado.
+  *  Indexed 149 files
+  •  3,470 nodes, 9,733 edges in 3.6s
+```
+
+Depois:
+
+1. Feche o Claude Code e abra de novo **dentro da pasta do projeto**.
+2. Aprove os dois servidores quando ele perguntar. O `.mcp.json` do projeto só vale
+   depois dessa aprovação.
+3. Digite `/mcp` e confira que `jscpd` e `codegraph` aparecem conectados. Fora do chat,
+   `claude mcp list` mostra o mesmo.
+4. Faça o commit de `.mcp.json` e `AGENTS.md`. **Não** commite o `.codegraph/`: é o índice
+   local, e o comando já o mantém fora do git.
+
+A configuração vive no repositório de cada projeto, então o comando se roda **uma vez por
+projeto**. Quem clonar o repositório depois recebe os dois arquivos e só precisa gerar o
+índice na própria máquina (`npx --yes @colbymchenry/codegraph@1.6.7 init -y --local-only`).
+
+## O que o comando cria
+
+### Como ele decide a pasta e a linguagem
+
+1. O que você passou em `--source` e `--format`.
+2. O que o `quality-gates.toml` do projeto declara (`source` e `profile`).
+3. O que o código mostra: a pasta de primeiro nível com mais arquivos de Python,
+   TypeScript ou JavaScript, ignorando testes, documentação, migrações e pastas de
+   dependência (`node_modules`, `venv` e similares). Em projeto com duas linguagens
+   relevantes, usa a maior e avisa na saída.
+
+Se não achar código reconhecível, o comando para com código de saída 2 e não cria nada.
+
+### `.mcp.json`
+
+```json
+{
+  "mcpServers": {
+    "jscpd": {
+      "command": "npx",
+      "args": ["--yes", "-p", "jscpd@5.4.3", "jscpd", "--mcp", "app", "--format", "python"]
+    },
+    "codegraph": {
+      "command": "npx",
+      "args": ["--yes", "@colbymchenry/codegraph@1.6.7", "serve", "--mcp"],
+      "env": {
+        "CODEGRAPH_TELEMETRY": "0",
+        "CODEGRAPH_MCP_TOOLS": "explore,search,callers,impact"
+      }
+    }
+  }
+}
+```
+
+(O arquivo real vem com os argumentos um por linha.) Linha a linha:
+
+- `jscpd ... --mcp app --format python`: sobe o jscpd como servidor MCP sobre a pasta
+  `app`, só para arquivos Python. Pasta e formato são o que muda de projeto para
+  projeto. Ferramentas que ele expõe ao agente: `check_duplication`, `get_file_clones`,
+  `get_statistics`, `check_current_directory` e `compare_folders`.
+- `@colbymchenry/codegraph@1.6.7 serve --mcp`: sobe o CodeGraph como servidor MCP. A
+  versão é fixada, como a do jscpd, para o comportamento não mudar sem aviso.
+- `CODEGRAPH_TELEMETRY=0`: desliga a telemetria.
+- `CODEGRAPH_MCP_TOOLS=explore,search,callers,impact`: por padrão o CodeGraph expõe só
+  `codegraph_explore`. Aqui se liberam também a busca, quem chama uma função e o impacto
+  de mudá-la. Poucas ferramentas de propósito: cada uma que o agente enxerga é uma
+  decisão a mais que ele toma.
+
+A versão do jscpd é a mesma do gate de duplicação (uma constante só no kit), então o que
+o agente vê ao escrever é o que o CI vai ver no PR.
+
+### `AGENTS.md`
+
+O comando escreve (ou acrescenta ao fim do arquivo que já existe) um bloco com duas
+partes:
+
+**Ao escrever código**
+
+1. Procurar o que já existe com `codegraph_explore` e `codegraph_search`, usando as
+   palavras do código e tentando duas ou três formulações antes de concluir que não
+   existe.
+2. Achou um molde? Não copiar: estender ou parametrizar a função original.
+3. Depois de escrever cada função nova, chamar `check_duplication` com o código dela e
+   `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilizar a função
+   apontada.
+4. Antes de abrir o PR, se houver `quality-gates.toml`, rodar `quality-gates` e corrigir
+   cada falha pela linha "Como corrigir".
+
+**Ao revisar um PR** (para quem revisa, por exemplo o Codex)
+
+1. Rodar `quality-gates --base origin/main`.
+2. Para cada função nova do diff, procurar equivalente com
+   `npx @colbymchenry/codegraph@1.6.7 query <nome>`.
+3. Rodar os testes que `npx @colbymchenry/codegraph@1.6.7 affected <arquivos>` listar.
+
+O bloco começa com uma marca (`<!-- anti-duplicacao: kit_engfenharia -->`). É por ela que
+o comando sabe que já escreveu e não repete.
+
+## Claude Code e Codex
+
+| | Claude Code | Codex |
+|---|---|---|
+| Lê o `AGENTS.md`? | Só quando **não** existe `CLAUDE.md`. Se existir, acrescente nele a linha `@AGENTS.md` (o comando avisa) | Sim |
+| Onde ficam os servidores MCP? | `.mcp.json` na raiz do projeto, com aprovação na primeira vez | `~/.codex/config.toml` ou `.codex/config.toml` no projeto (só em projeto confiável). O comando **não** gera este arquivo |
+
+Para o Codex usar os dois servidores, acrescente ao `.codex/config.toml` do projeto:
+
+```toml
+[mcp_servers.jscpd]
+command = "npx"
+args = ["--yes", "-p", "jscpd@5.4.3", "jscpd", "--mcp", "app", "--format", "python"]
+
+[mcp_servers.codegraph]
+command = "npx"
+args = ["--yes", "@colbymchenry/codegraph@1.6.7", "serve", "--mcp"]
+
+[mcp_servers.codegraph.env]
+CODEGRAPH_TELEMETRY = "0"
+CODEGRAPH_MCP_TOOLS = "explore,search,callers,impact"
+```
+
+Troque `app` e `python` como no `.mcp.json`. A forma `[mcp_servers.<nome>]` com `command` e
+`args` vem da [documentação do Codex](https://developers.openai.com/codex/mcp); a chave de
+variáveis de ambiente (`env`) não foi conferida contra a documentação, então confira a
+sintaxe dela ao configurar. Sem isso o Codex ainda lê as regras do
+`AGENTS.md` e consegue rodar os comandos `npx ... query` e `quality-gates` na revisão, que
+são as que a parte "Ao revisar um PR" usa; só não tem as ferramentas MCP.
+
+O desenho previsto: o Claude Code escreve, com os dois servidores; o Codex revisa, com o
+`quality-gates` e o `query`/`affected` do CodeGraph; o CI barra o que escapar.
+
+## Opções e código de saída
+
+```
+anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice] [--dry-run]
+```
+
+| Opção | Efeito |
+|---|---|
+| `--source` | Pasta do código de produção, no lugar da descoberta |
+| `--format` | Formato do jscpd (`python` ou `typescript,tsx,javascript,jsx`), no lugar da descoberta. Com `--source` e `--format` juntos, o comando não olha o código |
+| `--sem-indice` | Não roda o índice do CodeGraph |
+| `--dry-run` | Mostra o que faria, sem escrever nada |
+
+Código de saída: `0` terminou (inclusive quando o índice falha, caso em que mostra o
+comando para rodar depois); `2` não foi possível decidir a pasta ou a linguagem, ou a
+pasta informada não existe.
+
+Depois do índice, se o `.codegraph/` não estiver ignorado pelo git, o comando acrescenta
+`.codegraph/` ao `.gitignore` do projeto.
+
+Garantias: nunca sobrescreve. `.mcp.json` que já existe é mostrado, junto com o bloco para
+acrescentar, e não é alterado; `AGENTS.md` que já existe recebe o bloco no fim, sem mexer
+no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
+
+## Manter
+
+- **Índice desatualizado.** O índice é uma foto do código. Depois de muitas mudanças,
+  atualize: `npx --yes @colbymchenry/codegraph@1.6.7 sync`.
+- **Atualizar versões.** As versões do jscpd e do CodeGraph são constantes em
+  `gates/quality_gates/` (a do jscpd em `core.py`, a do CodeGraph em
+  `anti_duplicacao.py`) e sobem com uma versão nova do kit, como as demais ferramentas
+  ([como lançar](contribuir.md#lançar-uma-versão-do-kit)). Nos projetos que já rodaram o
+  comando, o `.mcp.json` guarda a versão antiga até alguém editar.
+- **Remover.** Apague `.mcp.json`, o bloco do `AGENTS.md` e a pasta `.codegraph/`.
+
+## Problemas comuns
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| Os servidores não aparecem em `/mcp` | O Claude Code foi aberto fora da pasta do projeto, ou os servidores não foram aprovados, ou a sessão já estava aberta quando o arquivo foi criado | Feche, abra na pasta do projeto, aprove. `claude mcp list` confirma |
+| `npx nao encontrado` | Node.js não instalado | Instale o Node.js e rode `anti-duplicacao` de novo (ou só o comando do índice, que a saída mostra) |
+| O jscpd varre a pasta errada | A descoberta escolheu outra pasta | `anti-duplicacao --source PASTA --format FORMATO`, depois de apagar o `.mcp.json` ou editando-o |
+| O agente não segue as regras | Há `CLAUDE.md` sem `@AGENTS.md` | Acrescente a linha `@AGENTS.md` no `CLAUDE.md` |
+| O CodeGraph não acha uma função que existe | A busca é por nome, não por significado | Tentar outras palavras; rodar `sync` se o código mudou |
+| `.mcp.json` já existe | Projeto com outros servidores | Copie para dentro dele os blocos `jscpd` e `codegraph` que o comando mostrou |
+
+## Privacidade
+
+O CodeGraph guarda o índice em `.codegraph/`, dentro do projeto (`--local-only`), com a
+telemetria desligada. O jscpd roda local. Nada do código é enviado para fora por estas
+ferramentas; o que o agente faz com o que lê continua sendo regido pelo próprio agente.
+
+## O que foi testado e o que não foi
+
+Testado: o comando (descoberta, não sobrescrever, idempotência, versões, índice e falha do
+índice) na suíte do kit, com um `npx` de mentira; o índice real do CodeGraph no código de
+um projeto FastAPI de cerca de 150 arquivos; os dois servidores MCP respondendo a um
+cliente de teste.
+
+**Não testado:** uma sessão real do Claude Code ou do Codex usando os servidores com este
+`AGENTS.md`; o quanto o agente efetivamente deixa de duplicar por causa dele; o comando
+no Windows (a suíte roda em Linux). Antes de contar com esta camada, rode uma
+funcionalidade piloto em um projeto e confira se o agente consultou o CodeGraph e o
+`check_duplication`.
