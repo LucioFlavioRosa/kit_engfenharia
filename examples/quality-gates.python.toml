@@ -14,3 +14,7 @@ profile = "python"        # modulo de linguagem: acrescenta lint, arquitetura e 
 
 # Cobrar a cobertura minima so em algumas pastas. Sem a chave, vale o repositorio todo.
 # diff_coverage_include = ["app/dominio/**"]
+
+# O gate de duplicacao acusa o trecho que se repete igual. Com esta chave ele acusa
+# tambem a copia em que so mudaram os nomes ou os valores. Vem desligada.
+# duplication_renamed = true

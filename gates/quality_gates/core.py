@@ -168,17 +168,66 @@ def gate_tests(ctx: Context) -> Result:
     return "PASSOU", [*where, *[line for line in detail if line.startswith(("Coverage", "No lines"))]]
 
 
+def new_clones(ctx: Context, report: Path) -> list[str]:
+    """Os blocos copiados que nasceram na branch, um por linha, com o lado novo na frente.
+
+    Lista vazia quando o relatorio do jscpd nao existe ou nao pode ser lido.
+    """
+    try:
+        clones = json.loads(report.read_text(encoding="utf-8"))["duplicates"]
+    except (OSError, ValueError, KeyError):
+        return []
+    source = ctx.config["source"].strip("/")
+    prefix = "" if source in ("", ".") else source + "/"
+
+    def place(fragment: dict) -> tuple[str, int, int]:
+        # o jscpd da o caminho a partir da pasta varrida; o detalhe mostra a partir da raiz
+        name = fragment["name"]
+        path = prefix + name if (ctx.root / (prefix + name)).is_file() else name
+        return path, fragment["start"], fragment["end"]
+
+    def lines_from_the_branch(where: tuple[str, int, int]) -> int:
+        path, start, end = where
+        return sum(ctx.is_new_line(path, number) for number in range(start, end + 1))
+
+    found = []
+    for clone in clones:
+        if not clone.get("isNew"):
+            continue
+        new, old = sorted((place(clone["firstFile"]), place(clone["secondFile"])),
+                          key=lines_from_the_branch, reverse=True)
+        renamed = " com nomes ou valores trocados" if clone.get("kind") == "renamed" else ""
+        found.append(f"{new[0]}:{new[1]}-{new[2]} repete{renamed} {old[0]}:{old[1]}-{old[2]} "
+                     f"({clone['lines']} linhas)")
+    return found
+
+
 def gate_duplication(ctx: Context) -> Result:
     """Nenhum bloco copiado que nao existia na branch de destino."""
+    renamed = ctx.config.get("duplication_renamed", False)
+    if not isinstance(renamed, bool):
+        raise SetupError(f"`duplication_renamed` em {CONFIG_FILE} deve ser true ou false.")
+    report = ctx.tmp / "jscpd"
     cmd = npx([JSCPD], "jscpd", ctx.config["source"], "--baseline-from-ref", ctx.merge_base,
-              "--fail-on-new-clones", "--reporters", "console", "--no-colors", "--no-tips")
+              "--fail-on-new-clones", "--reporters", "console,json", "--output", str(report),
+              "--no-colors", "--no-tips")
     if ctx.config.get("duplication_format"):
         cmd += ["--format", ctx.config["duplication_format"]]
     if ctx.config.get("duplication_ignore"):
         cmd += ["--ignore", ctx.config["duplication_ignore"]]
+    if renamed:  # a copia em que so mudaram os nomes ou os valores tambem conta
+        cmd += ["--ignore-identifiers", "--ignore-literals"]
     proc = run(cmd)
+    if proc.returncode == 0:
+        return "PASSOU", []
+    # So o que nasceu na branch. A saida do jscpd lista tambem os blocos antigos, e o fim
+    # dela, que e o que cabe no detalhe, pode nao trazer nenhum dos novos.
+    clones = new_clones(ctx, report / "jscpd-report.json")
+    if clones:
+        rest = [f"... e mais {len(clones) - 25} bloco(s)."] if len(clones) > 25 else []
+        return "FALHOU", [*clones[:25], *rest]
     lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
-    return ("PASSOU", []) if proc.returncode == 0 else ("FALHOU", lines[-25:])
+    return "FALHOU", lines[-25:]
 
 
 def complexities(path: str, code: str) -> dict[str, int] | None:

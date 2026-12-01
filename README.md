@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.5.0)
+# Kit de engenharia: gates de qualidade (v0.6.0)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código
 escrito por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório
@@ -32,7 +32,7 @@ gates/quality_gates/
 | Gate | Onde | O que pega | Ferramenta | Resultado |
 |---|---|---|---|---|
 | testes | Núcleo | Teste quebrado; linha alterada sem cobertura (mínimo 70%) | comando do projeto, diff-cover | Bloqueia |
-| duplicacao | Núcleo | Bloco copiado que não existia na branch de destino | jscpd | Bloqueia |
+| duplicacao | Núcleo | Bloco copiado que não existia na branch de destino; se o projeto pedir, também a cópia com nomes ou valores trocados | jscpd | Bloqueia |
 | complexidade | Núcleo | Função acima de 15 que nasce no PR ou que piora | lizard | Bloqueia |
 | dependencias | Núcleo | Mudança nos arquivos de dependência | script | Avisa |
 | lint | Módulo | Erros prováveis e código sem uso dentro do arquivo: import, variável e parâmetro | ruff (Python), Biome (front) | Bloqueia |
@@ -101,7 +101,7 @@ conta como sem uso; no front, os testes contam como uso.
 | `gates/action.yml` | Action do GitHub que instala e roda os gates |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `gates/azure-steps.yml` | Template de steps do Azure Pipelines |
-| `gates/tests/` | Suíte de regressão do kit (98 cenários) |
+| `gates/tests/` | Suíte de regressão do kit (105 cenários) |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
 | `examples/` | Arquivos que cada projeto copia |
 
@@ -111,8 +111,8 @@ conta como sem uso; no front, os testes contam como uso.
 
    ```
    git checkout main && git pull
-   git tag v0.5.0 && git tag v0
-   git push origin v0.5.0 v0
+   git tag v0.6.0 && git tag v0
+   git push origin v0.6.0 v0
    ```
 
 2. Em Settings > Actions > General > Access, libere o uso por outros repositórios.
@@ -232,6 +232,7 @@ No `quality-gates.toml` do projeto. Com um módulo tudo é opcional; sem módulo
 | `complexity_limit` | `15` | Linha a partir da qual a complexidade não pode nascer nem piorar |
 | `manifests` | os mais comuns de cada linguagem | Arquivos de dependência que geram aviso quando mudam |
 | `duplication_ignore` | arquivos de teste, no front | Arquivos fora do gate de duplicação. No front os testes ficam ao lado do código, e bloco repetido em teste é comum |
+| `duplication_renamed` | `false` | Com `true`, a cópia em que só mudaram os nomes (variável, função, tabela) ou os valores (texto, número) também bloqueia. Sem ela, só bloco idêntico bloqueia |
 | `test_files` | nomes usuais: `*.test.*`, `*.spec.*`, `*_test.*`, `test_*.py`, `*Test.java`, `__tests__/` | Como reconhecer arquivo de teste. Ele não é cobrado por ficar fora do relatório de cobertura |
 | `tests` | `tests` | Só Python: pasta dos testes |
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, eventos do SQLAlchemy, tasks | Só Python: decoradores com que um framework registra a função. Ela conta como usada no gate sem-uso, e os argumentos dela não são cobrados no lint |
@@ -295,6 +296,40 @@ contam como sem cobertura, junto com o resto do PR. Vale com ou sem as calibrage
   `--coverage.include` no Vitest ou `--collectCoverageFrom` no Jest: o resultado passa a
   mostrar as linhas exatas, em vez de uma contagem aproximada.
 - No módulo Python o comando padrão já lista tudo.
+
+### Calibrar o gate de duplicação
+
+Por padrão o gate acusa o trecho que se repete igual, com pelo menos 5 linhas e 50
+tokens. A cópia adaptada escapa: quem copia uma função e troca o nome da tabela e das
+variáveis muda um nome em cada linha, e não sobra trecho idêntico.
+
+Para cobrar também essa cópia:
+
+```toml
+duplication_renamed = true
+```
+
+- Com a chave, dois trechos contam como iguais quando só mudam os nomes ou os valores
+  (texto e número). A troca precisa ser coerente: cada nome de um lado corresponde a um
+  nome só do outro.
+- Continua valendo a regra do kit: só bloqueia o que nasce no PR. A cópia que já está
+  na branch de destino não bloqueia ninguém.
+- A chave é opcional e vem desligada porque acusa bem mais. Em um projeto real de
+  FastAPI (cerca de 150 arquivos), os blocos que a ferramenta enxerga no código inteiro
+  foram de 62 para 524. De 39 pares de funções copiadas e adaptadas que o projeto já
+  tinha, o padrão teria bloqueado o PR de 13 e a chave, o de 31.
+- Não foi medido quantos PRs legítimos a chave barra. Ligue em um projeto e observe
+  alguns PRs antes de tornar o check obrigatório.
+
+Quando o gate falha, o detalhe lista só os blocos que nasceram no PR, um por linha, com
+o lado novo na frente:
+
+```
+[FALHOU] duplicacao
+    app/features/customers/service.py:5-14 repete app/features/orders/service.py:4-13 (10 linhas)
+```
+
+Na cópia adaptada a linha diz `repete com nomes ou valores trocados`.
 
 ### Módulo de ciência de dados
 
@@ -415,12 +450,12 @@ Toda mudança no kit atinge todos os projetos no próximo pull request deles.
 3. Depois do merge, crie a tag exata e mova a tag do major:
 
    ```
-   git tag v0.5.0 && git tag -f v0
-   git push origin v0.5.0 && git push -f origin v0
+   git tag v0.6.0 && git tag -f v0
+   git push origin v0.6.0 && git push -f origin v0
    ```
 
 Projetos em `@v0` (GitHub) ou `refs/tags/v0` (Azure) passam a usar a versão nova.
-Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.5.0`). Mudança
+Para segurar um projeto em uma versão, aponte para a tag exata (`@v0.6.0`). Mudança
 incompatível vira `v1`, e os projetos migram quando trocarem a referência.
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
@@ -430,7 +465,7 @@ suíte dizer o que mudou de comportamento.
 
 Testado localmente:
 
-- A suíte de regressão (98 cenários):
+- A suíte de regressão (105 cenários):
   - módulo Python: PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
     problema antigo em arquivo tocado não bloqueia;
   - módulo de front, em um projeto TypeScript: o mesmo, incluindo o mínimo de lint
@@ -450,6 +485,12 @@ Testado localmente:
     notebook são acusados, e o que já estava no notebook não é; arquivo de dados fora
     da pasta de testes, arquivo grande e arquivo no Git LFS; métrica igual, pior,
     melhor, dentro da tolerância e com a referência afrouxada no próprio PR;
+  - gate de duplicação: o detalhe da falha traz só o bloco que nasceu no PR, com o lado
+    novo na frente e o caminho a partir da raiz, e deixa de fora o que já estava
+    copiado; a cópia com os nomes trocados passa por padrão e bloqueia com
+    `duplication_renamed`, em Python e em JavaScript; a mesma cópia, quando já está na
+    branch de destino, não bloqueia; valor que não é `true` nem `false` na chave é erro
+    de configuração;
   - detecção da branch de destino com as variáveis do GitHub Actions e do Azure
     Pipelines; erros de configuração; versão do workflow coerente com a do pacote.
 - Instalação em ambiente virtual novo a partir de `pip install ./gates`, como faz o CI
@@ -479,6 +520,10 @@ Não testado, porque depende das plataformas reais:
 - `{changed_files}` no Windows com centenas de arquivos alterados: o shell do Windows
   limita a linha de comando a 8.191 caracteres. No CI em Linux o limite é muito maior.
 - Nomes de arquivo com acento no Windows: a suíte roda em Linux.
+- A chave `duplication_renamed` não rodou em PRs reais. Rodou em simulação sobre o
+  projeto real de FastAPI: para cada função copiada, o repositório foi remontado sem
+  ela e o gate rodou como se o PR a acrescentasse. Não há cenário dela no módulo de
+  front.
 - O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas
   suportam Java e C#, mas não há cenário na suíte para elas.
 

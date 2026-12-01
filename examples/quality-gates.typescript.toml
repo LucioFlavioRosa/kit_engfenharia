@@ -26,6 +26,10 @@ profile = "typescript"    # `javascript` e um nome alternativo para o mesmo modu
 # `**` atravessa subpastas. Padrao que nao casa com nenhum arquivo e erro de configuracao.
 # diff_coverage_include = ["src/dominio/**", "src/api/**"]
 
+# O gate de duplicacao acusa o trecho que se repete igual. Com esta chave ele acusa
+# tambem a copia em que so mudaram os nomes ou os valores. Vem desligada.
+# duplication_renamed = true
+
 # Rodar so os testes ligados aos arquivos que o PR alterou, em vez da suite inteira.
 # {changed_files} vira a lista desses arquivos. Use quando a suite inteira ja roda em
 # outro job do pipeline: este modo nao a substitui.
