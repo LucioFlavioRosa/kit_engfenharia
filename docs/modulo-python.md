@@ -64,10 +64,11 @@ O que não cobra:
 - arquivos de teste (`test_files`, ou a pasta `tests`) e arquivos fora de `source`.
 
 **O gate confere que o docstring existe, não que é bom.** Um docstring que repete só o nome
-da função passa. A qualidade vem da regra no `AGENTS.md`: o texto deve dizer o que o código
-faz no vocabulário do negócio, com os sinônimos que a equipe usa.
+da função passa. A qualidade vem da regra no `AGENTS.md` e de quem revisa: uma linha com o
+que o código faz no vocabulário do negócio e de 3 a 5 sinônimos. O padrão e os exemplos
+estão em [Padrão de docstring](docstring.md).
 
-**Como corrigir:** escreva um docstring de uma ou duas linhas, por exemplo
+**Como corrigir:** escreva um docstring de uma linha, por exemplo
 `"""Valida o vencimento do boleto (prazo, data limite, expiração)."""`.
 
 Recomendação: ligue depois de ver o agente seguindo a regra de docstring do `AGENTS.md`.

@@ -68,4 +68,4 @@ pip install ./gates
 pytest gates/tests -q
 ```
 
-Precisa de Python 3.11+ e Node.js. São 141 cenários e levam alguns minutos.
+Precisa de Python 3.11+ e Node.js. São 143 cenários e levam alguns minutos.

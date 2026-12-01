@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (141 cenários, em `gates/tests/`):
+A suíte de regressão (143 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -82,7 +82,7 @@ Fora da suíte:
   rodou como se o PR a acrescentasse. Não há cenário dela no módulo de front.
 - O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas suportam
   Java e C#, mas não há cenário na suíte para elas.
-- **Antes da escrita:** a busca do CodeGraph por docstring foi medida só em um projeto pequeno de teste, em Python; não houve sessão real do Claude Code ou do Codex usando os
+- **Antes da escrita:** a busca do CodeGraph por docstring e por comentário foi medida em dois projetos pequenos de teste (Python e TypeScript), não em código real; não houve sessão real do Claude Code ou do Codex usando os
   servidores com o `AGENTS.md` gerado, nem medição de quanta duplicação o agente deixa de
   escrever por causa disso, nem execução do comando no Windows
   ([detalhes](antes-da-escrita.md#o-que-foi-testado-e-o-que-não-foi)).
@@ -96,7 +96,7 @@ Fora da suíte:
   histórico para calibrar.
 - Varredura de segurança (SAST, segredos, dependências vulneráveis).
 - Configuração de MCP para o Codex (`.codex/config.toml`) gerada pelo `anti-duplicacao`.
-- Gate de docstring para TypeScript (o módulo de front não o tem).
+- Gate de docstring para TypeScript (o módulo de front não o tem). A busca por comentário `/** */` e `//` acima da declaração foi medida e funciona; falta só o gate.
 - Skills e templates de projeto além do comando `anti-duplicacao`.
 - Obrigatoriedade no nível da organização. No GitHub Enterprise Cloud, um ruleset da
   organização pode exigir um workflow em todos os repositórios, sem depender de cada projeto

@@ -76,7 +76,8 @@ código e o comando de teste.
 |---|---|
 | [Antes da escrita](docs/antes-da-escrita.md) | O comando `anti-duplicacao`: o que cria, como usar com Claude Code e Codex, limites |
 | [Núcleo](docs/nucleo.md) | Gates de testes, duplicação, complexidade e dependências; calibragens |
-| [Módulo Python](docs/modulo-python.md) | Lint, arquitetura e código sem uso em Python |
+| [Módulo Python](docs/modulo-python.md) | Lint, docstring, arquitetura e código sem uso em Python |
+| [Padrão de docstring](docs/docstring.md) | Como escrever docstring curto e direto, e o que a busca do CodeGraph indexa |
 | [Módulo de front](docs/modulo-front.md) | O mesmo para TypeScript e JavaScript |
 | [Módulo de ciência de dados](docs/modulo-ciencia-de-dados.md) | Notebooks, arquivos e métrica do modelo |
 | [Configuração](docs/configuracao.md) | Todas as chaves do `quality-gates.toml` |
@@ -96,7 +97,7 @@ código e o comando de teste.
 | `gates/action.yml`, `gates/azure-steps.yml` | Action do GitHub e template de steps do Azure Pipelines |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
-| `gates/tests/` | Suíte de regressão (141 cenários) |
+| `gates/tests/` | Suíte de regressão (143 cenários) |
 | `examples/` | Arquivos que cada projeto copia |
 | `docs/` | Documentação detalhada |
 

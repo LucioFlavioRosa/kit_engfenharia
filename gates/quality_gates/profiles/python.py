@@ -42,9 +42,11 @@ HINTS = {
     "arquitetura": "Respeite a fronteira: mova o codigo para o modulo certo ou use a camada "
                    "compartilhada. Nao altere o contrato para passar.",
     "sem-uso": "Apague o codigo que ninguem chama. Nao crie um uso artificial.",
-    "docstring": "Escreva um docstring de uma ou duas linhas: o que o codigo faz, no vocabulario do "
-                 "negocio, com os sinonimos que a equipe usa (ex.: vencimento, prazo, expiracao). "
-                 "E por esse texto que a proxima busca no CodeGraph acha o codigo. Nao repita so o nome.",
+    "docstring": "Escreva um docstring de uma linha com verbo no presente: o que o codigo faz, no "
+                 "vocabulario do negocio, e de 3 a 5 sinonimos entre parenteses (ex.: Valida o "
+                 "vencimento do boleto (prazo, data limite, expiracao)). E por esse texto que a "
+                 "proxima busca no CodeGraph acha o codigo. Nao repita o nome nem liste Args/Returns "
+                 "do obvio. Padrao completo: docs/docstring.md no kit.",
 }
 
 # Minimo garantido, somado a configuracao de ruff do projeto (ou aos padroes do ruff):

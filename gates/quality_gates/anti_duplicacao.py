@@ -64,11 +64,17 @@ AGENTS_BLOCK = f"""{MARKER}
 3. Depois de escrever cada função nova, chame `check_duplication` com o código dela e
    `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilize a função
    apontada.
-4. Toda função, método ou classe pública nova leva um docstring (ou, em linguagem sem
-   docstring, um comentário logo acima) de uma ou duas linhas: o que faz, no vocabulário
-   do negócio, com os sinônimos que a equipe usa (por exemplo, "vencimento, prazo,
-   expiração"). É por esse texto que a próxima busca vai achar a função. Não repita só o
-   nome.
+4. Toda função, método ou classe pública nova leva um docstring curto e direto. É por esse
+   texto que a próxima busca vai achar o código:
+   - Uma linha, até uns 100 caracteres, com verbo no presente ("Valida...", "Calcula..."):
+     o que faz, não como. Duas ou três linhas só para unidade, regra ou efeito colateral
+     que o nome não mostra.
+   - Termos do negócio e, no fim, de 3 a 5 sinônimos entre parênteses, os que alguém
+     usaria para buscar. Exemplo: `Valida o vencimento do boleto (prazo, data limite, expiração).`
+   - Não repita o nome nem o tipo, não escreva `Args`/`Returns` do que é óbvio, nem
+     histórico, nem "esta função".
+   - Em linguagem sem docstring (TypeScript), um comentário `/** */` ou `//` imediatamente
+     acima da declaração: comentário dentro do corpo ou no fim da linha não é indexado.
 5. Antes de abrir o PR, se o projeto tiver `quality-gates.toml`, rode `quality-gates` e
    corrija cada falha pela linha "Como corrigir".
 
@@ -78,7 +84,9 @@ AGENTS_BLOCK = f"""{MARKER}
    `quality-gates --base origin/main`.
 2. Para cada função nova do diff, procure equivalente:
    `npx {CODEGRAPH} query <nome>`.
-3. Rode os testes que
+3. Confira os docstrings novos: uma linha, com sinônimos, sem repetir o nome nem listar
+   `Args`/`Returns` do óbvio. Peça para refazer o verboso ou o vazio.
+4. Rode os testes que
    `npx {CODEGRAPH} affected <arquivos alterados>` listar.
 {MARKER_END}
 """

@@ -134,9 +134,10 @@ partes:
 3. Depois de escrever cada função nova, chamar `check_duplication` com o código dela e
    `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilizar a função
    apontada.
-4. Toda função, método ou classe pública nova leva um docstring de uma ou duas linhas: o
-   que faz, no vocabulário do negócio, com os sinônimos que a equipe usa. É por esse texto
-   que a próxima busca vai achar a função. Não repetir só o nome.
+4. Toda função, método ou classe pública nova leva um docstring curto e direto (uma linha,
+   verbo no presente, termos do negócio e de 3 a 5 sinônimos entre parênteses; sem repetir
+   o nome nem listar `Args`/`Returns` do óbvio). É por esse texto que a próxima busca vai
+   achar o código. O padrão completo está em [Padrão de docstring](docstring.md).
 5. Antes de abrir o PR, se houver `quality-gates.toml`, rodar `quality-gates` e corrigir
    cada falha pela linha "Como corrigir".
 
@@ -145,7 +146,9 @@ partes:
 1. Rodar `quality-gates --base origin/main`.
 2. Para cada função nova do diff, procurar equivalente com
    `npx @colbymchenry/codegraph@1.6.7 query <nome>`.
-3. Rodar os testes que `npx @colbymchenry/codegraph@1.6.7 affected <arquivos>` listar.
+3. Conferir os docstrings novos: uma linha, com sinônimos, sem repetir o nome nem listar
+   `Args`/`Returns` do óbvio; pedir para refazer o verboso ou o vazio.
+4. Rodar os testes que `npx @colbymchenry/codegraph@1.6.7 affected <arquivos>` listar.
 
 O bloco fica entre duas marcas (`<!-- anti-duplicacao: kit_engfenharia -->` e
 `<!-- /anti-duplicacao -->`). É por elas que o comando sabe que já escreveu, não repete e,
@@ -228,14 +231,17 @@ no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
 
 ## Docstring: o texto que a busca enxerga
 
-A busca do CodeGraph acha o código pelo nome e pelo texto do docstring e dos comentários.
-Por isso a regra 4 do `AGENTS.md` pede um docstring em todo código público novo, com o
-vocabulário do negócio e os sinônimos da equipe. O kit ainda oferece um gate opcional,
-`require_docstring`, que faz o CI cobrar a existência do docstring em função, método e
-classe novos ([módulo Python](modulo-python.md#docstring-opcional)). Ele só confere que o
-docstring existe, não que é bom, e só vale para Python. Em TypeScript o comando escreve a
-mesma regra no `AGENTS.md`, mas não há gate, e a busca por comentário nessa linguagem não
-foi testada.
+A busca do CodeGraph acha o código pelo nome e pelo texto do docstring e dos comentários
+**acima** da declaração (os de dentro do corpo e os do fim da linha não são indexados). Por
+isso a regra 4 do `AGENTS.md` pede um docstring curto em todo código público novo, e o kit
+oferece o gate opcional `require_docstring`, que faz o CI cobrar a existência do docstring em
+função, método e classe novos ([módulo Python](modulo-python.md#docstring-opcional)).
+
+- O padrão (uma linha, com sinônimos, sem verbosidade), os exemplos e a tabela do que a
+  busca indexa, medida em Python e em TypeScript, estão em
+  [Padrão de docstring](docstring.md).
+- O gate confere que o docstring existe, não que é bom, e só vale para Python. Em TypeScript
+  a mesma regra vai no `AGENTS.md`, sem gate.
 
 ## Problemas comuns
 

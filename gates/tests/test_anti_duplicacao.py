@@ -283,8 +283,26 @@ def test_agents_block_tells_the_agent_to_document_and_to_search_by_stem(tmp_path
     run(project, "--sem-indice")
     agents = (project / "AGENTS.md").read_text(encoding="utf-8")
     assert "sem radical nem sinônimo" in agents and "`valid`" in agents
-    assert "docstring" in agents and "sinônimos que a equipe usa" in agents
     assert agents.rstrip().endswith(anti_duplicacao.MARKER_END)
+
+
+def test_agents_block_carries_the_short_docstring_standard(tmp_path):
+    project = python_project(tmp_path)
+    run(project, "--sem-indice")
+    # as frases podem quebrar de linha: compara com os espacos normalizados
+    agents = " ".join((project / "AGENTS.md").read_text(encoding="utf-8").split())
+    for rule in ("Uma linha, até uns 100 caracteres", "verbo no presente",
+                 "de 3 a 5 sinônimos entre parênteses", "Não repita o nome nem o tipo",
+                 "imediatamente acima da declaração", "não é indexado"):
+        assert rule in agents, rule
+    # o item de revisao pede conferir os docstrings novos
+    assert "Confira os docstrings novos" in agents.split("## Ao revisar um PR")[1]
+
+
+def test_docstring_hint_points_to_the_standard_and_asks_for_one_line(tmp_path):
+    from quality_gates.profiles import python
+    hint = python.HINTS["docstring"]
+    assert "uma linha" in hint and "docs/docstring.md" in hint and "sinonimos" in hint
 
 
 def test_block_from_0_7_0_is_reported_but_not_changed_without_the_flag(tmp_path):
