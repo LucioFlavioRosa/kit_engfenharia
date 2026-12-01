@@ -24,9 +24,29 @@ O que cada ferramenta **não** faz:
 
 | Ferramenta | Não faz |
 |---|---|
-| CodeGraph | Não encontra por significado: a busca é por nome e por palavras do código. Uma função chamada `conferir_prazo` não aparece para quem busca "validar vencimento". Também não detecta código repetido |
+| CodeGraph | Não encontra por significado. A busca é por palavras: acha pelo nome e pelo texto do docstring e dos comentários, com busca por prefixo (`valid` acha "valida"), mas sem radical nem sinônimo. Uma função sem docstring só aparece pelo nome. Também não detecta código repetido |
 | jscpd (`check_duplication`) | Só enxerga o que se parece no texto do código: cópia exata, com nomes ou valores trocados, ou parecida acima de um limite. Duas funções que fazem a mesma coisa escritas de forma diferente passam |
 | `AGENTS.md` | É instrução, não trava. O agente pode não segui-la |
+
+Na prática, medido com o CodeGraph 1.6.7 em um projeto pequeno de teste:
+
+| Função | Busca | Achou? |
+|---|---|---|
+| `conferir_prazo`, docstring "Valida o vencimento: ... boleto ... prazo de pagamento" | `vencimento`, `boleto`, `pagamento`, `validar vencimento` | Sim, pelo docstring |
+| a mesma | `valid`, `venc` (prefixo) | Sim |
+| a mesma | `validar` (o docstring diz "valida"), `expiracao`, `verificar atraso` | Não: não há radical nem sinônimo |
+| `checar_limite`, sem docstring | `checar_limite` | Sim, pelo nome |
+| a mesma | `vencimento`, `atraso` | Não: sem texto, só o nome conta |
+| função com um comentário `#` logo acima | palavra do comentário | Sim |
+
+Com várias palavras, ele traz o que casa com qualquer uma delas. O que isso pede de quem
+escreve e de quem busca:
+
+- **Quem escreve:** docstring curto, com o vocabulário do negócio e os sinônimos que a
+  equipe usa ("vencimento, prazo, expiração, atraso"). Para o CodeGraph, uma função sem
+  docstring é invisível para quem não sabe o nome.
+- **Quem busca (o agente):** tentar duas ou três formulações, com o radical da palavra
+  (`valid`, `venc`) e com sinônimos, em vez de uma frase só.
 
 Por isso o `AGENTS.md` orienta a buscar com mais de uma formulação, usando as palavras que
 o próprio código usa.
@@ -223,7 +243,7 @@ no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
 | `npx nao encontrado` | Node.js não instalado | Instale o Node.js e rode `anti-duplicacao` de novo (ou só o comando do índice, que a saída mostra) |
 | O jscpd varre a pasta errada | A descoberta escolheu outra pasta | `anti-duplicacao --source PASTA --format FORMATO`, depois de apagar o `.mcp.json` ou editando-o |
 | O agente não segue as regras | Há `CLAUDE.md` sem `@AGENTS.md` | Acrescente a linha `@AGENTS.md` no `CLAUDE.md` |
-| O CodeGraph não acha uma função que existe | A busca é por nome, não por significado | Tentar outras palavras; rodar `sync` se o código mudou |
+| O CodeGraph não acha uma função que existe | A busca é por palavras (nome, docstring e comentário), sem radical nem sinônimo; ou o índice está desatualizado | Tentar o radical (`valid`) e sinônimos; rodar `sync` se o código mudou; dar docstring à função |
 | `.mcp.json` já existe | Projeto com outros servidores | Copie para dentro dele os blocos `jscpd` e `codegraph` que o comando mostrou |
 
 ## Privacidade
