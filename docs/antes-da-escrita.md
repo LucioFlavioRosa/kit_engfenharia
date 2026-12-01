@@ -12,7 +12,7 @@ seguir.
 
 | Momento | Pergunta | Ferramenta | Quem aciona |
 |---|---|---|---|
-| 1. Antes de escrever | "Já existe algo que faz isso?" | CodeGraph: `codegraph_explore` e `codegraph_search` | O agente, por regra do `AGENTS.md` |
+| 1. Antes de escrever | "Já existe algo que faz isso?" | CodeGraph: `codegraph_search` com 3 palavras e, depois, `codegraph_explore` | O agente, por regra do `AGENTS.md` |
 | 2. Depois de escrever cada função | "O que acabei de escrever repete algo?" | jscpd: `check_duplication` | O agente, por regra do `AGENTS.md` |
 | 3. Antes de abrir o PR | "O PR passa nos gates?" | `quality-gates` (gate de duplicação, com `duplication_renamed`; e, se ligado, o gate `docstring`) | O agente, e depois o CI, sem opção |
 
@@ -127,9 +127,11 @@ partes:
 
 **Ao escrever código**
 
-1. Procurar o que já existe com `codegraph_explore` e `codegraph_search`. A busca é por
-   palavras, sem radical nem sinônimo: tentar o começo da palavra (`valid`, `venc`),
-   sinônimos e duas ou três formulações antes de concluir que não existe.
+1. Procurar o que já existe com `codegraph_search`, com **3 palavras** do negócio na mesma
+   consulta; ler o candidato com `codegraph_explore` só depois, porque ele devolve muito
+   texto. A busca é por palavras, sem radical nem sinônimo: tentar o começo da palavra
+   (`valid`, `venc`) e sinônimos, e refazer com outras palavras antes de concluir que não
+   existe.
 2. Achou um molde? Não copiar: estender ou parametrizar a função original.
 3. Depois de escrever cada função nova, chamar `check_duplication` com o código dela e
    `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilizar a função
@@ -228,6 +230,42 @@ no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
   pasta de cada projeto. Ele reconhece o bloco da 0.7.0 e o das versões seguintes; se o
   bloco foi editado à mão, não mexe e diz como proceder.
 - **Remover.** Apague `.mcp.json`, o bloco do `AGENTS.md` e a pasta `.codegraph/`.
+
+## Como buscar: `codegraph_search` com 3 palavras
+
+Medido no código real do `back-reputacional` (cerca de 150 arquivos), com 40 funções e
+classes escolhidas ao acaso que já tinham docstring. A consulta usa palavras da primeira
+linha do docstring que **não** estão no nome:
+
+| Consulta | Achou a função |
+|---|---|
+| `codegraph_search`, 1 palavra, até 10 resultados | 67% (27 de 40) |
+| `codegraph_search`, 1 palavra, até 50 resultados | 92% (37 de 40) |
+| `codegraph_search`, 2 palavras, até 10 resultados | 77% (31 de 40) |
+| `codegraph_search`, **3 palavras**, até 10 resultados | **92% (37 de 40)** |
+| `codegraph_explore`, 3 palavras | 50% (20 de 40) |
+| `codegraph_explore`, a primeira linha inteira como frase | 27% (11 de 40) |
+
+O que isso diz:
+
+- **Uma palavra só costuma achar, mas se perde:** a função existe no índice (92% com 50
+  resultados), mas nomes e campos com a mesma palavra aparecem antes do docstring. Com 3
+  palavras, o que casa com várias sobe.
+- **`codegraph_explore` serve para ler, não para procurar:** acha menos e devolve cerca de
+  21 mil caracteres por consulta (mais de 5 mil tokens), contra cerca de 1 mil do
+  `codegraph_search`. Por isso o bloco do `AGENTS.md` manda procurar com o `search` e ler o
+  candidato com o `explore`.
+- **Frase inteira não ajuda:** palavras soltas e distintivas funcionam melhor do que uma
+  descrição em linguagem natural.
+
+E o efeito do docstring, no mesmo projeto: uma função nova com o nome `frente_por_rotulo` e
+sem docstring não foi achada por `canal`, `digitado canal` nem `converte digitado` (0 de 3);
+depois de escrever o docstring "Converte o rótulo digitado na frente correspondente (nome,
+texto, canal)." foi achada por todas (3 de 3). Palavras que estão só no docstring são
+invisíveis sem ele.
+
+Os números valem para código que já tem docstring e são de um projeto só; não há medição em
+outras bases.
 
 ## Docstring: o texto que a busca enxerga
 

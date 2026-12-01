@@ -97,7 +97,7 @@ código e o comando de teste.
 | `gates/action.yml`, `gates/azure-steps.yml` | Action do GitHub e template de steps do Azure Pipelines |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
-| `gates/tests/` | Suíte de regressão (143 cenários) |
+| `gates/tests/` | Suíte de regressão (144 cenários) |
 | `examples/` | Arquivos que cada projeto copia |
 | `docs/` | Documentação detalhada |
 

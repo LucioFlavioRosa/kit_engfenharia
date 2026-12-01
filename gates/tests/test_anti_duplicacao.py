@@ -283,6 +283,9 @@ def test_agents_block_tells_the_agent_to_document_and_to_search_by_stem(tmp_path
     run(project, "--sem-indice")
     agents = (project / "AGENTS.md").read_text(encoding="utf-8")
     assert "sem radical nem sinônimo" in agents and "`valid`" in agents
+    assert "`codegraph_search`, pondo **3 palavras**" in " ".join(agents.split())
+    first = " ".join(agents.split()).split("2. Achou um molde")[0]
+    assert first.index("`codegraph_search`") < first.index("`codegraph_explore`")  # procura primeiro, le depois
     assert agents.rstrip().endswith(anti_duplicacao.MARKER_END)
 
 
@@ -361,3 +364,11 @@ def test_update_with_dry_run_writes_nothing(tmp_path):
     code, output = run(project, "--atualizar", "--dry-run")
     assert code == 0, output
     assert (project / "AGENTS.md").read_text(encoding="utf-8") == BLOCO_0_7_0
+
+
+def test_update_message_does_not_ask_to_reopen_claude_code(tmp_path):
+    project = python_project(tmp_path)
+    write(project, "AGENTS.md", BLOCO_0_7_0)
+    code, output = run(project, "--sem-indice", "--atualizar")
+    assert code == 0, output
+    assert "nao precisa reabrir" in output and "aprove os dois servidores" not in output

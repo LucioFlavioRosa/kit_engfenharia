@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (143 cenários, em `gates/tests/`):
+A suíte de regressão (144 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -65,6 +65,14 @@ Fora da suíte:
   teste que mostrou a necessidade de cobrar só o que é novo no lint, de registrar as
   violações de arquitetura existentes e das duas calibragens do gate de testes. Não há
   teste com Next, Vue, Angular ou Svelte.
+- **Comando `anti-duplicacao`, `--atualizar` e gate `docstring`** (0.7.1): rodaram em uma cópia
+  do back-reputacional. Instalação nova com índice real (288 arquivos, 8.584 nós, 27.218
+  arestas, `.codegraph/` fora do git) e segunda rodada sem mudança; `--atualizar` partindo de um
+  `AGENTS.md` escrito pela 0.7.0, com uma regra do time antes do bloco, que foi preservada; o
+  gate sobre um diff real (função, classe e método novos sem docstring bloqueiam; os já
+  existentes, os privados e os com docstring no padrão não). O gate `docstring` foi exercitado
+  chamando a função do gate sobre o diff, não pelo pipeline inteiro, porque os gates de
+  testes do projeto dependem de um Postgres que não há no ambiente de teste.
 - **Ciência de dados:** não rodou em projeto real. Rodou em um projeto de exemplo com um
   modelo de verdade (scikit-learn) e um notebook gravado pelas ferramentas do Jupyter:
   piorar os hiperparâmetros derrubou a métrica e o gate acusou; melhorar passou. Não há
@@ -82,7 +90,7 @@ Fora da suíte:
   rodou como se o PR a acrescentasse. Não há cenário dela no módulo de front.
 - O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas suportam
   Java e C#, mas não há cenário na suíte para elas.
-- **Antes da escrita:** a busca do CodeGraph por docstring e por comentário foi medida em dois projetos pequenos de teste (Python e TypeScript), não em código real; não houve sessão real do Claude Code ou do Codex usando os
+- **Antes da escrita:** a busca do CodeGraph por docstring e por comentário foi medida em dois projetos pequenos de teste (Python e TypeScript) e, a taxa de acerto por número de palavras, no código real do back-reputacional (só Python, só um projeto); não houve sessão real do Claude Code ou do Codex usando os
   servidores com o `AGENTS.md` gerado, nem medição de quanta duplicação o agente deixa de
   escrever por causa disso, nem execução do comando no Windows
   ([detalhes](antes-da-escrita.md#o-que-foi-testado-e-o-que-não-foi)).

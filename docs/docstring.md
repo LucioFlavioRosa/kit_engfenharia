@@ -105,6 +105,10 @@ Duas consequências das regras acima:
 
 - Por isso o texto que importa fica no docstring ou no comentário **acima**; o que se escreve
   dentro do corpo serve para quem lê o código, não para a busca.
+- Sem docstring, palavras que não estão no nome ficam invisíveis: no código real do
+  `back-reputacional`, uma função sem docstring não foi achada por 3 consultas com palavras
+  que só estariam nele (0 de 3) e passou a ser achada por todas (3 de 3) depois do docstring
+  ([medição](antes-da-escrita.md#como-buscar-codegraph_search-com-3-palavras)).
 - O índice não corta docstring comprida, então a brevidade não é limite do CodeGraph. Ela é
   por precisão: quanto mais palavras, mais buscas sem relação acham a função, e mais o
   leitor tem de ler antes de entender.

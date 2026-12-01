@@ -56,10 +56,12 @@ MARKER_END = "<!-- /anti-duplicacao -->"
 AGENTS_BLOCK = f"""{MARKER}
 ## Ao escrever código
 
-1. Procure o que já existe com `codegraph_explore` e `codegraph_search`. A busca é por
-   palavras (nome, docstring e comentário), sem radical nem sinônimo: tente o começo da
-   palavra (`valid`, `venc`), sinônimos e duas ou três formulações antes de concluir que
-   não existe.
+1. Procure o que já existe com `codegraph_search`, pondo **3 palavras** do negócio na mesma
+   consulta: uma palavra só se perde entre nomes parecidos. Leia o que interessa com
+   `codegraph_explore`, que devolve muito texto, só depois de achar o candidato. A busca é
+   por palavras (nome, docstring e comentário), sem radical nem sinônimo: tente o começo da
+   palavra (`valid`, `venc`) e sinônimos, e refaça com outras palavras antes de concluir
+   que não existe.
 2. Achou um molde? Não copie: estenda ou parametrize a função original.
 3. Depois de escrever cada função nova, chame `check_duplication` com o código dela e
    `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilize a função
@@ -356,8 +358,12 @@ def main(argv: list[str] | None = None) -> int:
         if message:
             print(message)
 
-    print("\nProximo passo: feche e abra o Claude Code nesta pasta, aprove os dois servidores, "
-          "confira em /mcp e faca o commit de .mcp.json e AGENTS.md (nao do .codegraph/).")
+    if args.atualizar:
+        print("\nProximo passo: confira o diff do AGENTS.md e faca o commit. Os servidores nao mudaram: "
+              "nao precisa reabrir o Claude Code nem aprovar de novo.")
+    else:
+        print("\nProximo passo: feche e abra o Claude Code nesta pasta, aprove os dois servidores, "
+              "confira em /mcp e faca o commit de .mcp.json e AGENTS.md (nao do .codegraph/).")
     return 0
 
 
