@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.7.1)
+# Kit de engenharia: gates de qualidade (v0.7.2)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito
 por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório só, no GitHub,
@@ -77,7 +77,7 @@ código e o comando de teste.
 | [Antes da escrita](docs/antes-da-escrita.md) | O comando `anti-duplicacao`: o que cria, como usar com Claude Code e Codex, limites |
 | [Núcleo](docs/nucleo.md) | Gates de testes, duplicação, complexidade e dependências; calibragens |
 | [Módulo Python](docs/modulo-python.md) | Lint, docstring, arquitetura e código sem uso em Python |
-| [Padrão de docstring](docs/docstring.md) | Como escrever docstring curto e direto, e o que a busca do CodeGraph indexa |
+| [Padrão de docstring](docs/docstring.md) | Como escrever docstring (linha de busca, Args/Returns, sem histórico), onde registrar a evolução, e o que a busca do CodeGraph indexa |
 | [Módulo de front](docs/modulo-front.md) | O mesmo para TypeScript e JavaScript |
 | [Módulo de ciência de dados](docs/modulo-ciencia-de-dados.md) | Notebooks, arquivos e métrica do modelo |
 | [Configuração](docs/configuracao.md) | Todas as chaves do `quality-gates.toml` |
@@ -97,7 +97,7 @@ código e o comando de teste.
 | `gates/action.yml`, `gates/azure-steps.yml` | Action do GitHub e template de steps do Azure Pipelines |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
-| `gates/tests/` | Suíte de regressão (144 cenários) |
+| `gates/tests/` | Suíte de regressão (147 cenários) |
 | `examples/` | Arquivos que cada projeto copia |
 | `docs/` | Documentação detalhada |
 

@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (144 cenários, em `gates/tests/`):
+A suíte de regressão (147 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -73,6 +73,11 @@ Fora da suíte:
   existentes, os privados e os com docstring no padrão não). O gate `docstring` foi exercitado
   chamando a função do gate sobre o diff, não pelo pipeline inteiro, porque os gates de
   testes do projeto dependem de um Postgres que não há no ambiente de teste.
+- **Padrão de docstring com `Args`/`Returns`/`Raises` e regra do histórico** (0.7.2): coberto
+  por testes que conferem o conteúdo do bloco do `AGENTS.md`, a dica do gate e o modelo
+  `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
+  trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
+  seguir a estrutura nem se o `docs/historico.md` é preenchido.
 - **Ciência de dados:** não rodou em projeto real. Rodou em um projeto de exemplo com um
   modelo de verdade (scikit-learn) e um notebook gravado pelas ferramentas do Jupyter:
   piorar os hiperparâmetros derrubou a métrica e o gate acusou; melhorar passou. Não há

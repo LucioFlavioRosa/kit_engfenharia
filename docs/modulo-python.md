@@ -65,11 +65,13 @@ O que não cobra:
 
 **O gate confere que o docstring existe, não que é bom.** Um docstring que repete só o nome
 da função passa. A qualidade vem da regra no `AGENTS.md` e de quem revisa: uma linha com o
-que o código faz no vocabulário do negócio e de 3 a 5 sinônimos. O padrão e os exemplos
+que o código faz no vocabulário do negócio e de 3 a 5 sinônimos, `Args`/`Returns` só com o que
+o tipo não diz, e nenhum histórico (esse vai em `docs/historico.md`). O padrão e os exemplos
 estão em [Padrão de docstring](docstring.md).
 
-**Como corrigir:** escreva um docstring de uma linha, por exemplo
-`"""Valida o vencimento do boleto (prazo, data limite, expiração)."""`.
+**Como corrigir:** escreva a primeira linha do docstring, por exemplo
+`"""Valida o vencimento do boleto (prazo, data limite, expiração)."""`, e acrescente `Args`
+e `Returns` se houver parâmetro ou retorno com regra.
 
 Recomendação: ligue depois de ver o agente seguindo a regra de docstring do `AGENTS.md`.
 Ligar antes só gera retrabalho num projeto que ainda não tem o hábito.

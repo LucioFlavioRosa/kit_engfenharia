@@ -44,7 +44,7 @@ anti-duplicacao
 Saída esperada, num projeto Python:
 
 ```
-anti-duplicacao (kit 0.7.1) em /caminho/meu-projeto
+anti-duplicacao (kit 0.7.2) em /caminho/meu-projeto
   pasta do codigo: app
   linguagem/formato do jscpd: python
 
@@ -136,11 +136,15 @@ partes:
 3. Depois de escrever cada função nova, chamar `check_duplication` com o código dela e
    `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilizar a função
    apontada.
-4. Toda função, método ou classe pública nova leva um docstring curto e direto (uma linha,
-   verbo no presente, termos do negócio e de 3 a 5 sinônimos entre parênteses; sem repetir
-   o nome nem listar `Args`/`Returns` do óbvio). É por esse texto que a próxima busca vai
-   achar o código. O padrão completo está em [Padrão de docstring](docstring.md).
-5. Antes de abrir o PR, se houver `quality-gates.toml`, rodar `quality-gates` e corrigir
+4. Toda função, método ou classe pública nova leva docstring: primeira linha com verbo no
+   presente, termos do negócio e de 3 a 5 sinônimos entre parênteses; um parágrafo curto só
+   para regra que o código não mostra; `Args`, `Returns` e `Raises` com uma linha cada, só
+   com o que o tipo não diz. É por esse texto que a próxima busca vai achar o código. O
+   padrão completo está em [Padrão de docstring](docstring.md).
+5. Nunca registrar histórico nem decisão no docstring. Mudança ou decisão que vale lembrar
+   vai em `docs/historico.md` (uma entrada de 1 a 3 linhas: data, área, o que mudou, por
+   quê, PR), ou no `CHANGELOG` do projeto, se houver.
+6. Antes de abrir o PR, se houver `quality-gates.toml`, rodar `quality-gates` e corrigir
    cada falha pela linha "Como corrigir".
 
 **Ao revisar um PR** (para quem revisa, por exemplo o Codex)
@@ -148,8 +152,9 @@ partes:
 1. Rodar `quality-gates --base origin/main`.
 2. Para cada função nova do diff, procurar equivalente com
    `npx @colbymchenry/codegraph@1.6.7 query <nome>`.
-3. Conferir os docstrings novos: uma linha, com sinônimos, sem repetir o nome nem listar
-   `Args`/`Returns` do óbvio; pedir para refazer o verboso ou o vazio.
+3. Conferir os docstrings novos: primeira linha com sinônimos, `Args`/`Returns` que dizem o
+   que o tipo não diz e nenhum histórico ou decisão; pedir para refazer o vazio, o verboso e
+   o que conta a história do código.
 4. Rodar os testes que `npx @colbymchenry/codegraph@1.6.7 affected <arquivos>` listar.
 
 O bloco fica entre duas marcas (`<!-- anti-duplicacao: kit_engfenharia -->` e
@@ -224,7 +229,7 @@ no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
   ([como lançar](contribuir.md#lançar-uma-versão-do-kit)). Nos projetos que já rodaram o
   comando, o `.mcp.json` guarda a versão antiga até alguém editar.
 - **Atualizar o bloco do `AGENTS.md`.** Quando uma versão nova do kit muda as regras
-  (a 0.7.1 acrescentou a do docstring e a dica de busca), os projetos que já rodaram o
+  (a 0.7.1 acrescentou a do docstring e a dica de busca; a 0.7.2 trouxe `Args`/`Returns` e a regra do histórico em `docs/historico.md`), os projetos que já rodaram o
   comando continuam com o bloco antigo. Atualize o kit (`pip install --upgrade`, como em
   [Rodar na máquina](adocao.md#rodar-na-máquina)) e rode `anti-duplicacao --atualizar` na
   pasta de cada projeto. Ele reconhece o bloco da 0.7.0 e o das versões seguintes; se o
@@ -271,7 +276,7 @@ outras bases.
 
 A busca do CodeGraph acha o código pelo nome e pelo texto do docstring e dos comentários
 **acima** da declaração (os de dentro do corpo e os do fim da linha não são indexados). Por
-isso a regra 4 do `AGENTS.md` pede um docstring curto em todo código público novo, e o kit
+isso a regra 4 do `AGENTS.md` pede docstring no padrão do kit em todo código público novo, e o kit
 oferece o gate opcional `require_docstring`, que faz o CI cobrar a existência do docstring em
 função, método e classe novos ([módulo Python](modulo-python.md#docstring-opcional)).
 
