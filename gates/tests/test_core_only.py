@@ -111,6 +111,19 @@ def test_untested_change_fails_only_the_tests_gate(repo):
     assert "cobertura das linhas alteradas abaixo de 70%" in output
 
 
+def test_test_output_that_is_not_valid_in_the_default_encoding_is_still_reported(tmp_path):
+    # No Windows a saida dos testes pode vir em UTF-8 e ser lida como cp1252; aqui, bytes
+    # invalidos fazem o mesmo papel. Antes da correcao o gate quebrava em vez de falhar.
+    command = "import sys; sys.stdout.buffer.write(bytes([255, 254])); sys.exit(1)"
+    config = f'source = "src"\ntest_command = "{{python}} -c \\"{command}\\""\ncoverage_report = "lcov.info"\n'
+    repo = make_repo(tmp_path, {**PROJECT, "quality-gates.toml": config})
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert "Traceback" not in output
+    assert failed(statuses) == {"testes"}, output
+    assert "testes falharam" in output
+
+
 def test_broken_test_fails_the_tests_gate(repo):
     broken = CUSTOMERS.replace("first.trim()", "first")
     write(repo, "src/customers.js", broken + "\nmodule.exports = { displayName };\n")

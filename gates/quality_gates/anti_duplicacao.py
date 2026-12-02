@@ -298,7 +298,7 @@ def write_agents(root: Path, dry_run: bool, update: bool = False) -> list[str]:
 
 def is_git_repo(root: Path) -> bool:
     return subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=root,
-                          capture_output=True, text=True, check=False).returncode == 0
+                          capture_output=True, encoding="utf-8", errors="replace", check=False).returncode == 0
 
 
 def ensure_ignored(root: Path, dry_run: bool) -> str | None:
@@ -323,8 +323,9 @@ def index_project(root: Path) -> str:
         return ("AVISO: npx nao encontrado (precisa do Node.js). Instale o Node.js e rode "
                 f"depois: npx --yes {CODEGRAPH} init -y --local-only")
     env = {**os.environ, "CODEGRAPH_TELEMETRY": "0"}
+    # o CodeGraph escreve em UTF-8; sem isso o Windows le com cp1252 e o comando quebra
     proc = subprocess.run([executable, "--yes", CODEGRAPH, "init", "-y", "--local-only"],
-                          cwd=root, env=env, text=True, capture_output=True, check=False)
+                          cwd=root, env=env, encoding="utf-8", errors="replace", capture_output=True, check=False)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip().splitlines()[-3:]
         return ("AVISO: o indice do CodeGraph nao foi criado. Rode depois: npx --yes "
