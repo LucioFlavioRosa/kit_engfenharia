@@ -29,6 +29,31 @@ echo "288 arquivos, 8584 nos, 27218 arestas"
 """
 
 
+# O que a versao 0.7.0 escrevia no AGENTS.md, copiado como estava (sem marcador de fim).
+BLOCO_0_7_0 = '''<!-- anti-duplicacao: kit_engfenharia -->
+## Ao escrever código
+
+1. Procure o que já existe com `codegraph_explore` e `codegraph_search`.
+   Use as palavras do código (conferir, aplicar, casar, normalizar) e tente
+   duas ou três formulações antes de concluir que não existe.
+2. Achou um molde? Não copie: estenda ou parametrize a função original.
+3. Depois de escrever cada função nova, chame `check_duplication` com o
+   código dela e `kinds: ["exact", "renamed", "similar"]`. Se voltar
+   ocorrência, reutilize a função apontada.
+4. Antes de abrir o PR, se o projeto tiver `quality-gates.toml`, rode
+   `quality-gates` e corrija cada falha pela linha "Como corrigir".
+
+## Ao revisar um PR
+
+1. Se o projeto tiver `quality-gates.toml`, rode
+   `quality-gates --base origin/main`.
+2. Para cada função nova do diff, procure equivalente:
+   `npx @colbymchenry/codegraph@1.6.7 query <nome>`.
+3. Rode os testes que
+   `npx @colbymchenry/codegraph@1.6.7 affected <arquivos alterados>` listar.
+'''
+
+
 def python_project(tmp_path: Path) -> Path:
     project = tmp_path / "meu-projeto"
     for name in ("orders", "customers", "billing"):
@@ -249,3 +274,101 @@ def test_index_failure_is_a_warning_and_the_files_are_still_created(tmp_path):
     assert "AVISO: o indice do CodeGraph nao foi criado" in output
     assert "init -y --local-only" in output  # diz o comando para rodar depois
     assert (project / ".mcp.json").exists() and (project / "AGENTS.md").exists()
+
+
+# --- bloco do AGENTS.md e --atualizar ----------------------------------------------------
+
+def test_agents_block_tells_the_agent_to_document_and_to_search_by_stem(tmp_path):
+    project = python_project(tmp_path)
+    run(project, "--sem-indice")
+    agents = (project / "AGENTS.md").read_text(encoding="utf-8")
+    assert "sem radical nem sinônimo" in agents and "`valid`" in agents
+    assert "`codegraph_search`, pondo **3 palavras**" in " ".join(agents.split())
+    first = " ".join(agents.split()).split("2. Achou um molde")[0]
+    assert first.index("`codegraph_search`") < first.index("`codegraph_explore`")  # procura primeiro, le depois
+    assert agents.rstrip().endswith(anti_duplicacao.MARKER_END)
+
+
+def test_agents_block_carries_the_short_docstring_standard(tmp_path):
+    project = python_project(tmp_path)
+    run(project, "--sem-indice")
+    # as frases podem quebrar de linha: compara com os espacos normalizados
+    agents = " ".join((project / "AGENTS.md").read_text(encoding="utf-8").split())
+    for rule in ("Uma linha, até uns 100 caracteres", "verbo no presente",
+                 "de 3 a 5 sinônimos entre parênteses", "Não repita o nome nem o tipo",
+                 "imediatamente acima da declaração", "não é indexado"):
+        assert rule in agents, rule
+    # o item de revisao pede conferir os docstrings novos
+    assert "Confira os docstrings novos" in agents.split("## Ao revisar um PR")[1]
+
+
+def test_docstring_hint_points_to_the_standard_and_asks_for_one_line(tmp_path):
+    from quality_gates.profiles import python
+    hint = python.HINTS["docstring"]
+    assert "uma linha" in hint and "docs/docstring.md" in hint and "sinonimos" in hint
+
+
+def test_block_from_0_7_0_is_reported_but_not_changed_without_the_flag(tmp_path):
+    project = python_project(tmp_path)
+    write(project, "AGENTS.md", BLOCO_0_7_0)
+    code, output = run(project, "--sem-indice")
+    assert code == 0, output
+    assert (project / "AGENTS.md").read_text(encoding="utf-8") == BLOCO_0_7_0
+    assert "versao anterior" in output and "--atualizar" in output
+
+
+def test_update_replaces_the_0_7_0_block_and_keeps_the_rest_of_the_file(tmp_path):
+    project = python_project(tmp_path)
+    antes = "# Regras do projeto\n\nSempre responda em portugues.\n\n"
+    write(project, "AGENTS.md", antes + BLOCO_0_7_0)
+    code, output = run(project, "--sem-indice", "--atualizar")
+    assert code == 0, output
+    updated = (project / "AGENTS.md").read_text(encoding="utf-8")
+    assert updated == antes + anti_duplicacao.AGENTS_BLOCK
+    assert "atualizado" in output
+    run(project, "--sem-indice", "--atualizar")  # de novo: nada muda
+    assert (project / "AGENTS.md").read_text(encoding="utf-8") == updated
+
+
+def test_update_replaces_only_what_is_between_the_markers_when_the_block_has_an_end(tmp_path):
+    project = python_project(tmp_path)
+    velho = anti_duplicacao.MARKER + "\n## Ao escrever código\n\nversao intermediaria\n" + anti_duplicacao.MARKER_END
+    write(project, "AGENTS.md", "# Antes\n\n" + velho + "\n\n# Depois\n\nregra minha\n")
+    code, output = run(project, "--sem-indice", "--atualizar")
+    assert code == 0, output
+    updated = (project / "AGENTS.md").read_text(encoding="utf-8")
+    assert updated.startswith("# Antes\n\n") and updated.endswith("\n\n# Depois\n\nregra minha\n")
+    assert "versao intermediaria" not in updated and "docstring" in updated
+
+
+def test_update_does_not_touch_a_block_it_cannot_recognise(tmp_path):
+    project = python_project(tmp_path)
+    editado = BLOCO_0_7_0.replace("duas ou três formulações", "uma formulação") + "\nRegra que a equipe acrescentou.\n"
+    write(project, "AGENTS.md", editado)
+    code, output = run(project, "--sem-indice", "--atualizar")
+    assert code == 0, output
+    assert (project / "AGENTS.md").read_text(encoding="utf-8") == editado
+    assert "nao alterei" in output and "Apague o bloco antigo" in output
+
+
+def test_update_creates_agents_md_when_there_is_none(tmp_path):
+    project = python_project(tmp_path)
+    code, output = run(project, "--sem-indice", "--atualizar")
+    assert code == 0, output
+    assert (project / "AGENTS.md").read_text(encoding="utf-8") == anti_duplicacao.AGENTS_BLOCK
+
+
+def test_update_with_dry_run_writes_nothing(tmp_path):
+    project = python_project(tmp_path)
+    write(project, "AGENTS.md", BLOCO_0_7_0)
+    code, output = run(project, "--atualizar", "--dry-run")
+    assert code == 0, output
+    assert (project / "AGENTS.md").read_text(encoding="utf-8") == BLOCO_0_7_0
+
+
+def test_update_message_does_not_ask_to_reopen_claude_code(tmp_path):
+    project = python_project(tmp_path)
+    write(project, "AGENTS.md", BLOCO_0_7_0)
+    code, output = run(project, "--sem-indice", "--atualizar")
+    assert code == 0, output
+    assert "nao precisa reabrir" in output and "aprove os dois servidores" not in output

@@ -1,4 +1,5 @@
-"""Modulo Python: lint (ruff), arquitetura (import-linter) e codigo sem uso (vulture)."""
+"""Modulo Python: lint (ruff), docstring (opcional), arquitetura (import-linter) e codigo
+sem uso (vulture)."""
 from __future__ import annotations
 
 import ast
@@ -8,7 +9,7 @@ from pathlib import Path
 
 import tomllib
 
-from ..common import Context, Result, SetupError, run, tool
+from ..common import CONFIG_FILE, Context, Result, SetupError, run, tool
 
 NAME = "python"
 
@@ -30,6 +31,9 @@ DEFAULTS = {
     # Arquivos fora de `source` que usam o codigo dele (pontos de entrada). O que eles
     # chamam conta como usado no gate sem-uso. Os que nao existem sao ignorados.
     "entry_points": ["main.py"],
+    # Gate docstring: desligado. Com `require_docstring = true`, funcao, metodo e classe
+    # publicos novos precisam de docstring.
+    "require_docstring": False,
 }
 
 HINTS = {
@@ -38,6 +42,11 @@ HINTS = {
     "arquitetura": "Respeite a fronteira: mova o codigo para o modulo certo ou use a camada "
                    "compartilhada. Nao altere o contrato para passar.",
     "sem-uso": "Apague o codigo que ninguem chama. Nao crie um uso artificial.",
+    "docstring": "Escreva um docstring de uma linha com verbo no presente: o que o codigo faz, no "
+                 "vocabulario do negocio, e de 3 a 5 sinonimos entre parenteses (ex.: Valida o "
+                 "vencimento do boleto (prazo, data limite, expiracao)). E por esse texto que a "
+                 "proxima busca no CodeGraph acha o codigo. Nao repita o nome nem liste Args/Returns "
+                 "do obvio. Padrao completo: docs/docstring.md no kit.",
 }
 
 # Minimo garantido, somado a configuracao de ruff do projeto (ou aos padroes do ruff):
@@ -134,6 +143,68 @@ def gate_unused(ctx: Context) -> Result:
     return ("FALHOU", found) if found else ("PASSOU", [])
 
 
+def _is_accessor_or_overload(node: ast.AST) -> bool:
+    """Setter, deleter e overload repetem o nome de outro codigo e nao ganham docstring."""
+    names = [ast.unparse(d.func if isinstance(d, ast.Call) else d) for d in node.decorator_list]
+    return any(name.split(".")[-1] in ("setter", "deleter", "overload") for name in names)
+
+
+def _missing_docstrings(tree: ast.Module) -> list[tuple[int, str, str]]:
+    """(linha, tipo, nome) de funcao, metodo e classe publicos sem docstring.
+
+    Publico e o que nao comeca com sublinhado, no topo do modulo ou direto no corpo de uma
+    classe publica. Funcao dentro de funcao e classe dentro de classe (a `Config` do
+    Pydantic, por exemplo) nao sao interface e ficam de fora.
+    """
+    found = []
+
+    def check(node: ast.AST, kind: str) -> None:
+        if not node.name.startswith("_") and not (ast.get_docstring(node) or "").strip():
+            found.append((node.lineno, kind, node.name))
+
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
+            check(node, "classe")
+            for member in node.body:
+                if (isinstance(member, ast.FunctionDef | ast.AsyncFunctionDef)
+                        and not _is_accessor_or_overload(member)):
+                    check(member, "metodo")
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and not _is_accessor_or_overload(node):
+            check(node, "funcao")
+    return found
+
+
+def gate_docstring(ctx: Context) -> Result:
+    """Funcao, metodo ou classe publicos novos precisam de docstring (opcional).
+
+    O texto do docstring e o que a busca do CodeGraph enxerga: sem ele, o codigo so e
+    achado por quem ja sabe o nome. O gate confere que o docstring existe, nao que e bom.
+    """
+    required = ctx.config.get("require_docstring", False)
+    if not isinstance(required, bool):
+        raise SetupError(f"`require_docstring` em {CONFIG_FILE} deve ser true ou false.")
+    if not required:
+        return "DESLIGADO", [f"sem `require_docstring = true` em {CONFIG_FILE}: docstring em codigo "
+                             "novo nao e exigido."]
+    patterns = ctx.config["test_files"]
+    tests = ctx.config["tests"].strip("/")
+    problems = []
+    for path in sorted(ctx.changed):
+        name = path.rsplit("/", 1)[-1]
+        is_test = (path.startswith(tests + "/")
+                   or any(fnmatch.fnmatchcase(name, p) or fnmatch.fnmatchcase(path, p) for p in patterns))
+        if not (path.endswith(".py") and ctx.in_source(path) and not is_test
+                and (ctx.root / path).is_file()):
+            continue
+        try:
+            tree = ast.parse((ctx.root / path).read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            continue  # o lint acusa o arquivo que nao compila
+        problems += [f"{path}:{line}: {kind} '{symbol}' sem docstring"
+                     for line, kind, symbol in _missing_docstrings(tree) if ctx.is_new_line(path, line)]
+    return ("FALHOU", problems) if problems else ("PASSOU", [])
+
+
 def _requirement_names(text: str) -> set[str]:
     names = set()
     for line in text.splitlines():
@@ -163,6 +234,7 @@ def dependency_names(files: dict[str, str]) -> set[str]:
 
 GATES = [
     ("lint", gate_lint),
+    ("docstring", gate_docstring),
     ("arquitetura", gate_architecture),
     ("sem-uso", gate_unused),
 ]

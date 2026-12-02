@@ -48,7 +48,7 @@ def test_untouched_project_passes_and_the_model_gate_is_off(repo):
     code, statuses, output = run_gates(repo)
     assert code == 0, output
     assert statuses.pop("modelo") == "DESLIGADO", output
-    assert set(statuses.values()) == {"PASSOU"}, output
+    assert set(statuses.values()) - {"DESLIGADO"} == {"PASSOU"}, output
     assert {"notebooks", "arquivos", "lint", "testes", "complexidade"} <= set(statuses), output
     assert "modulo datascience" in output
 

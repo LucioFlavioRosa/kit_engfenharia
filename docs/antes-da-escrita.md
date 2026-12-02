@@ -12,9 +12,9 @@ seguir.
 
 | Momento | Pergunta | Ferramenta | Quem aciona |
 |---|---|---|---|
-| 1. Antes de escrever | "Já existe algo que faz isso?" | CodeGraph: `codegraph_explore` e `codegraph_search` | O agente, por regra do `AGENTS.md` |
+| 1. Antes de escrever | "Já existe algo que faz isso?" | CodeGraph: `codegraph_search` com 3 palavras e, depois, `codegraph_explore` | O agente, por regra do `AGENTS.md` |
 | 2. Depois de escrever cada função | "O que acabei de escrever repete algo?" | jscpd: `check_duplication` | O agente, por regra do `AGENTS.md` |
-| 3. Antes de abrir o PR | "O PR passa nos gates?" | `quality-gates` (gate de duplicação, com `duplication_renamed`) | O agente, e depois o CI, sem opção |
+| 3. Antes de abrir o PR | "O PR passa nos gates?" | `quality-gates` (gate de duplicação, com `duplication_renamed`; e, se ligado, o gate `docstring`) | O agente, e depois o CI, sem opção |
 
 Os momentos 1 e 2 são conselho: dependem de o agente seguir o `AGENTS.md`. O momento 3 é
 a garantia, porque o CI bloqueia o PR. As três camadas se somam: quanto mais o agente
@@ -44,7 +44,7 @@ anti-duplicacao
 Saída esperada, num projeto Python:
 
 ```
-anti-duplicacao (kit 0.7.0) em /caminho/meu-projeto
+anti-duplicacao (kit 0.7.1) em /caminho/meu-projeto
   pasta do codigo: app
   linguagem/formato do jscpd: python
 
@@ -127,14 +127,20 @@ partes:
 
 **Ao escrever código**
 
-1. Procurar o que já existe com `codegraph_explore` e `codegraph_search`, usando as
-   palavras do código e tentando duas ou três formulações antes de concluir que não
+1. Procurar o que já existe com `codegraph_search`, com **3 palavras** do negócio na mesma
+   consulta; ler o candidato com `codegraph_explore` só depois, porque ele devolve muito
+   texto. A busca é por palavras, sem radical nem sinônimo: tentar o começo da palavra
+   (`valid`, `venc`) e sinônimos, e refazer com outras palavras antes de concluir que não
    existe.
 2. Achou um molde? Não copiar: estender ou parametrizar a função original.
 3. Depois de escrever cada função nova, chamar `check_duplication` com o código dela e
    `kinds: ["exact", "renamed", "similar"]`. Se voltar ocorrência, reutilizar a função
    apontada.
-4. Antes de abrir o PR, se houver `quality-gates.toml`, rodar `quality-gates` e corrigir
+4. Toda função, método ou classe pública nova leva um docstring curto e direto (uma linha,
+   verbo no presente, termos do negócio e de 3 a 5 sinônimos entre parênteses; sem repetir
+   o nome nem listar `Args`/`Returns` do óbvio). É por esse texto que a próxima busca vai
+   achar o código. O padrão completo está em [Padrão de docstring](docstring.md).
+5. Antes de abrir o PR, se houver `quality-gates.toml`, rodar `quality-gates` e corrigir
    cada falha pela linha "Como corrigir".
 
 **Ao revisar um PR** (para quem revisa, por exemplo o Codex)
@@ -142,10 +148,13 @@ partes:
 1. Rodar `quality-gates --base origin/main`.
 2. Para cada função nova do diff, procurar equivalente com
    `npx @colbymchenry/codegraph@1.6.7 query <nome>`.
-3. Rodar os testes que `npx @colbymchenry/codegraph@1.6.7 affected <arquivos>` listar.
+3. Conferir os docstrings novos: uma linha, com sinônimos, sem repetir o nome nem listar
+   `Args`/`Returns` do óbvio; pedir para refazer o verboso ou o vazio.
+4. Rodar os testes que `npx @colbymchenry/codegraph@1.6.7 affected <arquivos>` listar.
 
-O bloco começa com uma marca (`<!-- anti-duplicacao: kit_engfenharia -->`). É por ela que
-o comando sabe que já escreveu e não repete.
+O bloco fica entre duas marcas (`<!-- anti-duplicacao: kit_engfenharia -->` e
+`<!-- /anti-duplicacao -->`). É por elas que o comando sabe que já escreveu, não repete e,
+com `--atualizar`, troca só o que está entre elas.
 
 ## Claude Code e Codex
 
@@ -183,7 +192,7 @@ O desenho previsto: o Claude Code escreve, com os dois servidores; o Codex revis
 ## Opções e código de saída
 
 ```
-anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice] [--dry-run]
+anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice] [--atualizar] [--dry-run]
 ```
 
 | Opção | Efeito |
@@ -191,6 +200,7 @@ anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice] [--dry-run]
 | `--source` | Pasta do código de produção, no lugar da descoberta |
 | `--format` | Formato do jscpd (`python` ou `typescript,tsx,javascript,jsx`), no lugar da descoberta. Com `--source` e `--format` juntos, o comando não olha o código |
 | `--sem-indice` | Não roda o índice do CodeGraph |
+| `--atualizar` | Troca o bloco do kit que já está no `AGENTS.md` pela versão atual. Só mexe no que está entre as duas marcas; o resto do arquivo fica como estava |
 | `--dry-run` | Mostra o que faria, sem escrever nada |
 
 Código de saída: `0` terminou (inclusive quando o índice falha, caso em que mostra o
@@ -200,7 +210,7 @@ pasta informada não existe.
 Depois do índice, se o `.codegraph/` não estiver ignorado pelo git, o comando acrescenta
 `.codegraph/` ao `.gitignore` do projeto.
 
-Garantias: nunca sobrescreve. `.mcp.json` que já existe é mostrado, junto com o bloco para
+Garantias: nunca sobrescreve (a única exceção é o `--atualizar`, que troca o bloco do kit no `AGENTS.md`, e só ele). `.mcp.json` que já existe é mostrado, junto com o bloco para
 acrescentar, e não é alterado; `AGENTS.md` que já existe recebe o bloco no fim, sem mexer
 no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
 
@@ -213,7 +223,63 @@ no resto; `CLAUDE.md` nunca é editado. Rodar de novo não muda nada.
   `anti_duplicacao.py`) e sobem com uma versão nova do kit, como as demais ferramentas
   ([como lançar](contribuir.md#lançar-uma-versão-do-kit)). Nos projetos que já rodaram o
   comando, o `.mcp.json` guarda a versão antiga até alguém editar.
+- **Atualizar o bloco do `AGENTS.md`.** Quando uma versão nova do kit muda as regras
+  (a 0.7.1 acrescentou a do docstring e a dica de busca), os projetos que já rodaram o
+  comando continuam com o bloco antigo. Atualize o kit (`pip install --upgrade`, como em
+  [Rodar na máquina](adocao.md#rodar-na-máquina)) e rode `anti-duplicacao --atualizar` na
+  pasta de cada projeto. Ele reconhece o bloco da 0.7.0 e o das versões seguintes; se o
+  bloco foi editado à mão, não mexe e diz como proceder.
 - **Remover.** Apague `.mcp.json`, o bloco do `AGENTS.md` e a pasta `.codegraph/`.
+
+## Como buscar: `codegraph_search` com 3 palavras
+
+Medido no código real do `back-reputacional` (cerca de 150 arquivos), com 40 funções e
+classes escolhidas ao acaso que já tinham docstring. A consulta usa palavras da primeira
+linha do docstring que **não** estão no nome:
+
+| Consulta | Achou a função |
+|---|---|
+| `codegraph_search`, 1 palavra, até 10 resultados | 67% (27 de 40) |
+| `codegraph_search`, 1 palavra, até 50 resultados | 92% (37 de 40) |
+| `codegraph_search`, 2 palavras, até 10 resultados | 77% (31 de 40) |
+| `codegraph_search`, **3 palavras**, até 10 resultados | **92% (37 de 40)** |
+| `codegraph_explore`, 3 palavras | 50% (20 de 40) |
+| `codegraph_explore`, a primeira linha inteira como frase | 27% (11 de 40) |
+
+O que isso diz:
+
+- **Uma palavra só costuma achar, mas se perde:** a função existe no índice (92% com 50
+  resultados), mas nomes e campos com a mesma palavra aparecem antes do docstring. Com 3
+  palavras, o que casa com várias sobe.
+- **`codegraph_explore` serve para ler, não para procurar:** acha menos e devolve cerca de
+  21 mil caracteres por consulta (mais de 5 mil tokens), contra cerca de 1 mil do
+  `codegraph_search`. Por isso o bloco do `AGENTS.md` manda procurar com o `search` e ler o
+  candidato com o `explore`.
+- **Frase inteira não ajuda:** palavras soltas e distintivas funcionam melhor do que uma
+  descrição em linguagem natural.
+
+E o efeito do docstring, no mesmo projeto: uma função nova com o nome `frente_por_rotulo` e
+sem docstring não foi achada por `canal`, `digitado canal` nem `converte digitado` (0 de 3);
+depois de escrever o docstring "Converte o rótulo digitado na frente correspondente (nome,
+texto, canal)." foi achada por todas (3 de 3). Palavras que estão só no docstring são
+invisíveis sem ele.
+
+Os números valem para código que já tem docstring e são de um projeto só; não há medição em
+outras bases.
+
+## Docstring: o texto que a busca enxerga
+
+A busca do CodeGraph acha o código pelo nome e pelo texto do docstring e dos comentários
+**acima** da declaração (os de dentro do corpo e os do fim da linha não são indexados). Por
+isso a regra 4 do `AGENTS.md` pede um docstring curto em todo código público novo, e o kit
+oferece o gate opcional `require_docstring`, que faz o CI cobrar a existência do docstring em
+função, método e classe novos ([módulo Python](modulo-python.md#docstring-opcional)).
+
+- O padrão (uma linha, com sinônimos, sem verbosidade), os exemplos e a tabela do que a
+  busca indexa, medida em Python e em TypeScript, estão em
+  [Padrão de docstring](docstring.md).
+- O gate confere que o docstring existe, não que é bom, e só vale para Python. Em TypeScript
+  a mesma regra vai no `AGENTS.md`, sem gate.
 
 ## Problemas comuns
 

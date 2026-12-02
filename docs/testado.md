@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (123 cenários, em `gates/tests/`):
+A suíte de regressão (144 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -13,6 +13,13 @@ A suíte de regressão (123 cenários, em `gates/tests/`):
 - **Comando `anti-duplicacao`:** descobre pasta e linguagem, não sobrescreve arquivo
   existente, é idempotente, usa as versões fixadas pelo kit e roda o índice sem telemetria,
   com um `npx` de mentira (a suíte não baixa nada).
+- **Gate `docstring`:** desligado por padrão; função, método e classe públicos novos sem
+  docstring bloqueiam, e docstring vazio conta como ausente; o que já existia sem docstring
+  no mesmo arquivo, os nomes privados, as funções e classes aninhadas, `setter` e arquivos de
+  teste não bloqueiam; valor que não é `true` nem `false` é erro de configuração.
+- **`anti-duplicacao --atualizar`:** troca o bloco da 0.7.0 (reconhecido byte a byte) e o
+  bloco com marcas de fim, sem tocar no resto do arquivo; não mexe em bloco editado à mão; é
+  idempotente.
 - **Calibragens do gate de testes:** cobertura cobrada só nas pastas declaradas; padrão
   errado vira erro de configuração; `{changed_files}` roda só o que o PR tocou.
 - **Arquivo novo que nenhum teste executa** conta como sem cobertura, esteja fora do
@@ -58,6 +65,14 @@ Fora da suíte:
   teste que mostrou a necessidade de cobrar só o que é novo no lint, de registrar as
   violações de arquitetura existentes e das duas calibragens do gate de testes. Não há
   teste com Next, Vue, Angular ou Svelte.
+- **Comando `anti-duplicacao`, `--atualizar` e gate `docstring`** (0.7.1): rodaram em uma cópia
+  do back-reputacional. Instalação nova com índice real (288 arquivos, 8.584 nós, 27.218
+  arestas, `.codegraph/` fora do git) e segunda rodada sem mudança; `--atualizar` partindo de um
+  `AGENTS.md` escrito pela 0.7.0, com uma regra do time antes do bloco, que foi preservada; o
+  gate sobre um diff real (função, classe e método novos sem docstring bloqueiam; os já
+  existentes, os privados e os com docstring no padrão não). O gate `docstring` foi exercitado
+  chamando a função do gate sobre o diff, não pelo pipeline inteiro, porque os gates de
+  testes do projeto dependem de um Postgres que não há no ambiente de teste.
 - **Ciência de dados:** não rodou em projeto real. Rodou em um projeto de exemplo com um
   modelo de verdade (scikit-learn) e um notebook gravado pelas ferramentas do Jupyter:
   piorar os hiperparâmetros derrubou a métrica e o gate acusou; melhorar passou. Não há
@@ -75,7 +90,7 @@ Fora da suíte:
   rodou como se o PR a acrescentasse. Não há cenário dela no módulo de front.
 - O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas suportam
   Java e C#, mas não há cenário na suíte para elas.
-- **Antes da escrita:** não houve sessão real do Claude Code ou do Codex usando os
+- **Antes da escrita:** a busca do CodeGraph por docstring e por comentário foi medida em dois projetos pequenos de teste (Python e TypeScript) e, a taxa de acerto por número de palavras, no código real do back-reputacional (só Python, só um projeto); não houve sessão real do Claude Code ou do Codex usando os
   servidores com o `AGENTS.md` gerado, nem medição de quanta duplicação o agente deixa de
   escrever por causa disso, nem execução do comando no Windows
   ([detalhes](antes-da-escrita.md#o-que-foi-testado-e-o-que-não-foi)).
@@ -89,6 +104,7 @@ Fora da suíte:
   histórico para calibrar.
 - Varredura de segurança (SAST, segredos, dependências vulneráveis).
 - Configuração de MCP para o Codex (`.codex/config.toml`) gerada pelo `anti-duplicacao`.
+- Gate de docstring para TypeScript (o módulo de front não o tem). A busca por comentário `/** */` e `//` acima da declaração foi medida e funciona; falta só o gate.
 - Skills e templates de projeto além do comando `anti-duplicacao`.
 - Obrigatoriedade no nível da organização. No GitHub Enterprise Cloud, um ruleset da
   organização pode exigir um workflow em todos os repositórios, sem depender de cada projeto
