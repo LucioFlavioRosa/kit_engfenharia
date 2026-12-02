@@ -294,18 +294,51 @@ def test_agents_block_carries_the_short_docstring_standard(tmp_path):
     run(project, "--sem-indice")
     # as frases podem quebrar de linha: compara com os espacos normalizados
     agents = " ".join((project / "AGENTS.md").read_text(encoding="utf-8").split())
-    for rule in ("Uma linha, até uns 100 caracteres", "verbo no presente",
-                 "de 3 a 5 sinônimos entre parênteses", "Não repita o nome nem o tipo",
+    for rule in ("Primeira linha: o que faz", "verbo no presente", "até uns 100 caracteres",
+                 "de 3 a 5 sinônimos entre parênteses", "Linha que só repete o nome ou o tipo não entra",
                  "imediatamente acima da declaração", "não é indexado"):
         assert rule in agents, rule
     # o item de revisao pede conferir os docstrings novos
     assert "Confira os docstrings novos" in agents.split("## Ao revisar um PR")[1]
 
 
-def test_docstring_hint_points_to_the_standard_and_asks_for_one_line(tmp_path):
+def test_agents_block_has_the_args_returns_raises_model(tmp_path):
+    project = python_project(tmp_path)
+    run(project, "--sem-indice")
+    agents = (project / "AGENTS.md").read_text(encoding="utf-8")
+    writing = agents.split("## Ao revisar um PR")[0]
+    # o modelo mostra as tres secoes, e a regra diz o que cada uma leva
+    for section in ("Args:", "Returns:", "Raises:"):
+        assert section in writing, section
+    flat = " ".join(writing.split())
+    assert "`Args`: uma linha por parâmetro" in flat and "`Raises`: só o que quem chama" in flat
+
+
+def test_agents_block_forbids_history_in_docstrings_and_points_to_the_history_file(tmp_path):
+    project = python_project(tmp_path)
+    run(project, "--sem-indice")
+    agents = (project / "AGENTS.md").read_text(encoding="utf-8")
+    writing, review = agents.split("## Ao revisar um PR")
+    flat = " ".join(writing.split())
+    assert "Nunca registre histórico nem decisão no docstring" in flat
+    assert "vão para `docs/historico.md`" in flat
+    assert "AAAA-MM-DD | área | o que mudou | por quê | PR ou commit" in flat
+    assert "`CHANGELOG`" in flat  # usa o do projeto, se houver
+    # quem revisa tambem confere
+    assert "nenhum histórico ou decisão" in " ".join(review.split())
+
+
+def test_the_history_template_follows_the_format_the_block_asks_for():
+    template = (Path(__file__).resolve().parents[2] / "examples" / "historico.md").read_text(encoding="utf-8")
+    assert "AAAA-MM-DD | área | o que mudou | por quê | PR ou commit" in template
+    assert template.count("\n| 20") >= 2  # entradas de exemplo
+
+
+def test_docstring_hint_points_to_the_standard_and_to_the_history_file(tmp_path):
     from quality_gates.profiles import python
     hint = python.HINTS["docstring"]
-    assert "uma linha" in hint and "docs/docstring.md" in hint and "sinonimos" in hint
+    for text in ("primeira linha", "docs/docstring.md", "sinonimos", "Args", "Returns", "docs/historico.md"):
+        assert text in hint, text
 
 
 def test_block_from_0_7_0_is_reported_but_not_changed_without_the_flag(tmp_path):
