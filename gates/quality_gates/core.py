@@ -136,7 +136,7 @@ def gate_tests(ctx: Context) -> Result:
         values["changed_files"] = " ".join(quote(f) for f in files)
     for key, value in values.items():
         command = command.replace("{" + key + "}", value)
-    proc = subprocess.run(command, shell=True, text=True, capture_output=True)
+    proc = subprocess.run(command, shell=True, encoding="utf-8", errors="replace", capture_output=True)
     if proc.returncode != 0:
         return "FALHOU", ["testes falharam:", *(proc.stdout + proc.stderr).strip().splitlines()[-15:]]
     if not report.exists():

@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (147 cenários, em `gates/tests/`):
+A suíte de regressão (149 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -78,6 +78,13 @@ Fora da suíte:
   `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
   trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
   seguir a estrutura nem se o `docs/historico.md` é preenchido.
+- **Comando `anti-duplicacao` no Windows** (0.7.2, corrigido na 0.7.3): rodou em dois projetos
+  reais no Windows, um backend FastAPI e um front React com Vite. No front a primeira execução
+  criou os arquivos e o índice, mas quebrou ao ler a saída do CodeGraph (UTF-8 lido como cp1252).
+  A 0.7.3 lê a saída dos subprocessos em UTF-8, com substituição de caracteres inválidos, também
+  no comando de teste do gate de testes e no da avaliação do modelo (ciência de dados). Os dois
+  cenários novos simulam o defeito com bytes inválidos em Linux e falham sem a correção; a
+  correção não foi repetida no Windows pela suíte, só pelo caso real.
 - **Ciência de dados:** não rodou em projeto real. Rodou em um projeto de exemplo com um
   modelo de verdade (scikit-learn) e um notebook gravado pelas ferramentas do Jupyter:
   piorar os hiperparâmetros derrubou a métrica e o gate acusou; melhorar passou. Não há
@@ -95,9 +102,9 @@ Fora da suíte:
   rodou como se o PR a acrescentasse. Não há cenário dela no módulo de front.
 - O núcleo em linguagens além de Python, JavaScript e TypeScript. As ferramentas suportam
   Java e C#, mas não há cenário na suíte para elas.
-- **Antes da escrita:** a busca do CodeGraph por docstring e por comentário foi medida em dois projetos pequenos de teste (Python e TypeScript) e, a taxa de acerto por número de palavras, no código real do back-reputacional (só Python, só um projeto); não houve sessão real do Claude Code ou do Codex usando os
-  servidores com o `AGENTS.md` gerado, nem medição de quanta duplicação o agente deixa de
-  escrever por causa disso, nem execução do comando no Windows
+- **Antes da escrita:** a busca do CodeGraph por docstring e por comentário foi medida em dois projetos pequenos de teste (Python e TypeScript) e, a taxa de acerto por número de palavras, no código real do back-reputacional (só Python, só um projeto); houve duas sessões reais do Claude Code (um backend, no Windows) em que o agente buscou com
+  `codegraph_search` e chamou `check_duplication` seguindo o `AGENTS.md`, mas nenhuma do Codex,
+  e não se mediu quanta duplicação o agente deixa de escrever por causa disso
   ([detalhes](antes-da-escrita.md#o-que-foi-testado-e-o-que-não-foi)).
 
 ## Fora desta versão

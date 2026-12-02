@@ -44,7 +44,7 @@ anti-duplicacao
 Saída esperada, num projeto Python:
 
 ```
-anti-duplicacao (kit 0.7.2) em /caminho/meu-projeto
+anti-duplicacao (kit 0.7.3) em /caminho/meu-projeto
   pasta do codigo: app
   linguagem/formato do jscpd: python
 
@@ -203,7 +203,7 @@ anti-duplicacao [--source PASTA] [--format FORMATO] [--sem-indice] [--atualizar]
 | Opção | Efeito |
 |---|---|
 | `--source` | Pasta do código de produção, no lugar da descoberta |
-| `--format` | Formato do jscpd (`python` ou `typescript,tsx,javascript,jsx`), no lugar da descoberta. Com `--source` e `--format` juntos, o comando não olha o código |
+| `--format` | Formato do jscpd (`python` ou `typescript,tsx,javascript,jsx`), no lugar da descoberta. É o valor do jscpd, não o nome da linguagem: `typescript` sozinho deixa de fora os `.tsx`. Com `--source` e `--format` juntos, o comando não olha o código |
 | `--sem-indice` | Não roda o índice do CodeGraph |
 | `--atualizar` | Troca o bloco do kit que já está no `AGENTS.md` pela versão atual. Só mexe no que está entre as duas marcas; o resto do arquivo fica como estava |
 | `--dry-run` | Mostra o que faria, sem escrever nada |
@@ -310,8 +310,12 @@ Testado: o comando (descoberta, não sobrescrever, idempotência, versões, índ
 um projeto FastAPI de cerca de 150 arquivos; os dois servidores MCP respondendo a um
 cliente de teste.
 
-**Não testado:** uma sessão real do Claude Code ou do Codex usando os servidores com este
-`AGENTS.md`; o quanto o agente efetivamente deixa de duplicar por causa dele; o comando
-no Windows (a suíte roda em Linux). Antes de contar com esta camada, rode uma
+**Testado em uso real:** duas tarefas curtas numa sessão do Claude Code, num backend no
+Windows: o agente buscou o que existia com `codegraph_search` e, ao escrever uma função
+nova, chamou `check_duplication` e escreveu o docstring no padrão.
+
+**Não testado:** uma sessão do Codex; o quanto o agente efetivamente deixa de duplicar por
+causa dele, ao longo de várias tarefas; o comando no Windows pela suíte, que roda em Linux
+(ver [testado](testado.md)). Antes de contar com esta camada, rode uma
 funcionalidade piloto em um projeto e confira se o agente consultou o CodeGraph e o
 `check_duplication`.

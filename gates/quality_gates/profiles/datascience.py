@@ -184,7 +184,7 @@ def gate_model(ctx: Context) -> Result:
     report = ctx.root / declared if declared else ctx.tmp / "model-metrics.json"
     report.unlink(missing_ok=True)  # um resultado antigo nao pode valer por este PR
     command = command.replace("{python}", quote(sys.executable)).replace("{model_report}", quote(str(report)))
-    proc = subprocess.run(command, shell=True, text=True, capture_output=True)
+    proc = subprocess.run(command, shell=True, encoding="utf-8", errors="replace", capture_output=True)
     if proc.returncode != 0:
         return "FALHOU", ["a avaliacao do modelo falhou:",
                           *(proc.stdout + proc.stderr).strip().splitlines()[-15:]]

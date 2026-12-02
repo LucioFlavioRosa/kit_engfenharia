@@ -24,6 +24,7 @@ FAKE_NPX = """#!/bin/sh
 echo "$@" >> "$FAKE_NPX_LOG"
 echo "telemetry=$CODEGRAPH_TELEMETRY" >> "$FAKE_NPX_LOG"
 if [ "$FAKE_NPX_FAIL" = "1" ]; then echo "boom" >&2; exit 1; fi
+if [ "$FAKE_NPX_BYTES" = "1" ]; then printf '\\377\\376 \\342\\224\\202\\n'; fi
 mkdir -p .codegraph
 echo "288 arquivos, 8584 nos, 27218 arestas"
 """
@@ -258,6 +259,18 @@ def test_gitignore_is_left_alone_when_codegraph_is_already_ignored(tmp_path):
 
 
 @POSIX_ONLY
+@POSIX_ONLY
+def test_index_output_that_is_not_valid_in_the_default_encoding_does_not_break_the_command(tmp_path):
+    # No Windows o CodeGraph escreve UTF-8 e o Python leria com cp1252; aqui, bytes invalidos
+    # fazem o mesmo papel. Antes da correcao o comando morria depois de criar o indice.
+    project = python_project(tmp_path)
+    env = {**fake_npx(tmp_path), "FAKE_NPX_BYTES": "1"}
+    code, output = run(project, env=env)
+    assert code == 0, output
+    assert "Traceback" not in output
+    assert "indice do CodeGraph criado." in output
+
+
 def test_skipping_the_index_does_not_call_npx(tmp_path):
     project = python_project(tmp_path)
     env = fake_npx(tmp_path)
