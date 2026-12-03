@@ -8,13 +8,18 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePath
 from types import ModuleType
 
 CONFIG_FILE = "quality-gates.toml"
 
 # Resultado de um gate: (status, linhas de detalhe). Status: PASSOU, FALHOU ou AVISO.
 Result = tuple[str, list[str]]
+
+
+def repo_path(path: PurePath, root: PurePath) -> str:
+    """Caminho relativo a raiz, com barra normal. O git e o resto do kit nao entendem a invertida."""
+    return path.relative_to(root).as_posix()
 
 
 def project_dir(config: dict) -> str:

@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, project_dir, quote, run, tool
+from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, project_dir, quote, repo_path, run, tool
 
 JSCPD = "jscpd@5.4.3"
 
@@ -287,7 +287,7 @@ def gate_complexity(ctx: Context) -> Result:
 
 def gate_dependencies(ctx: Context) -> Result:
     """Avisa quando o PR mexe nas dependencias. Quem bloqueia e o revisor obrigatorio."""
-    manifests = sorted({str(path.relative_to(ctx.root)) for pattern in ctx.config["manifests"]
+    manifests = sorted({repo_path(path, ctx.root) for pattern in ctx.config["manifests"]
                         for path in ctx.root.glob(pattern) if path.is_file()})
     head = {path: (ctx.root / path).read_text(errors="replace") for path in manifests}
     base = {path: text for path in manifests if (text := file_at(ctx.merge_base, path)) is not None}
