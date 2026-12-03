@@ -384,3 +384,69 @@ def test_test_files_count_as_duplication_when_the_project_asks(repo):
     colocated_tests_with_a_repeated_block(repo)
     code, statuses, output = run_gates(repo)
     assert failed(statuses) == {"duplicacao"}, output
+
+
+# --- projeto numa subpasta do repositorio ------------------------------------------------
+
+ROOT_FILES = ("quality-gates.toml", ".gitignore", ".dependency-cruiser.cjs")
+SUBFOLDER_CONFIG = (
+    'profile = "typescript"\n'
+    'source = "frontend/src"\n'
+    'project_dir = "frontend"\n'
+    'manifests = ["frontend/package.json"]\n'
+    'test_command = "cd frontend && npm run test:coverage"\n'
+    'coverage_report = "frontend/coverage/lcov.info"\n'
+)
+
+
+@pytest.fixture
+def subfolder_repo(tmp_path: Path) -> Path:
+    """O mesmo projeto, com o codigo em frontend/ e a configuracao na raiz do repositorio."""
+    files = {(name if name in ROOT_FILES else f"frontend/{name}"): text for name, text in PROJECT.items()}
+    files["quality-gates.toml"] = SUBFOLDER_CONFIG
+    files[".gitignore"] = "frontend/coverage/\nnode_modules/\n"
+    return make_repo(tmp_path, files)
+
+
+def test_project_in_a_subfolder_passes_all_gates(subfolder_repo):
+    append(subfolder_repo, "frontend/" + SERVICE, INITIALS)
+    add_test(subfolder_repo, "initials", '  assert.strictEqual(initials("ana", "lima"), "AL");')
+    # os testes tambem foram para frontend/
+    (subfolder_repo / "test/initials.test.ts").rename(subfolder_repo / "frontend/test/initials.test.ts")
+    code, statuses, output = run_gates(subfolder_repo)
+    assert code == 0, output
+    assert set(statuses.values()) == {"PASSOU"}, output
+    assert len(statuses) == 7
+
+
+def test_project_in_a_subfolder_reports_unused_code_with_the_repository_path(subfolder_repo):
+    write(subfolder_repo, "frontend/src/features/customers/orphan.ts", """export function orphan(value: string): string {
+  return value.toLowerCase();
+}
+""")
+    code, statuses, output = run_gates(subfolder_repo)
+    assert code == 1
+    assert "sem-uso" in failed(statuses), output
+    # o knip devolve src/...; o gate acusa com o caminho a partir da raiz do repositorio
+    assert "frontend/src/features/customers/orphan.ts: arquivo que ninguem importa" in output
+
+
+def test_without_project_dir_a_subfolder_project_cannot_run_knip(subfolder_repo):
+    write(subfolder_repo, "quality-gates.toml", SUBFOLDER_CONFIG.replace('project_dir = "frontend"\n', ""))
+    code, _statuses, output = run_gates(subfolder_repo)
+    assert code != 0
+    assert "package.json" in output  # o knip nao acha o projeto, e o kit nao esconde isso
+
+
+def test_project_dir_without_a_package_json_is_a_setup_error(subfolder_repo):
+    write(subfolder_repo, "quality-gates.toml", SUBFOLDER_CONFIG.replace('"frontend"\n', '"naoexiste"\n', 1))
+    code, _statuses, output = run_gates(subfolder_repo)
+    assert code != 0
+    assert "nao ha package.json em naoexiste/" in output
+
+
+def test_project_dir_must_be_text(subfolder_repo):
+    write(subfolder_repo, "quality-gates.toml", SUBFOLDER_CONFIG.replace('project_dir = "frontend"', "project_dir = 1"))
+    code, _statuses, output = run_gates(subfolder_repo)
+    assert code != 0
+    assert "`project_dir` em quality-gates.toml deve ser texto" in output

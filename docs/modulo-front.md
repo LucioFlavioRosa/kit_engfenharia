@@ -67,7 +67,34 @@ bloqueia. Diferente do módulo Python, aqui os testes contam como uso.
 **Como corrigir:** apague o export ou o arquivo que ninguém importa. Não crie um uso
 artificial.
 
+## Projeto em subpasta
+
+Quando o repositório tem o projeto dentro de uma pasta (por exemplo `frontend/`, com a raiz
+só com README), o `quality-gates.toml` e o `.dependency-cruiser.cjs` ficam na **raiz do
+repositório** e as demais chaves apontam para a subpasta. Exemplo para um projeto com pnpm:
+
+```toml
+profile = "typescript"
+source = "frontend/src"
+project_dir = "frontend"                     # pasta do package.json
+manifests = ["frontend/package.json", "frontend/pnpm-lock.yaml"]
+test_command = "pnpm --dir frontend run test:coverage"
+coverage_report = "frontend/coverage/lcov.info"
+```
+
+- **`project_dir`** faz o knip rodar na subpasta, onde está o `package.json`, e os arquivos
+  que ele aponta voltam com o caminho a partir da raiz. Também corrige o relatório LCOV: o
+  runner grava `src/a.ts` (relativo à pasta onde rodou) e o git diz `frontend/src/a.ts`; sem
+  esse acerto, toda mudança aparece com 0% de cobertura. Vale para relatório LCOV; um
+  relatório de outro formato precisa já trazer os caminhos a partir da raiz.
+- **`.dependency-cruiser.cjs`** usa caminhos a partir da raiz: `^frontend/src/features/...`.
+  Se o projeto tem atalhos de import (`@/`), aponte `tsConfig: { fileName: "frontend/tsconfig.json" }`.
+- **No pipeline**, o comando de instalação precisa preparar o gerenciador do projeto. Com
+  pnpm: `corepack enable && pnpm --dir frontend install --frozen-lockfile`.
+- **O Biome** procura o `biome.json` na raiz do repositório. Um `biome.json` dentro da
+  subpasta não é lido pelo kit.
+
 ## Limites conhecidos
 
-O módulo foi testado em um projeto React com Vite e Vitest. Não há teste com Next, Vue,
+O módulo foi testado em um projeto React com Vite e Vitest e, com `project_dir`, em um projeto de teste com o código numa subpasta (Node test runner, não pnpm nem Vitest). Não há teste com Next, Vue,
 Angular ou Svelte, nem execução do Jest ([o que foi testado](testado.md)).

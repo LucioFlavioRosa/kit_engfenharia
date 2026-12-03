@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, quote, run, tool
+from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, project_dir, quote, run, tool
 
 JSCPD = "jscpd@5.4.3"
 
@@ -24,6 +24,8 @@ DEFAULTS = {
     "manifests": ["pyproject.toml", "requirements*.txt", "package.json", "pom.xml",
                   "build.gradle", "build.gradle.kts", "go.mod", "Cargo.toml", "*.csproj"],
     # arquivos de teste: nao sao cobrados por ficarem fora do relatorio de cobertura
+    # pasta do projeto, quando ele fica numa subpasta do repositorio (ex.: "frontend"); vazio: a raiz
+    "project_dir": "",
     "test_files": ["*.test.*", "*.spec.*", "*_test.*", "test_*.py", "*Test.java", "*Tests.java",
                    "*Test.cs", "*Tests.cs", "*/__tests__/*"],
 }
@@ -118,6 +120,24 @@ def unmeasured_code(ctx: Context, report: Path, scope: list[str], measured: set[
     return {path: count for path, count in candidates.items() if path not in numbers.get("src_stats", {})}
 
 
+def repo_relative_report(ctx: Context, report: Path) -> Path:
+    """LCOV de um projeto em subpasta, com os caminhos a partir da raiz do repositorio.
+
+    O runner roda na pasta do projeto e grava `src/a.ts`; o diff do git diz `frontend/src/a.ts`.
+    Sem acertar isso, nenhuma linha casa e toda mudanca aparece com 0% de cobertura.
+    """
+    folder = project_dir(ctx.config)
+    if not folder:
+        return report
+    text = report.read_text(encoding="utf-8", errors="replace")
+    fixed = re.sub(rf"^SF:(?!/|[A-Za-z]:|{re.escape(folder)}/)", f"SF:{folder}/", text, flags=re.M)
+    if fixed == text:
+        return report
+    adjusted = ctx.tmp / "coverage-from-the-repository-root.info"
+    adjusted.write_text(fixed, encoding="utf-8")
+    return adjusted
+
+
 def gate_tests(ctx: Context) -> Result:
     """Roda o comando de teste do projeto e exige cobertura nas linhas alteradas."""
     command = ctx.config.get("test_command")
@@ -141,6 +161,7 @@ def gate_tests(ctx: Context) -> Result:
         return "FALHOU", ["testes falharam:", *(proc.stdout + proc.stderr).strip().splitlines()[-15:]]
     if not report.exists():
         return "FALHOU", [f"o comando de teste nao gerou o relatorio de cobertura em {report}."]
+    report = repo_relative_report(ctx, report)
 
     minimum = ctx.config["diff_coverage_min"]
     where = [f"cobertura cobrada so em: {', '.join(scope)}"] if scope else []
