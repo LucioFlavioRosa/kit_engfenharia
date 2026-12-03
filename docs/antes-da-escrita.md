@@ -44,7 +44,7 @@ anti-duplicacao
 Saída esperada, num projeto Python:
 
 ```
-anti-duplicacao (kit 0.7.4) em /caminho/meu-projeto
+anti-duplicacao (kit 0.7.5) em /caminho/meu-projeto
   pasta do codigo: app
   linguagem/formato do jscpd: python
 

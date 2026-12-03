@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (154 cenários, em `gates/tests/`):
+A suíte de regressão (155 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -78,6 +78,11 @@ Fora da suíte:
   `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
   trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
   seguir a estrutura nem se o `docs/historico.md` é preenchido.
+- **Gate de dependências no Windows** (0.7.5): num projeto em subpasta ele montava o caminho do
+  manifesto com barra invertida e pedia ao git a versão da base com ela; o git não achava, tratava a
+  base como vazia e acusava todas as 36 dependências como novas. Visto numa execução real no
+  Windows. A correção usa barra normal; o cenário novo confere a conversão com caminhos no formato
+  do Windows, e não roda o gate num Windows de verdade.
 - **Projeto em subpasta (`project_dir`)** (0.7.4): coberto por 5 cenários com o código em
   `frontend/` e a configuração na raiz. Sem `project_dir`, o knip falha por não achar o
   `package.json`; com ele, o knip roda na subpasta e o relatório LCOV é corrigido. Os cenários

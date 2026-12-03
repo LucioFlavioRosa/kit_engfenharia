@@ -124,6 +124,17 @@ def test_test_output_that_is_not_valid_in_the_default_encoding_is_still_reported
     assert "testes falharam" in output
 
 
+def test_manifest_paths_use_forward_slashes_like_git_does():
+    # No Windows o glob devolve frontend\\package.json; `git show ref:frontend\\package.json`
+    # nao acha o arquivo, e o gate de dependencias tratava a base como vazia.
+    from pathlib import PureWindowsPath
+
+    from quality_gates.common import repo_path
+    path = PureWindowsPath("C:/proj/frontend/package.json")
+    assert repo_path(path, PureWindowsPath("C:/proj")) == "frontend/package.json"
+    assert str(path.relative_to(PureWindowsPath("C:/proj"))) == "frontend\\package.json"  # o defeito
+
+
 def test_broken_test_fails_the_tests_gate(repo):
     broken = CUSTOMERS.replace("first.trim()", "first")
     write(repo, "src/customers.js", broken + "\nmodule.exports = { displayName };\n")
