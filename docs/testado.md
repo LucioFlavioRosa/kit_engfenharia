@@ -78,6 +78,13 @@ Fora da suíte:
   `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
   trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
   seguir a estrutura nem se o `docs/historico.md` é preenchido.
+- **Gate de duplicação: bloco antigo que encolheu e duplicação aceita** (0.7.6): coberto por
+  cenários que falham sem a mudança. Apagar linhas de dentro de um bloco que já se repetia
+  passava a bloquear (visto no portal de TI, ao tirar um campo de várias listas); agora passa.
+  A variável `QUALITY_GATES_DUPLICACAO_ACEITA` troca a falha por aviso com o nome de quem aceitou.
+  O caminho com barra invertida do relatório do jscpd no Windows é coberto por teste de unidade.
+  O passo do `action.yml` que confere quem pôs o rótulo não roda nos testes: a prova é o primeiro
+  PR com o rótulo.
 - **Gate de dependências no Windows** (0.7.5): num projeto em subpasta ele montava o caminho do
   manifesto com barra invertida e pedia ao git a versão da base com ela; o git não achava, tratava a
   base como vazia e acusava todas as 36 dependências como novas. Visto numa execução real no

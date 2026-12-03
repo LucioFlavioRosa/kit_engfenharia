@@ -18,6 +18,12 @@ from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, proj
 
 JSCPD = "jscpd@5.4.3"
 
+# Bloco copiado aceito por quem revisa: o pipeline poe nesta variavel quem pos o rotulo e
+# aprovou o PR no commit verificado (no GitHub, o action.yml; nunca o autor do PR). Com ela,
+# o gate de duplicacao vira AVISO.
+ACCEPTED_DUPLICATION_LABEL = "duplicacao-aceita"
+ACCEPTED_DUPLICATION_ENV = "QUALITY_GATES_DUPLICACAO_ACEITA"
+
 DEFAULTS = {
     "diff_coverage_min": 70,   # % minimo de cobertura das linhas alteradas
     "complexity_limit": 15,    # acima disso, funcao nao pode nascer nem piorar
@@ -33,7 +39,9 @@ DEFAULTS = {
 HINTS = {
     "testes": "Teste o comportamento novo. Teste sem assercao nao conta como cobertura.",
     "duplicacao": "Reutilize a implementacao que ja existe em vez de copiar. Se as duas "
-                  "precisam existir, extraia a parte comum.",
+                  "precisam existir, extraia a parte comum. Se a repeticao for mesmo "
+                  "necessaria, explique no PR: quem revisa (nao o autor) aceita com o "
+                  "rotulo duplicacao-aceita.",
     "complexidade": "Simplifique a logica. Nao fatie em funcoes minusculas so para baixar o numero.",
 }
 
@@ -189,21 +197,28 @@ def gate_tests(ctx: Context) -> Result:
     return "PASSOU", [*where, *[line for line in detail if line.startswith(("Coverage", "No lines"))]]
 
 
-def new_clones(ctx: Context, report: Path) -> list[str]:
+def new_clones(ctx: Context, report: Path) -> tuple[list[str], int] | None:
     """Os blocos copiados que nasceram na branch, um por linha, com o lado novo na frente.
 
-    Lista vazia quando o relatorio do jscpd nao existe ou nao pode ser lido.
+    Conta so o bloco com ao menos uma linha que a branch escreveu ou alterou. O bloco antigo
+    em que a branch so apagou linhas muda de conteudo, e o jscpd o marca como novo; aqui ele
+    sai, porque ninguem copiou nada.
+
+    Returns:
+        Os blocos novos e quantos blocos marcados como novos sairam por nao ter linha da
+        branch. None quando o relatorio do jscpd nao existe ou nao pode ser lido.
     """
     try:
         clones = json.loads(report.read_text(encoding="utf-8"))["duplicates"]
     except (OSError, ValueError, KeyError):
-        return []
+        return None
     source = ctx.config["source"].strip("/")
     prefix = "" if source in ("", ".") else source + "/"
 
     def place(fragment: dict) -> tuple[str, int, int]:
         # o jscpd da o caminho a partir da pasta varrida; o detalhe mostra a partir da raiz
-        name = fragment["name"]
+        # no Windows o jscpd usa barra invertida; o git, e o is_new_line, so a barra normal
+        name = fragment["name"].replace("\\", "/")
         path = prefix + name if (ctx.root / (prefix + name)).is_file() else name
         return path, fragment["start"], fragment["end"]
 
@@ -211,16 +226,19 @@ def new_clones(ctx: Context, report: Path) -> list[str]:
         path, start, end = where
         return sum(ctx.is_new_line(path, number) for number in range(start, end + 1))
 
-    found = []
+    found, shrunk = [], 0
     for clone in clones:
         if not clone.get("isNew"):
             continue
         new, old = sorted((place(clone["firstFile"]), place(clone["secondFile"])),
                           key=lines_from_the_branch, reverse=True)
+        if not lines_from_the_branch(new):
+            shrunk += 1
+            continue
         renamed = " com nomes ou valores trocados" if clone.get("kind") == "renamed" else ""
         found.append(f"{new[0]}:{new[1]}-{new[2]} repete{renamed} {old[0]}:{old[1]}-{old[2]} "
                      f"({clone['lines']} linhas)")
-    return found
+    return found, shrunk
 
 
 def gate_duplication(ctx: Context) -> Result:
@@ -243,12 +261,21 @@ def gate_duplication(ctx: Context) -> Result:
         return "PASSOU", []
     # So o que nasceu na branch. A saida do jscpd lista tambem os blocos antigos, e o fim
     # dela, que e o que cabe no detalhe, pode nao trazer nenhum dos novos.
-    clones = new_clones(ctx, report / "jscpd-report.json")
-    if clones:
-        rest = [f"... e mais {len(clones) - 25} bloco(s)."] if len(clones) > 25 else []
-        return "FALHOU", [*clones[:25], *rest]
-    lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
-    return "FALHOU", lines[-25:]
+    result = new_clones(ctx, report / "jscpd-report.json")
+    if result is None or result == ([], 0):
+        # sem relatorio, ou falha sem nenhum bloco novo: saida inesperada da ferramenta
+        lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
+        return "FALHOU", lines[-25:]
+    clones, shrunk = result
+    if not clones:
+        return "PASSOU", [f"so blocos antigos que a branch encolheu, sem linha nova ({shrunk})"]
+    rest = [f"... e mais {len(clones) - 25} bloco(s)."] if len(clones) > 25 else []
+    detail = [*clones[:25], *rest]
+    accepted_by = os.environ.get(ACCEPTED_DUPLICATION_ENV, "").strip()
+    if accepted_by:
+        return "AVISO", [*detail, f"aceito na revisao por {accepted_by} (rotulo "
+                                  f"`{ACCEPTED_DUPLICATION_LABEL}` e aprovacao neste commit)"]
+    return "FALHOU", detail
 
 
 def complexities(path: str, code: str) -> dict[str, int] | None:
