@@ -16,6 +16,7 @@ que o projeto escreve.
 | `source` | `app` no Python, `src` no front | Pasta do código de produção |
 | `test_command` | pytest no Python, `npm run test:coverage` no front | Comando que roda os testes e gera o relatório de cobertura |
 | `coverage_report` | arquivo temporário no Python, `coverage/lcov.info` no front | Onde o comando grava o relatório (Cobertura, JaCoCo, Clover ou LCOV) |
+| `project_dir` | nenhum: o projeto está na raiz | Pasta do projeto quando ele fica numa subpasta do repositório (por exemplo `frontend`). O knip roda nela, e os caminhos do relatório LCOV passam a valer a partir da raiz. Ver [projeto em subpasta](modulo-front.md#projeto-em-subpasta) |
 | `diff_coverage_min` | `70` | % mínimo de cobertura das linhas alteradas |
 | `diff_coverage_include` | nenhum: vale o repositório todo | Padrões das pastas onde esse mínimo é cobrado. Linha alterada fora delas não entra na conta |
 | `complexity_limit` | `15` | Linha a partir da qual a complexidade não pode nascer nem piorar |

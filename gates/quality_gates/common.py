@@ -17,6 +17,14 @@ CONFIG_FILE = "quality-gates.toml"
 Result = tuple[str, list[str]]
 
 
+def project_dir(config: dict) -> str:
+    """Pasta do projeto dentro do repositorio (`project_dir`), sem barras; vazio se a raiz."""
+    value = config.get("project_dir", "")
+    if not isinstance(value, str):
+        raise SetupError(f"`project_dir` em {CONFIG_FILE} deve ser texto, ex.: \"frontend\".")
+    return value.strip("/")
+
+
 class SetupError(Exception):
     """O ambiente ou a configuracao nao permitem rodar os gates (codigo de saida 2)."""
 

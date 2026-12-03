@@ -20,6 +20,14 @@ profile = "typescript"    # `javascript` e um nome alternativo para o mesmo modu
 # diff_coverage_min = 70                      # % minimo de cobertura das linhas alteradas no PR
 # complexity_limit = 15                       # acima disso, funcao nao pode nascer nem piorar
 
+# Projeto dentro de uma subpasta do repositorio (por exemplo `frontend/`): este arquivo e o
+# .dependency-cruiser.cjs ficam na raiz do repositorio e as chaves apontam para a subpasta.
+# project_dir = "frontend"
+# source = "frontend/src"
+# manifests = ["frontend/package.json"]
+# test_command = "npm --prefix frontend run test:coverage"
+# coverage_report = "frontend/coverage/lcov.info"
+
 # --- Calibragens opcionais. Sem elas, nada muda no comportamento acima. ---
 
 # Cobrar a cobertura minima so nas pastas onde a regra mora (as telas ficam de fora).

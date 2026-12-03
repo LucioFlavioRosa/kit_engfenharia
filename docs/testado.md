@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (149 cenários, em `gates/tests/`):
+A suíte de regressão (154 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -78,6 +78,11 @@ Fora da suíte:
   `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
   trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
   seguir a estrutura nem se o `docs/historico.md` é preenchido.
+- **Projeto em subpasta (`project_dir`)** (0.7.4): coberto por 5 cenários com o código em
+  `frontend/` e a configuração na raiz. Sem `project_dir`, o knip falha por não achar o
+  `package.json`; com ele, o knip roda na subpasta e o relatório LCOV é corrigido. Os cenários
+  falham sem cada uma das duas correções. Não rodou com pnpm, com Vitest nem no repositório
+  real que motivou a mudança: o primeiro PR de CI dele é a prova.
 - **Comando `anti-duplicacao` no Windows** (0.7.2, corrigido na 0.7.3): rodou em dois projetos
   reais no Windows, um backend FastAPI e um front React com Vite. No front a primeira execução
   criou os arquivos e o índice, mas quebrou ao ler a saída do CodeGraph (UTF-8 lido como cp1252).

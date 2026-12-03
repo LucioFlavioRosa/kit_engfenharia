@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-from ..common import Context, Result, SetupError, npx, run
+from ..common import Context, Result, SetupError, npx, project_dir, run
 
 NAME = "typescript"
 
@@ -111,14 +111,21 @@ def gate_architecture(ctx: Context) -> Result:
 
 
 def gate_unused(ctx: Context) -> Result:
-    proc = run(npx([KNIP, TYPESCRIPT], "knip", "--reporter", "json"))
+    folder = project_dir(ctx.config)
+    if folder and not (ctx.root / folder / "package.json").is_file():
+        raise SetupError(f"`project_dir = \"{folder}\"`: nao ha package.json em {folder}/.")
+    # O knip acha o projeto pelo package.json da pasta onde roda e devolve caminhos relativos
+    # a ela; o resto do kit trabalha com caminhos relativos a raiz do repositorio.
+    where = ["--directory", folder] if folder else []
+    prefix = folder + "/" if folder else ""
+    proc = run(npx([KNIP, TYPESCRIPT], "knip", "--reporter", "json", *where))
     try:
         issues = json.loads(proc.stdout)["issues"]
     except (json.JSONDecodeError, KeyError) as exc:
         raise SetupError(f"knip falhou: {(proc.stderr or proc.stdout).strip()[-300:]}") from exc
     found = []
     for issue in issues:
-        path = issue.get("file", "")
+        path = prefix + issue.get("file", "")
         if path not in ctx.changed or not ctx.in_source(path):
             continue
         if issue.get("files"):
