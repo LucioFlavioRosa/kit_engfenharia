@@ -30,6 +30,35 @@ runs:
       shell: bash
       run: pip install "$GITHUB_ACTION_PATH"
 
+    # Duplicacao aceita na revisao. Vale so com as duas coisas da mesma pessoa, que nao o
+    # autor: o rotulo `duplicacao-aceita` e a aprovacao do PR no commit que esta sendo
+    # verificado. Um push depois da aprovacao volta a bloquear. O valor comeca sempre vazio,
+    # para nao herdar aceite de outro passo. Precisa de `pull-requests: read` no workflow do
+    # projeto, e de `labeled` e `unlabeled` nos tipos do gatilho.
+    - name: Duplicacao aceita na revisao
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ROTULADO: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'duplicacao-aceita') }}
+        PR: ${{ github.event.pull_request.number }}
+        AUTOR: ${{ github.event.pull_request.user.login }}
+        COMMIT: ${{ github.event.pull_request.head.sha }}
+      run: |
+        echo "QUALITY_GATES_DUPLICACAO_ACEITA=" >> "$GITHUB_ENV"
+        [ "$ROTULADO" = "true" ] || exit 0
+        rotulo='.[] | select(.event == "labeled" and .label.name == "duplicacao-aceita") | .actor.login'
+        quem=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/events" --paginate --jq "$rotulo" | tail -n 1) || quem=""
+        # A ultima decisao de quem pos o rotulo (aprovar, pedir mudancas ou ter a aprovacao
+        # descartada), em ordem cronologica; vale so se for aprovar e neste commit.
+        decisoes='.[] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED") | [.user.login, .state, .commit_id] | @tsv'
+        ultima=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" --paginate --jq "$decisoes" \
+          | awk -F '\t' -v q="$quem" '$1 == q' | tail -n 1) || ultima=""
+        if [ -n "$quem" ] && [ "$quem" != "$AUTOR" ] && [ "$ultima" = "$(printf '%s\t%s\t%s' "$quem" APPROVED "$COMMIT")" ]; then
+          echo "QUALITY_GATES_DUPLICACAO_ACEITA=$quem" >> "$GITHUB_ENV"
+        else
+          echo "::warning::O rotulo duplicacao-aceita so vale posto por quem revisa (nao o autor, $AUTOR) e que aprovou o PR neste commit ($COMMIT). Aprove o PR e ponha o rotulo de novo."
+        fi
+
     - name: Gates de qualidade
       shell: bash
       run: quality-gates

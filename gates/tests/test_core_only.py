@@ -135,6 +135,43 @@ def test_manifest_paths_use_forward_slashes_like_git_does():
     assert str(path.relative_to(PureWindowsPath("C:/proj"))) == "frontend\\package.json"  # o defeito
 
 
+def test_clone_paths_from_jscpd_on_windows_use_forward_slashes(tmp_path):
+    # No Windows o relatorio do jscpd traz src(barra invertida)novo.js; com a barra invertida o git nao acha
+    # linha nova no arquivo, e uma copia de verdade sairia da lista.
+    import json
+    from types import SimpleNamespace
+
+    from quality_gates.core import new_clones
+    (tmp_path / "src").mkdir()
+    for name in ("novo.js", "velho.js"):
+        (tmp_path / "src" / name).write_text("x\n", encoding="utf-8")
+    barra_invertida = chr(92)
+    report = tmp_path / "jscpd-report.json"
+    report.write_text(json.dumps({"duplicates": [{
+        "isNew": True, "lines": 6,
+        "firstFile": {"name": f"src{barra_invertida}novo.js", "start": 1, "end": 6},
+        "secondFile": {"name": f"src{barra_invertida}velho.js", "start": 1, "end": 6},
+    }]}), encoding="utf-8")
+    ctx = SimpleNamespace(config={"source": "."}, root=tmp_path,
+                          is_new_line=lambda path, line: path == "src/novo.js")
+    assert new_clones(ctx, report) == (["src/novo.js:1-6 repete src/velho.js:1-6 (6 linhas)"], 0)
+    assert new_clones(ctx, tmp_path / "falta.json") is None
+
+
+def test_jscpd_failure_without_new_blocks_still_fails(tmp_path, monkeypatch):
+    # O jscpd saiu com erro e o relatorio nao traz bloco novo: nao e um bloco que encolheu.
+    import subprocess
+    from types import SimpleNamespace
+
+    from quality_gates import core
+    (tmp_path / "jscpd").mkdir()
+    (tmp_path / "jscpd" / "jscpd-report.json").write_text('{"duplicates": []}', encoding="utf-8")
+    monkeypatch.setattr(core, "run", lambda cmd: subprocess.CompletedProcess(cmd, 1, "", "erro do jscpd"))
+    ctx = SimpleNamespace(config={"source": "."}, root=tmp_path, tmp=tmp_path, merge_base="abc",
+                          is_new_line=lambda path, line: False)
+    assert core.gate_duplication(ctx) == ("FALHOU", ["erro do jscpd"])
+
+
 def test_broken_test_fails_the_tests_gate(repo):
     broken = CUSTOMERS.replace("first.trim()", "first")
     write(repo, "src/customers.js", broken + "\nmodule.exports = { displayName };\n")

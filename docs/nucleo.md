@@ -106,6 +106,9 @@ duplication_renamed = true
   nome só do outro.
 - Continua valendo a regra do kit: só bloqueia o que nasce no PR. A cópia que já está na
   branch de destino não bloqueia ninguém.
+- Só conta o bloco com ao menos uma linha que o PR escreveu ou alterou. Tirar um campo de
+  dentro de um bloco que já se repetia muda o conteúdo dele, e o jscpd o vê como novo; como
+  nenhuma linha foi escrita, o gate passa e diz `so blocos antigos que a branch encolheu`.
 - A chave é opcional e vem desligada porque acusa bem mais. Em um projeto real de FastAPI
   (cerca de 150 arquivos), os blocos que a ferramenta enxerga no código inteiro foram de
   62 para 524. De 39 pares de funções copiadas e adaptadas que o projeto já tinha, o
@@ -125,8 +128,44 @@ Na cópia adaptada a linha diz `repete com nomes ou valores trocados`.
 
 Duplicação legítima existe. Para um trecho que precisa mesmo repetir, o jscpd aceita
 `# jscpd:ignore-start` e `# jscpd:ignore-end` em volta dele; arquivos inteiros saem do gate
-com `duplication_ignore`. A decisão de ignorar é de quem revisa: inclua o
+com `duplication_ignore` (por exemplo, o código gerado, pelo caminho exato:
+`"frontend/src/api/schema.d.ts"`). A decisão de ignorar é de quem revisa: inclua o
 `quality-gates.toml` no CODEOWNERS.
+
+### Duplicação aceita na revisão
+
+Quando a repetição é necessária, o autor explica no PR e **quem revisa** aprova o PR e
+põe o rótulo `duplicacao-aceita`. O gate continua listando os blocos, mas como `AVISO`, e diz
+quem aceitou:
+
+```
+[AVISO] duplicacao
+    app/features/customers/service.py:5-14 repete app/features/orders/service.py:4-13 (10 linhas)
+    aceito na revisao por revisora (rotulo `duplicacao-aceita` e aprovacao neste commit)
+```
+
+- No GitHub, o `action.yml` confere que quem pôs o rótulo não é o autor e aprovou o PR no
+  commit que está sendo verificado. Senão o gate segue bloqueando e o log diz por quê. Um
+  push depois da aprovação volta a bloquear: a cópia nova precisa de nova aprovação, e o
+  rótulo, de ser posto de novo para o gate rodar.
+- O projeto precisa de `pull-requests: read` nas permissões e de `labeled` e `unlabeled` nos
+  tipos do gatilho, para o gate rodar de novo quando o rótulo entra ou sai:
+
+  ```yaml
+  on:
+    pull_request:
+      branches: [main]
+      types: [opened, synchronize, reopened, labeled, unlabeled]
+  permissions:
+    contents: read
+    pull-requests: read
+  ```
+
+- No Azure Pipelines não há rótulo: quem aprova define a variável
+  `QUALITY_GATES_DUPLICACAO_ACEITA` com o próprio nome na execução do pipeline. Ali o kit não
+  confere quem é: restrinja quem pode definir variáveis na execução.
+- Falha do jscpd sem nenhum bloco novo no relatório continua bloqueando, com a saída da
+  ferramenta: não é tratada como bloco encolhido.
 
 O gate só enxerga a duplicação que já está escrita. Para o agente consultar o que existe
 **antes** de escrever, veja [antes da escrita](antes-da-escrita.md).

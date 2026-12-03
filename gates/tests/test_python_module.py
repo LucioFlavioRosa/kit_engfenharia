@@ -286,6 +286,28 @@ def test_old_renamed_copy_does_not_block(tmp_path):
     assert statuses["duplicacao"] == "PASSOU"
 
 
+def test_old_clone_that_only_shrank_does_not_block(tmp_path):
+    # Os dois arquivos ja repetiam o bloco na base. A branch so apaga linhas de dentro de um
+    # deles: o conteudo do bloco muda e o jscpd o ve como novo, mas ninguem copiou nada.
+    repo = make_repo(tmp_path, {**PROJECT, "app/shared/report_a.py": OLD_CLONE,
+                                "app/shared/report_b.py": OLD_CLONE})
+    sem_regiao = "".join(linha for linha in OLD_CLONE.splitlines(keepends=True) if "region" not in linha)
+    write(repo, "app/shared/report_b.py", sem_regiao)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["duplicacao"] == "PASSOU"
+    assert "so blocos antigos que a branch encolheu" in output
+
+
+def test_copy_accepted_in_review_warns_and_names_who_accepted(repo):
+    add_lifetime_value(repo, COPIED_BLOCK)
+    code, statuses, output = run_gates(repo, env={"QUALITY_GATES_DUPLICACAO_ACEITA": "revisora"})
+    assert code == 0, output
+    assert statuses["duplicacao"] == "AVISO"
+    assert "app/features/customers/service.py:" in output
+    assert "aceito na revisao por revisora (rotulo `duplicacao-aceita` e aprovacao neste commit)" in output
+
+
 def test_duplication_renamed_must_be_true_or_false(repo):
     write(repo, "quality-gates.toml", 'profile = "python"\nduplication_renamed = "sim"\n')
     code, _, output = run_gates(repo)
