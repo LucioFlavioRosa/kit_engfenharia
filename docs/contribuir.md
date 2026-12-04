@@ -44,16 +44,16 @@ Toda mudança no kit atinge todos os projetos no próximo pull request deles.
 
    ```
    git checkout main && git pull
-   git tag v0.7.6 && git tag -f v0
-   git push origin v0.7.6 && git push -f origin v0
+   git tag v0.7.7 && git tag -f v0
+   git push origin v0.7.7 && git push -f origin v0
    ```
 
    A tag marca o commit em que você está: sem o `git pull` antes, ela aponta para o commit
-   anterior ao merge. Confira com `git ls-remote --tags origin v0 v0.7.6`: os dois devem
+   anterior ao merge. Confira com `git ls-remote --tags origin v0 v0.7.7`: os dois devem
    mostrar o mesmo commit, o do merge.
 
 Projetos em `@v0` (GitHub) ou `refs/tags/v0` (Azure) passam a usar a versão nova. Para
-segurar um projeto em uma versão, aponte para a tag exata (`@v0.7.6`). Mudança
+segurar um projeto em uma versão, aponte para a tag exata (`@v0.7.7`). Mudança
 incompatível vira `v1`, e os projetos migram quando trocarem a referência.
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
@@ -68,4 +68,4 @@ pip install ./gates
 pytest gates/tests -q
 ```
 
-Precisa de Python 3.11+ e Node.js. São 155 cenários e levam alguns minutos.
+Precisa de Python 3.11+ e Node.js. São 174 cenários e levam alguns minutos.

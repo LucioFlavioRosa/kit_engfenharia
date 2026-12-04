@@ -299,6 +299,95 @@ def test_old_clone_that_only_shrank_does_not_block(tmp_path):
     assert "so blocos antigos que a branch encolheu" in output
 
 
+# Duas listas de import iguais nao sao copia de nada: cada arquivo importa o que usa. Os
+# `noqa` so existem porque o exemplo nao usa os nomes; o filtro ignora o comentario.
+IMPORT_BLOCK = '''from collections import (  # noqa: F401
+    ChainMap,
+    Counter,
+    OrderedDict,
+    defaultdict,
+    deque,
+    namedtuple,
+)
+from itertools import (  # noqa: F401
+    chain,
+    count,
+    cycle,
+    groupby,
+    islice,
+    repeat,
+)
+'''
+
+
+RENAMED_PROJECT = 'profile = "python"\nduplication_renamed = true\n'
+
+
+def add_modules_with_the_same_imports(repo: Path, double_body: str, triple_body: str,
+                                      check: str = "double(2) + triple(2) == 10") -> None:
+    write(repo, "app/shared/doubling.py", IMPORT_BLOCK + double_body)
+    write(repo, "app/shared/tripling.py", IMPORT_BLOCK + triple_body)
+    main = repo / "app/main.py"
+    text = main.read_text().replace(
+        "import sys\n", "import sys\n\nfrom app.shared.doubling import double\n"
+        "from app.shared.tripling import triple\n", 1)
+    main.write_text(text + '    sys.stdout.write(str(double(2) + triple(2)) + "\\n")\n')
+    write(repo, "tests/test_multiples.py", '''from app.shared.doubling import double
+from app.shared.tripling import triple
+
+
+def test_multiples():
+    assert %s
+''' % check)
+
+
+SMALL_DOUBLE = "\n\ndef double(value: int) -> int:\n    return value * 2\n"
+SMALL_TRIPLE = "\n\ndef triple(value: int) -> int:\n    return value * 3\n"
+LONG_DOUBLE = '''
+
+def double(value: int) -> int:
+    total = 0
+    extra = 0
+    for step in range(value):
+        if step % 2:
+            total += step * 3
+            extra += 1
+        elif step % 3:
+            total += step * 5
+            extra -= 1
+        else:
+            total += step * 2
+        total -= 1
+    if extra > 10:
+        total = total - extra
+    return value * 2 + total
+'''
+LONG_TRIPLE = LONG_DOUBLE.replace("double", "triple").replace("value * 2", "value * 3")
+
+
+def test_copied_import_block_does_not_fail_duplication(tmp_path):
+    # Com `duplication_renamed`, duas listas de import iguais, coladas em funcoes pequenas,
+    # viram um bloco novo para o jscpd. Nao ha o que reaproveitar nelas: o gate nao as cobra.
+    repo = make_repo(tmp_path, {**PROJECT, "quality-gates.toml": RENAMED_PROJECT})
+    add_modules_with_the_same_imports(repo, SMALL_DOUBLE, SMALL_TRIPLE)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["duplicacao"] == "PASSOU"
+    assert "blocos so de import, que nao se reaproveitam" in output, output
+
+
+def test_copied_function_next_to_the_same_imports_still_fails_duplication(tmp_path):
+    # O import nao serve de abrigo: a funcao copiada ao lado dele continua sendo cobrada.
+    repo = make_repo(tmp_path, {**PROJECT, "quality-gates.toml": RENAMED_PROJECT})
+    add_modules_with_the_same_imports(repo, LONG_DOUBLE, LONG_TRIPLE,
+                                      check="double(40) >= 0 and triple(40) >= 0")
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"duplicacao"}, output
+    assert re.search(r"app/shared/(doubling|tripling)\.py:\d+-\d+ repete com nomes ou valores "
+                     r"trocados app/shared/(doubling|tripling)\.py:\d+-\d+", output), output
+
+
 def test_copy_accepted_in_review_warns_and_names_who_accepted(repo):
     add_lifetime_value(repo, COPIED_BLOCK)
     code, statuses, output = run_gates(repo, env={"QUALITY_GATES_DUPLICACAO_ACEITA": "revisora"})

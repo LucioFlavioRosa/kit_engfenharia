@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.7.6)
+# Kit de engenharia: gates de qualidade (v0.7.7)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito
 por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório só, no GitHub,
@@ -97,7 +97,7 @@ código e o comando de teste.
 | `gates/action.yml`, `gates/azure-steps.yml` | Action do GitHub e template de steps do Azure Pipelines |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
-| `gates/tests/` | Suíte de regressão (155 cenários) |
+| `gates/tests/` | Suíte de regressão (174 cenários) |
 | `examples/` | Arquivos que cada projeto copia |
 | `docs/` | Documentação detalhada |
 
