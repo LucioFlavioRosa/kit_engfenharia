@@ -31,7 +31,7 @@ jobs:
       # Sempre a tag exata desta versao do kit (igual a VERSION em gates/quality_gates/__init__.py).
       # Assim, quem chama este workflow em @v0 ou em uma tag exata recebe o script
       # correspondente. A suite em gates/tests falha se os dois numeros divergirem.
-      - uses: LucioFlavioRosa/kit_engfenharia/gates@v0.7.6
+      - uses: LucioFlavioRosa/kit_engfenharia/gates@v0.7.7
         with:
           python-version: ${{ inputs.python-version }}
           install-command: ${{ inputs.install-command }}

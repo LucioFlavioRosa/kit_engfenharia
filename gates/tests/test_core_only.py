@@ -154,8 +154,77 @@ def test_clone_paths_from_jscpd_on_windows_use_forward_slashes(tmp_path):
     }]}), encoding="utf-8")
     ctx = SimpleNamespace(config={"source": "."}, root=tmp_path,
                           is_new_line=lambda path, line: path == "src/novo.js")
-    assert new_clones(ctx, report) == (["src/novo.js:1-6 repete src/velho.js:1-6 (6 linhas)"], 0)
+    assert new_clones(ctx, report) == (["src/novo.js:1-6 repete src/velho.js:1-6 (6 linhas)"], 0, 0)
     assert new_clones(ctx, tmp_path / "falta.json") is None
+
+
+IMPORTS_PY = "from app.a import b\nfrom app.c import d\nimport os\n"
+IMPORTS_PY_PARENTHESES = ("from app.dominio.completude import (\n    CAMPOS,\n    Paisagem,\n"
+                          "    campos_em_falta,\n)\nfrom app.x import y\n")
+IMPORTS_PY_MIDDLE = ("    consultar_catalogo,\n    consultar_uso,\n)\n"
+                     "from app.casos import dependencias_do_ativo\nfrom app.dominio.x import (\n    A,\n    B,\n")
+IMPORTS_JS = "import {\n  a,\n  type B,\n  c as d,\n} from './x';\nexport * from './y';\nimport z from 'z';\n"
+BIG_CODE = "\n".join(f"    total = total + item_{i} * quantity_{i} - discount_{i}" for i in range(8)) + "\n"
+
+
+@pytest.mark.parametrize("fragment, carried", [
+    (IMPORTS_PY, True),
+    (IMPORTS_PY_PARENTHESES, True),
+    (IMPORTS_PY_MIDDLE, True),                      # comeca no meio de um import entre parenteses
+    ("from a import (\n    A,\n    B,\n", True),   # termina no meio
+    (IMPORTS_JS, True),
+    ("from a import b\n\ndef f(x):\n    return x * 2\n", True),   # funcao pequena colada ao import
+    ("from a import b\n" + BIG_CODE, False),         # o resto sozinho alcanca o minimo do jscpd
+    ("x = 1\ny = 2\n", False),
+    ("  a,\n  b,\n  c,\n", False),                  # nomes soltos, sem abertura nem fecho de import
+    ("# so um comentario\n", False),
+    ("", False),
+])
+def test_block_carried_by_imports(fragment, carried):
+    from quality_gates.core import carried_by_imports
+    assert carried_by_imports(fragment) is carried
+
+
+def test_new_clones_leaves_out_blocks_that_exist_only_because_of_imports(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from quality_gates.core import new_clones
+    (tmp_path / "src").mkdir()
+    for name in ("a.py", "b.py", "c.py"):
+        (tmp_path / "src" / name).write_text("x\n", encoding="utf-8")
+
+    def clone(first, second, fragment):
+        return {"isNew": True, "lines": 7, "fragment": fragment,
+                "firstFile": {"name": first, "start": 1, "end": 7},
+                "secondFile": {"name": second, "start": 1, "end": 7}}
+    report = tmp_path / "jscpd-report.json"
+    report.write_text(json.dumps({"duplicates": [
+        clone("src/a.py", "src/b.py", IMPORTS_PY_PARENTHESES),
+        clone("src/a.py", "src/c.py", "from a import b\n" + BIG_CODE),
+    ]}), encoding="utf-8")
+    ctx = SimpleNamespace(config={"source": "."}, root=tmp_path, is_new_line=lambda path, line: True)
+    assert new_clones(ctx, report) == (["src/a.py:1-7 repete src/c.py:1-7 (7 linhas)"], 0, 1)
+
+
+def test_gate_passes_when_the_only_new_blocks_are_imports(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    from types import SimpleNamespace
+
+    from quality_gates import core
+    (tmp_path / "src").mkdir()
+    for name in ("a.py", "b.py"):
+        (tmp_path / "src" / name).write_text("x\n", encoding="utf-8")
+    (tmp_path / "jscpd").mkdir()
+    (tmp_path / "jscpd" / "jscpd-report.json").write_text(json.dumps({"duplicates": [{
+        "isNew": True, "lines": 6, "fragment": IMPORTS_PY_PARENTHESES,
+        "firstFile": {"name": "src/a.py", "start": 1, "end": 6},
+        "secondFile": {"name": "src/b.py", "start": 1, "end": 6}}]}), encoding="utf-8")
+    monkeypatch.setattr(core, "run", lambda cmd: subprocess.CompletedProcess(cmd, 1, "", ""))
+    ctx = SimpleNamespace(config={"source": "."}, root=tmp_path, tmp=tmp_path, merge_base="abc",
+                          is_new_line=lambda path, line: True)
+    assert core.gate_duplication(ctx) == ("PASSOU", ["blocos so de import, que nao se reaproveitam (1)"])
 
 
 def test_jscpd_failure_without_new_blocks_still_fails(tmp_path, monkeypatch):

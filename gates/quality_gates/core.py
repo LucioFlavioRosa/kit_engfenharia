@@ -197,16 +197,89 @@ def gate_tests(ctx: Context) -> Result:
     return "PASSOU", [*where, *[line for line in detail if line.startswith(("Coverage", "No lines"))]]
 
 
-def new_clones(ctx: Context, report: Path) -> tuple[list[str], int] | None:
+# O minimo que o jscpd exige de um bloco (os padroes dele; o kit nao os muda).
+JSCPD_MIN_LINES = 5
+JSCPD_MIN_TOKENS = 50
+# Linha que abre uma declaracao de import, em Python (`import x`, `from x import y`) e em
+# JavaScript/TypeScript (`import ...`, `export ... from`).
+IMPORT_START = re.compile(r"^(from\s+\S+\s+import\b|import\b|export\s+(\*|\{[^}]*\})\s+from\b)")
+# Linha de dentro de um import entre parenteses ou chaves: um nome, com `as` e virgula.
+IMPORT_NAME = re.compile(r"^(type\s+)?[\w$.]+(\s+as\s+[\w$]+)?\s*,?$")
+# Linha que fecha o import: `)`, `}` ou `} from "x"`.
+IMPORT_END = re.compile(r"^[)}\]]\s*(from\s+['\"].+['\"])?\s*;?$")
+TOKEN = re.compile(r"\w+|[^\s\w]")
+
+
+def split_imports(fragment: str) -> tuple[int, list[str]]:
+    """Separa as linhas de import das demais em um trecho copiado.
+
+    O trecho pode comecar ou terminar no meio de um import entre parenteses: as linhas de
+    nomes antes da primeira abertura so contam como import se um fecho as encerra.
+
+    Args:
+        fragment: o texto do trecho, como o relatorio do jscpd o traz.
+    Returns:
+        Quantas linhas sao de import e as linhas com conteudo que nao sao (comentarios de
+        linha inteira nao contam).
+    """
+    lines = [line.split("#")[0].strip() for line in fragment.splitlines()]
+    lines = [line for line in lines if line and not line.startswith("//")]
+    imports, rest, pending = 0, [], []
+    depth, assumed = (0, False) if lines and IMPORT_START.match(lines[0]) else (1, True)
+    for line in lines:
+        if IMPORT_START.match(line):
+            rest += pending  # nomes soltos que nenhum fecho encerrou: nao eram de import
+            pending, assumed = [], False
+            imports += 1
+            depth = max(line.count("(") + line.count("{") - line.count(")") - line.count("}"), 0)
+        elif depth > 0 and (IMPORT_NAME.match(line) or IMPORT_END.match(line)):
+            depth = max(depth + line.count("(") + line.count("{") - line.count(")")
+                        - line.count("}"), 0)
+            if not assumed:
+                imports += 1
+                continue
+            pending.append(line)
+            if depth == 0 and IMPORT_END.match(line):  # o fecho confirma o import que comecou antes
+                imports += len(pending)
+                pending, assumed = [], False
+        else:
+            rest += pending + [line]
+            pending, assumed, depth = [], False, 0
+    return imports, rest + pending
+
+
+def carried_by_imports(fragment: str) -> bool:
+    """O bloco so foi acusado por causa das linhas de import que ele traz.
+
+    Duas listas de import parecidas viram copia para o jscpd, sobretudo com nomes e valores
+    ignorados, e nao ha o que reaproveitar nelas: cada arquivo importa o que usa. Tiradas as
+    linhas de import, o que sobra do bloco precisa ainda alcancar o minimo do jscpd (linhas e
+    tokens) para ele continuar sendo cobrado; codigo copiado ao lado do import nao escapa.
+
+    Args:
+        fragment: o texto do trecho, como o relatorio do jscpd o traz.
+    Returns:
+        True se o trecho tem import e o resto, sozinho, ficaria abaixo do minimo do jscpd.
+    """
+    imports, rest = split_imports(fragment)
+    if not imports:
+        return False
+    tokens = sum(len(TOKEN.findall(line)) for line in rest)
+    return len(rest) < JSCPD_MIN_LINES or tokens < JSCPD_MIN_TOKENS
+
+
+def new_clones(ctx: Context, report: Path) -> tuple[list[str], int, int] | None:
     """Os blocos copiados que nasceram na branch, um por linha, com o lado novo na frente.
 
     Conta so o bloco com ao menos uma linha que a branch escreveu ou alterou. O bloco antigo
     em que a branch so apagou linhas muda de conteudo, e o jscpd o marca como novo; aqui ele
-    sai, porque ninguem copiou nada.
+    sai, porque ninguem copiou nada. Sai tambem o bloco que so existe por causa das
+    linhas de import (`carried_by_imports`): nao ha o que reaproveitar nelas.
 
     Returns:
-        Os blocos novos e quantos blocos marcados como novos sairam por nao ter linha da
-        branch. None quando o relatorio do jscpd nao existe ou nao pode ser lido.
+        Os blocos novos, quantos blocos marcados como novos sairam por nao ter linha da
+        branch e quantos sairam por serem so de import. None quando o relatorio do jscpd nao
+        existe ou nao pode ser lido.
     """
     try:
         clones = json.loads(report.read_text(encoding="utf-8"))["duplicates"]
@@ -226,9 +299,12 @@ def new_clones(ctx: Context, report: Path) -> tuple[list[str], int] | None:
         path, start, end = where
         return sum(ctx.is_new_line(path, number) for number in range(start, end + 1))
 
-    found, shrunk = [], 0
+    found, shrunk, imports = [], 0, 0
     for clone in clones:
         if not clone.get("isNew"):
+            continue
+        if carried_by_imports(clone.get("fragment") or ""):
+            imports += 1
             continue
         new, old = sorted((place(clone["firstFile"]), place(clone["secondFile"])),
                           key=lines_from_the_branch, reverse=True)
@@ -238,7 +314,7 @@ def new_clones(ctx: Context, report: Path) -> tuple[list[str], int] | None:
         renamed = " com nomes ou valores trocados" if clone.get("kind") == "renamed" else ""
         found.append(f"{new[0]}:{new[1]}-{new[2]} repete{renamed} {old[0]}:{old[1]}-{old[2]} "
                      f"({clone['lines']} linhas)")
-    return found, shrunk
+    return found, shrunk, imports
 
 
 def gate_duplication(ctx: Context) -> Result:
@@ -262,13 +338,18 @@ def gate_duplication(ctx: Context) -> Result:
     # So o que nasceu na branch. A saida do jscpd lista tambem os blocos antigos, e o fim
     # dela, que e o que cabe no detalhe, pode nao trazer nenhum dos novos.
     result = new_clones(ctx, report / "jscpd-report.json")
-    if result is None or result == ([], 0):
+    if result is None or result == ([], 0, 0):
         # sem relatorio, ou falha sem nenhum bloco novo: saida inesperada da ferramenta
         lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
         return "FALHOU", lines[-25:]
-    clones, shrunk = result
+    clones, shrunk, imports = result
     if not clones:
-        return "PASSOU", [f"so blocos antigos que a branch encolheu, sem linha nova ({shrunk})"]
+        notes = []
+        if shrunk:
+            notes.append(f"so blocos antigos que a branch encolheu, sem linha nova ({shrunk})")
+        if imports:
+            notes.append(f"blocos so de import, que nao se reaproveitam ({imports})")
+        return "PASSOU", ["; ".join(notes)]
     rest = [f"... e mais {len(clones) - 25} bloco(s)."] if len(clones) > 25 else []
     detail = [*clones[:25], *rest]
     accepted_by = os.environ.get(ACCEPTED_DUPLICATION_ENV, "").strip()

@@ -109,6 +109,13 @@ duplication_renamed = true
 - Só conta o bloco com ao menos uma linha que o PR escreveu ou alterou. Tirar um campo de
   dentro de um bloco que já se repetia muda o conteúdo dele, e o jscpd o vê como novo; como
   nenhuma linha foi escrita, o gate passa e diz `so blocos antigos que a branch encolheu`.
+- Bloco que só existe por causa de `import` não conta (0.7.7). Duas listas de import
+  parecidas viram cópia para o jscpd, sobretudo com a chave ligada, e não há o que reaproveitar
+  nelas: cada arquivo importa o que usa. O gate tira as linhas de import do bloco e só o
+  ignora se o que sobra, sozinho, ficaria abaixo do mínimo do jscpd (5 linhas e 50 tokens). Uma
+  função copiada ao lado do import continua sendo acusada. Vale para Python, JavaScript e
+  TypeScript, inclusive o import entre parênteses ou chaves, e o gate passa dizendo
+  `blocos so de import, que nao se reaproveitam (N)`.
 - A chave é opcional e vem desligada porque acusa bem mais. Em um projeto real de FastAPI
   (cerca de 150 arquivos), os blocos que a ferramenta enxerga no código inteiro foram de
   62 para 524. De 39 pares de funções copiadas e adaptadas que o projeto já tinha, o

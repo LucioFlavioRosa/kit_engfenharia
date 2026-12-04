@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (155 cenários, em `gates/tests/`):
+A suíte de regressão (174 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -78,6 +78,15 @@ Fora da suíte:
   `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
   trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
   seguir a estrutura nem se o `docs/historico.md` é preenchido.
+- **Gate de duplicação: bloco só de import** (0.7.7): coberto por cenários que falham sem a
+  mudança (lista de import colada em função pequena passa; a função copiada ao lado dela
+  continua falhando) e por testes de unidade do separador de imports, com import entre
+  parênteses, trecho que começa ou termina no meio dele e JavaScript/TypeScript. Medido no
+  back do portal de TI, na branch de correções de entrada, com o comando do gate e a chave
+  `duplication_renamed` ligada: dos 2 blocos novos que bloqueavam o PR, os 2 eram listas de
+  import e passam; no repositório inteiro, 10 dos 222 blocos eram só de import e 6 misturavam
+  import com código suficiente e seguem acusados. Não se mediu em projeto TypeScript real, e a
+  regra só reconhece import de Python, JavaScript e TypeScript.
 - **Gate de duplicação: bloco antigo que encolheu e duplicação aceita** (0.7.6): coberto por
   cenários que falham sem a mudança. Apagar linhas de dentro de um bloco que já se repetia
   passava a bloquear (visto no portal de TI, ao tirar um campo de várias listas); agora passa.
