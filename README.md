@@ -100,6 +100,7 @@ código e o comando de teste.
 | `gates/tests/` | Suíte de regressão (174 cenários) |
 | `examples/` | Arquivos que cada projeto copia |
 | `docs/` | Documentação detalhada |
+| `skills/mattpocock/` | Cópia fixada de skills de terceiros (tdd, code-review, retro), em piloto: [uso e origem](skills/mattpocock/README.md) |
 
 ## Status
 
