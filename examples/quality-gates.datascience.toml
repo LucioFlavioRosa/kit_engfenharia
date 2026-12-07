@@ -20,6 +20,7 @@ profile = "datascience"
 # O gate de duplicacao acusa o trecho que se repete igual. Com esta chave ele acusa
 # tambem a copia em que so mudaram os nomes ou os valores. Vem desligada.
 # duplication_renamed = true
+# duplication_min_new_share = 0.5
 
 # --- notebooks ---
 # Notebook que o PR cria ou altera nao pode ter resultado salvo nem ganhar funcao ou

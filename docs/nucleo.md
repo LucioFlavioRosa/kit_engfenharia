@@ -116,7 +116,17 @@ duplication_renamed = true
   função copiada ao lado do import continua sendo acusada. Vale para Python, JavaScript e
   TypeScript, inclusive o import entre parênteses ou chaves, e o gate passa dizendo
   `blocos so de import, que nao se reaproveitam (N)`.
-- A chave é opcional e vem desligada porque acusa bem mais. Em um projeto real de FastAPI
+- Bloco em que o PR escreveu só uma fração pequena das linhas pode ser descartado com
+  `duplication_min_new_share` (0.7.8: opcional, padrão `0`, que mantém a regra acima). Com
+  `duplication_min_new_share = 0.5`, o bloco só conta se o PR escreveu ao menos metade das
+  linhas do lado novo. A mensagem do gate diz quantas linhas do bloco são do PR
+  (`10 linhas, 3 da branch`), e o gate passa dizendo `blocos em que a branch escreveu menos de
+  50% das linhas (N)`. Serve para o caso em que o PR acrescenta uma ou duas linhas ao lado de
+  um trecho que já se repetia (por exemplo, uma função nova colada antes de uma rota que já
+  tinha o mesmo cabeçalho que outra): sem o limiar, o gate acusa o trecho antigo e o
+  agente, para o gate passar, refatora código que funcionava. Veja o que foi medido em
+  [testado](testado.md); o valor `0.5` saiu de uma amostra pequena e não foi validado em PR real.
+- A chave `duplication_renamed` é opcional e vem desligada porque acusa bem mais. Em um projeto real de FastAPI
   (cerca de 150 arquivos), os blocos que a ferramenta enxerga no código inteiro foram de
   62 para 524. De 39 pares de funções copiadas e adaptadas que o projeto já tinha, o
   padrão teria bloqueado o PR de 13 e a chave, o de 31.
@@ -128,7 +138,7 @@ lado novo na frente:
 
 ```
 [FALHOU] duplicacao
-    app/features/customers/service.py:5-14 repete app/features/orders/service.py:4-13 (10 linhas)
+    app/features/customers/service.py:5-14 repete app/features/orders/service.py:4-13 (10 linhas, 10 da branch)
 ```
 
 Na cópia adaptada a linha diz `repete com nomes ou valores trocados`.
@@ -147,7 +157,7 @@ quem aceitou:
 
 ```
 [AVISO] duplicacao
-    app/features/customers/service.py:5-14 repete app/features/orders/service.py:4-13 (10 linhas)
+    app/features/customers/service.py:5-14 repete app/features/orders/service.py:4-13 (10 linhas, 10 da branch)
     aceito na revisao por revisora (rotulo `duplicacao-aceita` e aprovacao neste commit)
 ```
 

@@ -27,6 +27,7 @@ ACCEPTED_DUPLICATION_ENV = "QUALITY_GATES_DUPLICACAO_ACEITA"
 DEFAULTS = {
     "diff_coverage_min": 70,   # % minimo de cobertura das linhas alteradas
     "complexity_limit": 15,    # acima disso, funcao nao pode nascer nem piorar
+    "duplication_min_new_share": 0,  # fracao minima do bloco copiado que a branch escreveu (0 a 1)
     "manifests": ["pyproject.toml", "requirements*.txt", "package.json", "pom.xml",
                   "build.gradle", "build.gradle.kts", "go.mod", "Cargo.toml", "*.csproj"],
     # arquivos de teste: nao sao cobrados por ficarem fora do relatorio de cobertura
@@ -41,7 +42,10 @@ HINTS = {
     "duplicacao": "Reutilize a implementacao que ja existe em vez de copiar. Se as duas "
                   "precisam existir, extraia a parte comum. Se a repeticao for mesmo "
                   "necessaria, explique no PR: quem revisa (nao o autor) aceita com o "
-                  "rotulo duplicacao-aceita.",
+                  "rotulo duplicacao-aceita. Se so poucas linhas do bloco sao da sua "
+                  "mudanca, ele ja existia: nao refatore codigo antigo so para o gate "
+                  "passar; mantenha e explique no PR. Depois de qualquer conserto, rode o "
+                  "quality-gates inteiro: mexer em codigo que ja existia pode quebrar outro gate.",
     "complexidade": "Simplifique a logica. Nao fatie em funcoes minusculas so para baixar o numero.",
 }
 
@@ -268,18 +272,36 @@ def carried_by_imports(fragment: str) -> bool:
     return len(rest) < JSCPD_MIN_LINES or tokens < JSCPD_MIN_TOKENS
 
 
-def new_clones(ctx: Context, report: Path) -> tuple[list[str], int, int] | None:
+def min_new_share(config: dict) -> float:
+    """Fracao minima do bloco copiado que a branch precisa ter escrito, de `duplication_min_new_share`.
+
+    Returns:
+        Um numero de 0 a 1. Zero (o padrao) conta o bloco com qualquer linha da branch.
+    """
+    value = config.get("duplication_min_new_share", 0)
+    if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 1:
+        raise SetupError(f"`duplication_min_new_share` em {CONFIG_FILE} deve ser um numero de 0 a 1, "
+                         "como 0.5.")
+    return float(value)
+
+
+def new_clones(ctx: Context, report: Path, min_share: float = 0.0) -> tuple[list[str], int, int, int] | None:
     """Os blocos copiados que nasceram na branch, um por linha, com o lado novo na frente.
 
     Conta so o bloco com ao menos uma linha que a branch escreveu ou alterou. O bloco antigo
     em que a branch so apagou linhas muda de conteudo, e o jscpd o marca como novo; aqui ele
     sai, porque ninguem copiou nada. Sai tambem o bloco que so existe por causa das
-    linhas de import (`carried_by_imports`): nao ha o que reaproveitar nelas.
+    linhas de import (`carried_by_imports`): nao ha o que reaproveitar nelas. Com `min_share`,
+    sai o bloco em que a branch escreveu uma fracao menor que essa: quase todo ele ja existia,
+    e a copia que o jscpd acusa e a de um trecho antigo, nao a de codigo novo.
 
+    Args:
+        min_share: fracao minima, de 0 a 1, das linhas do lado novo que a branch escreveu.
     Returns:
         Os blocos novos, quantos blocos marcados como novos sairam por nao ter linha da
-        branch e quantos sairam por serem so de import. None quando o relatorio do jscpd nao
-        existe ou nao pode ser lido.
+        branch, quantos sairam por serem so de import e quantos sairam por ter menos que
+        `min_share` de linhas da branch. None quando o relatorio do jscpd nao existe ou nao
+        pode ser lido.
     """
     try:
         clones = json.loads(report.read_text(encoding="utf-8"))["duplicates"]
@@ -299,7 +321,7 @@ def new_clones(ctx: Context, report: Path) -> tuple[list[str], int, int] | None:
         path, start, end = where
         return sum(ctx.is_new_line(path, number) for number in range(start, end + 1))
 
-    found, shrunk, imports = [], 0, 0
+    found, shrunk, imports, below = [], 0, 0, 0
     for clone in clones:
         if not clone.get("isNew"):
             continue
@@ -308,13 +330,17 @@ def new_clones(ctx: Context, report: Path) -> tuple[list[str], int, int] | None:
             continue
         new, old = sorted((place(clone["firstFile"]), place(clone["secondFile"])),
                           key=lines_from_the_branch, reverse=True)
-        if not lines_from_the_branch(new):
+        mine = lines_from_the_branch(new)
+        if not mine:
             shrunk += 1
+            continue
+        if mine < min_share * (new[2] - new[1] + 1):
+            below += 1
             continue
         renamed = " com nomes ou valores trocados" if clone.get("kind") == "renamed" else ""
         found.append(f"{new[0]}:{new[1]}-{new[2]} repete{renamed} {old[0]}:{old[1]}-{old[2]} "
-                     f"({clone['lines']} linhas)")
-    return found, shrunk, imports
+                     f"({clone['lines']} linhas, {mine} da branch)")
+    return found, shrunk, imports, below
 
 
 def gate_duplication(ctx: Context) -> Result:
@@ -322,6 +348,7 @@ def gate_duplication(ctx: Context) -> Result:
     renamed = ctx.config.get("duplication_renamed", False)
     if not isinstance(renamed, bool):
         raise SetupError(f"`duplication_renamed` em {CONFIG_FILE} deve ser true ou false.")
+    min_share = min_new_share(ctx.config)
     report = ctx.tmp / "jscpd"
     cmd = npx([JSCPD], "jscpd", ctx.config["source"], "--baseline-from-ref", ctx.merge_base,
               "--fail-on-new-clones", "--reporters", "console,json", "--output", str(report),
@@ -337,18 +364,20 @@ def gate_duplication(ctx: Context) -> Result:
         return "PASSOU", []
     # So o que nasceu na branch. A saida do jscpd lista tambem os blocos antigos, e o fim
     # dela, que e o que cabe no detalhe, pode nao trazer nenhum dos novos.
-    result = new_clones(ctx, report / "jscpd-report.json")
-    if result is None or result == ([], 0, 0):
+    result = new_clones(ctx, report / "jscpd-report.json", min_share)
+    if result is None or result == ([], 0, 0, 0):
         # sem relatorio, ou falha sem nenhum bloco novo: saida inesperada da ferramenta
         lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
         return "FALHOU", lines[-25:]
-    clones, shrunk, imports = result
+    clones, shrunk, imports, below = result
     if not clones:
         notes = []
         if shrunk:
             notes.append(f"so blocos antigos que a branch encolheu, sem linha nova ({shrunk})")
         if imports:
             notes.append(f"blocos so de import, que nao se reaproveitam ({imports})")
+        if below:
+            notes.append(f"blocos em que a branch escreveu menos de {min_share:.0%} das linhas ({below})")
         return "PASSOU", ["; ".join(notes)]
     rest = [f"... e mais {len(clones) - 25} bloco(s)."] if len(clones) > 25 else []
     detail = [*clones[:25], *rest]
