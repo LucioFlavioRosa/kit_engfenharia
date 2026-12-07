@@ -1,4 +1,4 @@
-# Skills de apoio (piloto): tdd, code-review e retro
+# Skills de Matt Pocock (piloto): tdd, code-review e retro
 
 Três skills de [Matt Pocock](https://github.com/mattpocock/skills) (MIT), copiadas sem
 alteração e fixadas num commit ([origem e atualização](ORIGEM.md)). Elas cobrem lacunas que
@@ -16,25 +16,8 @@ o piloto gerar (veja os critérios abaixo).
 
 ## Instalar num projeto
 
-Na raiz do projeto, com este repositório clonado ao lado (ajuste o caminho do kit):
-
-```powershell
-$kit = "..\kit_engfenharia\skills\mattpocock"
-foreach ($destino in ".claude\skills", ".agents\skills") {
-    New-Item -ItemType Directory -Force $destino | Out-Null
-    Get-ChildItem $kit -Directory | Copy-Item -Recurse -Force -Destination $destino
-    New-Item -ItemType Directory -Force "$destino\_mattpocock" | Out-Null
-    Copy-Item "$kit\LICENSE", "$kit\ORIGEM.md" "$destino\_mattpocock" -Force
-}
-```
-
-- `.claude\skills` é onde o Claude Code procura skills do projeto. `.agents\skills` é o
-  equivalente que o Codex e outros agentes leem; confirme na primeira sessão do Codex que
-  ele lista as skills.
-- A pasta `_mattpocock` leva a licença e a origem junto com a cópia. Não tem `SKILL.md`, então
-  nenhum agente a trata como skill.
-- Commite as pastas no projeto: a cópia fixada é parte do projeto, e quem clonar já a recebe.
-- Feche e abra a sessão do agente depois de copiar, para ele listar as skills.
+Veja [a instalação no README de `skills/`](../README.md#instalar-num-projeto): um comando
+só copia as skills desta pasta e as da `cloudflare/`.
 
 ## Como usar no piloto
 
