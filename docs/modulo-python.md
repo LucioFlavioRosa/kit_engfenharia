@@ -127,6 +127,7 @@ profile = "python"
 # complexity_limit = 15
 # entry_points = ["main.py"]
 # duplication_renamed = true
+# duplication_min_new_share = 0.5
 # require_docstring = true
 ```
 

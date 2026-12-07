@@ -18,6 +18,7 @@ profile = "python"        # modulo de linguagem: acrescenta lint, arquitetura e 
 # O gate de duplicacao acusa o trecho que se repete igual. Com esta chave ele acusa
 # tambem a copia em que so mudaram os nomes ou os valores. Vem desligada.
 # duplication_renamed = true
+# duplication_min_new_share = 0.5
 
 # Exige docstring em funcao, metodo e classe publicos novos. O texto do docstring e o que a
 # busca do CodeGraph enxerga ao procurar o que ja existe. Vem desligado.

@@ -23,6 +23,7 @@ que o projeto escreve.
 | `manifests` | os mais comuns de cada linguagem | Arquivos de dependência que geram aviso quando mudam |
 | `duplication_ignore` | arquivos de teste, no front | Arquivos fora do gate de duplicação |
 | `duplication_renamed` | `false` | Com `true`, a cópia em que só mudaram os nomes ou os valores também bloqueia. Sem ela, só bloco idêntico bloqueia. Detalhes em [núcleo](nucleo.md#gate-de-duplicação) |
+| `duplication_min_new_share` | `0` | Fração mínima (0 a 1) das linhas do bloco copiado que o PR escreveu para o bloco contar. `0` conta o bloco com qualquer linha do PR. Com `0.5`, o bloco em que o PR escreveu menos da metade não bloqueia. Detalhes em [núcleo](nucleo.md#gate-de-duplicação) |
 | `test_files` | nomes usuais: `*.test.*`, `*.spec.*`, `*_test.*`, `test_*.py`, `*Test.java`, `__tests__/` | Como reconhecer arquivo de teste. Ele não é cobrado por ficar fora do relatório de cobertura |
 | `tests` | `tests` | Só Python: pasta dos testes |
 | `ignore_decorators` | rotas FastAPI, validadores Pydantic, eventos do SQLAlchemy, tasks | Só Python: decoradores com que um framework registra a função. Ela conta como usada no gate sem-uso, e os argumentos dela não são cobrados no lint |

@@ -78,6 +78,21 @@ Fora da suíte:
   `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
   trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
   seguir a estrutura nem se o `docs/historico.md` é preenchido.
+- **Gate de duplicação: fração mínima de linhas do PR no bloco** (0.7.8, `duplication_min_new_share`,
+  opcional e desligada): coberto por cenários que falham sem a mudança (bloco antigo que cresce uma
+  linha bloqueia por padrão e passa com `0.5`; função copiada de verdade continua bloqueando com `0.5`;
+  valor fora de 0 a 1 é erro de configuração) e por testes de unidade da fração e do limite inclusivo.
+  Medido em 36 saídas de agentes (Claude, 12 tarefas do back do portal de TI, 3 configurações, uma
+  execução por célula), em cópias do repositório, com `duplication_renamed` ligada: 14 execuções foram
+  acusadas. Um juiz que não sabia qual configuração gerou cada uma classificou 9 como cópia e 5 como
+  código que já reaproveitava (o jscpd acusou um trecho antigo ao lado do código novo). Medindo como o
+  kit mede (linhas da branch sobre o trecho do lado novo), as 9 cópias ficaram entre 67% e 100% e os 5
+  casos sem cópia entre 8% e 33%. Reproduzido com o `new_clones` do kit: o limiar `0.5` deixa 8 das 14
+  acusadas, todas cópias; sai uma cópia, em que só 1 linha do PR (8%) fazia parte do bloco acusado, e
+  `0.7` já perde 2 cópias. O `0.5` foi escolhido olhando esses dados e **não foi validado em amostra
+  nova nem em PR real**: por isso a chave vem desligada. Os agentes viram só a mensagem do gate de
+  duplicação, não o `quality-gates` inteiro; um dos 14 consertos deixou um nome indefinido (F821), que
+  o gate `lint` do kit teria acusado.
 - **Gate de duplicação: bloco só de import** (0.7.7): coberto por cenários que falham sem a
   mudança (lista de import colada em função pequena passa; a função copiada ao lado dela
   continua falhando) e por testes de unidade do separador de imports, com import entre

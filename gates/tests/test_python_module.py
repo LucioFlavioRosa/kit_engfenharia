@@ -242,7 +242,7 @@ def test_duplication_detail_points_to_the_new_block(repo):
     assert failed(statuses) == {"duplicacao"}, output
     # o lado que a branch escreveu vem na frente, com o caminho a partir da raiz
     assert re.search(r"app/features/customers/service\.py:\d+-\d+ repete "
-                     r"app/features/orders/service\.py:\d+-\d+ \(\d+ linhas\)", output), output
+                     r"app/features/orders/service\.py:\d+-\d+ \(\d+ linhas, \d+ da branch\)", output), output
 
 
 def test_duplication_detail_leaves_out_what_was_already_copied(tmp_path):
@@ -284,6 +284,53 @@ def test_old_renamed_copy_does_not_block(tmp_path):
     code, statuses, output = run_gates(repo)
     assert code == 0, output
     assert statuses["duplicacao"] == "PASSOU"
+
+
+def clone_that_grew_by_one_line(tmp_path: Path, config: str = "") -> Path:
+    # Os dois arquivos ja repetiam `describe` na base. A branch acrescenta uma linha antes do
+    # bloco em um deles, igual a que vem antes do bloco no outro: o bloco copiado cresce uma
+    # linha, o jscpd o ve como novo, e so essa linha e da branch. Nenhum teste importa os dois
+    # arquivos, entao a cobertura minima fica em zero: o cenario e so do gate de duplicacao.
+    repo = make_repo(tmp_path, {**PROJECT,
+                                "quality-gates.toml": 'profile = "python"\ndiff_coverage_min = 0\n' + config,
+                                "app/shared/report_a.py": "TOTAL = 1\n" + OLD_CLONE,
+                                "app/shared/report_b.py": "LIMIT = 2\n" + OLD_CLONE})
+    write(repo, "app/shared/report_b.py", "TOTAL = 1\n" + OLD_CLONE)
+    return repo
+
+
+def test_old_clone_that_grew_by_one_line_blocks_by_default(tmp_path):
+    # O comportamento de sempre: uma linha da branch no bloco basta para ele contar.
+    repo = clone_that_grew_by_one_line(tmp_path)
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"duplicacao"}, output
+    assert re.search(r"\(\d+ linhas, 1 da branch\)", output), output
+
+
+def test_old_clone_that_grew_by_one_line_passes_with_a_minimum_share(tmp_path):
+    repo = clone_that_grew_by_one_line(tmp_path, "duplication_min_new_share = 0.5\n")
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["duplicacao"] == "PASSOU"
+    assert "blocos em que a branch escreveu menos de 50% das linhas (1)" in output, output
+
+
+def test_copied_block_still_fails_duplication_with_a_minimum_share(repo):
+    write(repo, "quality-gates.toml", 'profile = "python"\nduplication_min_new_share = 0.5\n')
+    add_lifetime_value(repo, COPIED_BLOCK)
+    code, statuses, output = run_gates(repo)
+    assert code == 1
+    assert failed(statuses) == {"duplicacao"}, output
+    assert re.search(r"\(\d+ linhas, \d+ da branch\)", output), output
+
+
+@pytest.mark.parametrize("value", ['"metade"', "1.5", "-0.1", "true"])
+def test_duplication_min_new_share_must_be_a_number_from_0_to_1(repo, value):
+    write(repo, "quality-gates.toml", f'profile = "python"\nduplication_min_new_share = {value}\n')
+    code, _, output = run_gates(repo)
+    assert code == 2
+    assert "`duplication_min_new_share` em quality-gates.toml deve ser um numero de 0 a 1" in output
 
 
 def test_old_clone_that_only_shrank_does_not_block(tmp_path):

@@ -17,6 +17,7 @@ coverage_report = "lcov.info"     # onde o comando grava o relatorio
 # manifests = ["package.json"]    # arquivos de dependencia que geram aviso quando mudam
 # diff_coverage_include = ["src/dominio/**"]   # cobertura minima so nestas pastas
 # duplication_renamed = true    # duplicacao tambem acusa a copia com nomes ou valores trocados
+# duplication_min_new_share = 0.5   # o bloco so conta se o PR escreveu ao menos metade das linhas dele
 
 # Arquivo alterado com funcao nova e nenhuma linha medida no relatorio de cobertura
 # conta como sem cobertura. Os arquivos de teste ficam fora dessa conferencia:

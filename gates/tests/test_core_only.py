@@ -154,8 +154,49 @@ def test_clone_paths_from_jscpd_on_windows_use_forward_slashes(tmp_path):
     }]}), encoding="utf-8")
     ctx = SimpleNamespace(config={"source": "."}, root=tmp_path,
                           is_new_line=lambda path, line: path == "src/novo.js")
-    assert new_clones(ctx, report) == (["src/novo.js:1-6 repete src/velho.js:1-6 (6 linhas)"], 0, 0)
+    assert new_clones(ctx, report) == (["src/novo.js:1-6 repete src/velho.js:1-6 (6 linhas, 6 da branch)"], 0, 0, 0)
     assert new_clones(ctx, tmp_path / "falta.json") is None
+
+
+def test_new_clones_with_a_minimum_share_leaves_out_blocks_the_branch_barely_wrote(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from quality_gates.core import new_clones
+    (tmp_path / "src").mkdir()
+    for name in ("novo.py", "velho.py"):
+        (tmp_path / "src" / name).write_text("x\n", encoding="utf-8")
+    report = tmp_path / "jscpd-report.json"
+    report.write_text(json.dumps({"duplicates": [{
+        "isNew": True, "lines": 10,
+        "firstFile": {"name": "src/novo.py", "start": 1, "end": 10},
+        "secondFile": {"name": "src/velho.py", "start": 1, "end": 10},
+    }]}), encoding="utf-8")
+    # a branch escreveu 3 das 10 linhas do lado novo
+    ctx = SimpleNamespace(config={"source": "."}, root=tmp_path,
+                          is_new_line=lambda path, line: path == "src/novo.py" and line <= 3)
+    found = ["src/novo.py:1-10 repete src/velho.py:1-10 (10 linhas, 3 da branch)"]
+    assert new_clones(ctx, report) == (found, 0, 0, 0)                  # padrao: qualquer linha basta
+    assert new_clones(ctx, report, 0.3) == (found, 0, 0, 0)             # 3 de 10 alcanca 30%
+    assert new_clones(ctx, report, 0.5) == ([], 0, 0, 1)                # nao alcanca 50%
+
+
+def test_new_clones_without_any_line_from_the_branch_never_counts_as_below_the_share(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from quality_gates.core import new_clones
+    (tmp_path / "src").mkdir()
+    for name in ("novo.py", "velho.py"):
+        (tmp_path / "src" / name).write_text("x\n", encoding="utf-8")
+    report = tmp_path / "jscpd-report.json"
+    report.write_text(json.dumps({"duplicates": [{
+        "isNew": True, "lines": 6,
+        "firstFile": {"name": "src/novo.py", "start": 1, "end": 6},
+        "secondFile": {"name": "src/velho.py", "start": 1, "end": 6},
+    }]}), encoding="utf-8")
+    ctx = SimpleNamespace(config={"source": "."}, root=tmp_path, is_new_line=lambda path, line: False)
+    assert new_clones(ctx, report, 0.5) == ([], 1, 0, 0)  # encolheu: continua contando como antes
 
 
 IMPORTS_PY = "from app.a import b\nfrom app.c import d\nimport os\n"
@@ -204,7 +245,7 @@ def test_new_clones_leaves_out_blocks_that_exist_only_because_of_imports(tmp_pat
         clone("src/a.py", "src/c.py", "from a import b\n" + BIG_CODE),
     ]}), encoding="utf-8")
     ctx = SimpleNamespace(config={"source": "."}, root=tmp_path, is_new_line=lambda path, line: True)
-    assert new_clones(ctx, report) == (["src/a.py:1-7 repete src/c.py:1-7 (7 linhas)"], 0, 1)
+    assert new_clones(ctx, report) == (["src/a.py:1-7 repete src/c.py:1-7 (7 linhas, 7 da branch)"], 0, 1, 0)
 
 
 def test_gate_passes_when_the_only_new_blocks_are_imports(tmp_path, monkeypatch):
@@ -272,7 +313,7 @@ function lifetimeValue(items) {
     assert code == 1
     assert failed(statuses) == {"duplicacao"}, output
     # o detalhe diz onde esta a copia: o lado novo na frente, a partir da raiz do repositorio
-    assert re.search(r"src/customers\.js:\d+-\d+ repete src/orders\.js:\d+-\d+ \(\d+ linhas\)",
+    assert re.search(r"src/customers\.js:\d+-\d+ repete src/orders\.js:\d+-\d+ \(\d+ linhas, \d+ da branch\)",
                      output), output
 
 
