@@ -1,12 +1,14 @@
-# Skills de terceiros em piloto
+# Skills em piloto
 
-Cópias fixadas, sem alteração, de skills de outros projetos de código aberto. Cada pasta
-traz a licença original e um `ORIGEM.md` com o commit copiado e como atualizar. O kit não
-depende delas: retirar é apagar as pastas.
+Cópias fixadas, sem alteração, de skills de outros projetos de código aberto (`mattpocock/` e
+`cloudflare/`), mais uma skill própria do kit (`kit/`). Cada cópia traz a licença original e
+um `ORIGEM.md` com o commit copiado e como atualizar. O kit não depende de nenhuma: retirar é
+apagar as pastas.
 
 | Pasta | Skills | Origem | Para que serve |
 |---|---|---|---|
 | [`mattpocock/`](mattpocock/README.md) | `tdd`, `code-review`, `retro` (e `writing-for-agents`, que o `retro` chama) | [mattpocock/skills](https://github.com/mattpocock/skills), MIT | Julgamento que os gates não cobrem: testes que verificam de verdade, revisão em dois eixos e melhoria do ambiente do agente |
+| [`kit/`](kit/README.md) | `entrega` | Própria do kit | Do pedido ao PR em rascunho num fluxo só, encadeando `tdd` e `code-review`. Precisa das skills de `mattpocock/` |
 | [`cloudflare/`](cloudflare/ORIGEM.md) | `security-audit` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill), MIT | Auditoria de segurança por subagentes. O kit não tem gate de segurança: esta é uma revisão sob demanda, não um bloqueio no PR |
 
 Isto é um **piloto**. Nenhuma foi medida pelo kit; a evidência de que ajudam é a que o piloto
@@ -20,10 +22,12 @@ Na raiz do projeto, com este repositório clonado ao lado (ajuste o caminho do k
 $kit = "..\kit_engfenharia\skills"
 foreach ($destino in ".claude\skills", ".agents\skills") {
     New-Item -ItemType Directory -Force $destino | Out-Null
-    foreach ($origem in "mattpocock", "cloudflare") {
+    foreach ($origem in "mattpocock", "cloudflare", "kit") {
         Get-ChildItem "$kit\$origem" -Directory | Copy-Item -Recurse -Force -Destination $destino
-        New-Item -ItemType Directory -Force "$destino\_$origem" | Out-Null
-        Copy-Item "$kit\$origem\LICENSE", "$kit\$origem\ORIGEM.md" "$destino\_$origem" -Force
+        if (Test-Path "$kit\$origem\LICENSE") {
+            New-Item -ItemType Directory -Force "$destino\_$origem" | Out-Null
+            Copy-Item "$kit\$origem\LICENSE", "$kit\$origem\ORIGEM.md" "$destino\_$origem" -Force
+        }
     }
 }
 ```
@@ -31,6 +35,8 @@ foreach ($destino in ".claude\skills", ".agents\skills") {
 - `.claude\skills` é onde o Claude Code procura skills do projeto. `.agents\skills` é o
   equivalente que o Codex e outros agentes leem; confirme na primeira sessão do Codex que ele
   lista as skills.
+- A `entrega` só funciona com `tdd` e `code-review` instaladas no mesmo projeto: copie as três
+  origens juntas, como no bloco acima.
 - As pastas `_mattpocock` e `_cloudflare` levam a licença e a origem junto com a cópia. Não
   têm `SKILL.md`, então nenhum agente as trata como skill.
 - Durante o piloto, esconda as pastas do git só na sua máquina
