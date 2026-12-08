@@ -33,9 +33,11 @@ Pronto quando toda dúvida está num dos três grupos.
 
 ## 3. Plano de uma tela, uma aprovação
 
-Mostre: o que muda (arquivos), os testes a escrever, as *Assunções*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto").
+Mostre: o que muda (arquivos), a base da branch, os testes a escrever, as *Assunções*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto").
 
-Grave o plano aprovado em `$(git rev-parse --git-path entrega-plano.md)` (dentro de `.git`, fora de qualquer commit): o `code-review` lê dali. Se a branch atual for a principal ou protegida, crie `tipo/assunto-curto`.
+Grave o plano aprovado em `$(git rev-parse --git-path entrega-plano.md)` (dentro de `.git`, fora de qualquer commit): o `code-review` lê dali.
+
+Crie a branch `tipo/assunto-curto` a partir de `origin/<principal>` atualizado (`git fetch` antes), seja qual for a branch atual: uma branch já mesclada por squash faria o PR trazer de volta commits que a principal já tem. Só empilhe sobre outra branch aberta se o plano disser, com essa base escrita nele.
 
 Pedido que cruza repositórios: um plano, uma branch e um PR por repositório; no relatório, ligue os PRs.
 
@@ -53,13 +55,13 @@ Chame `code-review` sobre a diferença desde o ponto de partida da branch, com `
 
 - **Aplicar**: dentro do escopo aprovado e sem mudar a regra aprovada (teste fraco, texto impreciso, nome, duplicação, padrão do repositório).
 - **Registrar**: muda a regra, amplia o escopo ou toca outra tela ou módulo. Vai para o arquivo de pendências do projeto; sem esse arquivo, para a seção *Pendências* do corpo do PR. Não crie uma lista de pendências nova.
-- **Perguntar**: o achado mostra que uma premissa do plano estava errada.
+- **Perguntar**: o achado mostra que uma premissa do plano estava errada, ou pede para fazer menos ou diferente do que o plano aprovado citava. Tirar o que o plano pedia é desvio do plano, mesmo quando parece sobra.
 
-Rode os gates de novo. Revise outra vez, uma só, quando a correção alterar código de produção.
+Rode os gates de novo. Se alguma correção alterou código de produção (inclusive tipo ou remoção de linha), revise outra vez, uma só. Não pule por ser pequena: é nela que a afirmação "não muda nada" precisa de um segundo olhar.
 
-Em seguida, peça a **revisão cruzada**: o outro agente lê a mudança, só leitura (Claude Code chama o Codex; Codex chama o Claude Code). Comandos e prompt em [revisao-cruzada.md](revisao-cruzada.md). Os achados dele passam pela mesma triagem acima. Sem o outro agente disponível, escreva "revisão cruzada não rodou" e o motivo no relatório e nas *Observações* do PR, e siga.
+Em seguida, peça a **revisão cruzada**: o outro agente lê a mudança, só leitura (Claude Code chama o Codex; Codex chama o Claude Code). Comandos e prompt em [revisao-cruzada.md](revisao-cruzada.md). Os achados dele passam pela mesma triagem acima. Sem o outro agente disponível, ou se ele não rodou de verdade (a seção *Quando não rodar* de [revisao-cruzada.md](revisao-cruzada.md) diz como reconhecer), escreva "revisão cruzada não rodou" e o motivo no relatório e nas *Observações* do PR, e siga.
 
-Pronto quando cada achado, dos dois revisores, tem um destino cumprido e o relatório diz se a revisão cruzada rodou.
+Pronto quando cada achado, dos dois revisores, tem um destino cumprido e o relatório lista o que ficou sem revisor independente (revisão pulada ou revisão cruzada que não rodou).
 
 ## 6. Parar de verdade
 
@@ -73,6 +75,6 @@ Corpo, em português: o que mudou e por quê; como testar; *Assunções*; achado
 
 ## 8. Relatório final
 
-Em poucas linhas: link do PR, o que mudou, resultado do `code-review` e da revisão cruzada (achados aplicados e adiados), *Assunções* e pendências.
+Em poucas linhas: link do PR, o que mudou, resultado do `code-review` e da revisão cruzada (total de achados de cada um e o destino de cada achado: aplicado, registrado ou perguntado, de modo que a soma bata), o que ficou sem revisor independente, *Assunções* e pendências.
 
 Depois, acrescente ao fim de `$(git rev-parse --git-path piloto-skills.md)` (dentro de `.git`, só local) uma linha com: data, pedido, interações com a pessoa (perguntas + aprovação + paradas), achados da revisão que os gates não pegariam, achados que só a revisão cruzada trouxe, alertas falsos.
