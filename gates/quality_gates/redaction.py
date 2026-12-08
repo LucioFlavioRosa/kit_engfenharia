@@ -11,6 +11,10 @@ SECRET_NAME = re.compile(
     r"(?:^|_)(?:auth|password|passwd|pwd|secret|token|credentials?|api_?key|"
     r"access_?key|private_?key|connection_?string|database_url)(?:_|$)", re.IGNORECASE
 )
+# Variáveis que o nome sugere como segredo, mas cujo valor não é: mascará-las apagaria caminhos
+# e palavras comuns da evidência (o PWD é a pasta de trabalho; AUTH_ENABLED=true vira "[REDACTED]").
+NOT_SECRET_NAMES = {"PWD", "OLDPWD"}
+PLAIN_VALUE = re.compile(r"true|false|none|null|enabled|disabled", re.IGNORECASE)
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
 PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?"
                          r"(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)")
@@ -30,6 +34,20 @@ TOKEN = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20
 WORKFLOW_COMMAND = re.compile(r"(?im)^([ \t]*)::(?=[\w-]+(?:[ \t]|::))")
 
 
+def looks_secret(name: str, value: str) -> bool:
+    """Variável de nome comum de segredo, cujo valor pode mesmo ser um segredo.
+
+    Ficam de fora a pasta de trabalho, palavras de configuração (`true`, `none`) e valores que são
+    uma pasta absoluta existente. Quem quer mascarar uma variável assim a declara em
+    `QUALITY_GATES_REDACT_ENV`, que não passa por este filtro.
+    """
+    if len(value) < 4 or name.upper() in NOT_SECRET_NAMES or not SECRET_NAME.search(name):
+        return False
+    if PLAIN_VALUE.fullmatch(value):
+        return False
+    return not (os.path.isabs(value) and os.path.isdir(value))
+
+
 def sanitize(text: str) -> str:
     """Mascara credenciais conhecidas e neutraliza comandos nos logs do provedor."""
     text = ANSI.sub("", text)
@@ -38,7 +56,7 @@ def sanitize(text: str) -> str:
         variant
         for name, value in os.environ.items()
         if name != "QUALITY_GATES_REDACT_ENV" and value
-        and (name in extra_names or (len(value) >= 4 and SECRET_NAME.search(name)))
+        and (name in extra_names or looks_secret(name, value))
         for variant in (value, json.dumps(value)[1:-1], quote(value, safe="", errors="surrogatepass"),
                         quote_plus(value, errors="surrogatepass"))
     }
