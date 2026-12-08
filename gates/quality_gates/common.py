@@ -82,6 +82,34 @@ def show_real_paths_in_git() -> None:
     os.environ["GIT_CONFIG_COUNT"] = str(count + 1)
 
 
+def report_target(ctx: Context, key: str, command: str, default_name: str) -> Path:
+    """Isola relatórios com placeholder e valida destinos fixos antes de executar."""
+    declared = ctx.config.get(key)
+    if declared is not None and (not isinstance(declared, str) or not Path(declared).name):
+        raise SetupError(f"`{key}` deve indicar o caminho de um arquivo de relatório.")
+    if not declared or "{" + key + "}" in command:
+        return ctx.tmp / (Path(declared).name if declared else default_name)
+
+    path = ctx.root / declared
+    resolved = path.resolve()
+    if not resolved.is_relative_to(ctx.root) or resolved != path.absolute():
+        raise SetupError(f"`{key}` deve indicar um caminho dentro do projeto, sem links simbólicos.")
+    relative = resolved.relative_to(ctx.root).as_posix()
+    tracked = git("ls-files", "--", f":(literal){relative}")
+    if tracked or (resolved.exists() and not resolved.is_file()):
+        raise SetupError(f"`{key}` deve indicar um relatório gerado, fora dos arquivos versionados.")
+    return resolved
+
+
+def report_stamp(path: Path) -> tuple[int, int, int, int] | None:
+    """Identifica um relatório já existente sem removê-lo."""
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
+
+
 def tool(name: str) -> str:
     """Executavel instalado junto com os gates, mesmo com o venv nao ativado."""
     search = str(Path(sys.executable).parent) + os.pathsep + os.environ.get("PATH", "")
@@ -137,9 +165,9 @@ def resolve_base(cli_base: str | None) -> str:
 
 
 def changed_files(merge_base: str) -> set[str]:
-    tracked = git("diff", "--name-only", "--diff-filter=ACMR", merge_base).split("\n")
-    untracked = git("ls-files", "--others", "--exclude-standard").split("\n")
-    return {f for f in tracked + untracked if f}
+    tracked = git("diff", "--name-only", "-z", "--diff-filter=ACMR", merge_base)
+    untracked = git("ls-files", "-z", "--others", "--exclude-standard")
+    return set(filter(None, (tracked + untracked).split("\0")))
 
 
 def added_lines(merge_base: str, path: str) -> set[int]:

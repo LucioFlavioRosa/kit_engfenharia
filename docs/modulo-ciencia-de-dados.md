@@ -58,8 +58,10 @@ complexidade, aplicada ao resultado do modelo.
   obrigatório do arquivo. Inclua o arquivo de referência no CODEOWNERS.
 - `model_tolerance` aceita uma oscilação pequena, para avaliação que não é exatamente
   reprodutível (`0.01` é 1% da referência).
-- `model_paths` evita rodar avaliação cara à toa: com ela, a avaliação só roda se o PR
-  tocar um dos caminhos listados.
+- As métricas precisam ser finitas, com uma direção por métrica e uma tolerância finita
+  e não negativa.
+- Com `model_paths`, a avaliação roda quando o PR altera ou remove um dos caminhos
+  listados ou quando muda a referência.
 - O comando precisa conseguir avaliar dentro do pipeline: ou treina ali um modelo pequeno,
   ou baixa o artefato de onde ele fica guardado.
 - Se o treino e a avaliação são scripts na raiz, liste-os em `entry_points`, para o código

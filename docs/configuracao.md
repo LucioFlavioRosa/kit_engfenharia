@@ -43,6 +43,12 @@ seja `true` ou `false`, e um padrão de `diff_coverage_include` que não casa co
 arquivo. Nos dois o comando sai com código 2 e diz o que corrigir, em vez de desligar o
 gate em silêncio.
 
+Quando o comando usa `{coverage_report}` ou `{model_report}`, o kit fornece um arquivo
+temporário exclusivo da execução, mantendo o nome configurado. Se o runner escreve
+em caminho fixo, configure um arquivo gerado dentro do projeto, fora do Git e sem
+links simbólicos. O gate exige que o comando atualize esse arquivo durante a execução
+e preserva o relatório anterior quando o comando é pulado.
+
 ## Quem pode mudar este arquivo
 
 O `quality-gates.toml`, os contratos de arquitetura e a chamada do pipeline são o que

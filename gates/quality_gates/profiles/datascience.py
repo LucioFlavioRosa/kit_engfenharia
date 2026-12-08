@@ -12,11 +12,12 @@ from __future__ import annotations
 import ast
 import fnmatch
 import json
+import math
 import re
 import subprocess
 import sys
 
-from ..common import CONFIG_FILE, ConfigurationError, Context, Result, SetupError, file_at, quote, run
+from ..common import CONFIG_FILE, ConfigurationError, Context, Result, SetupError, file_at, git, quote, report_stamp, report_target, run
 from ..redaction import sanitize
 from . import python
 
@@ -156,8 +157,18 @@ def _metrics(text: str, where: str) -> dict[str, float]:
         raise SetupError(f"{where} nao e um JSON valido: {exc}") from exc
     if not isinstance(data, dict):
         raise SetupError(f'{where} deve ser um objeto JSON como {{"auc": 0.91}}.')
-    return {name: float(value) for name, value in data.items()
-            if isinstance(value, int | float) and not isinstance(value, bool)}
+    metrics = {}
+    for name, value in data.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        try:
+            number = float(value)
+        except OverflowError as exc:
+            raise SetupError(f"{where}: a metrica '{name}' deve ser finita.") from exc
+        if not math.isfinite(number):
+            raise SetupError(f"{where}: a metrica '{name}' deve ser finita.")
+        metrics[name] = number
+    return metrics
 
 
 def _worse(value: float, reference: float, higher_is_better: bool, tolerance: float) -> bool:
@@ -170,26 +181,35 @@ def gate_model(ctx: Context) -> Result:
     command = ctx.config.get("model_command")
     if not command:
         return "DESLIGADO", [f"sem `model_command` em {CONFIG_FILE}: a metrica do modelo nao e conferida."]
-    directions = {**dict.fromkeys(ctx.config["model_higher_is_better"], True),
-                  **dict.fromkeys(ctx.config["model_lower_is_better"], False)}
+    higher = ctx.config["model_higher_is_better"]
+    lower = ctx.config["model_lower_is_better"]
+    if set(higher).intersection(lower):
+        raise SetupError("cada metrica do modelo deve ter uma unica direcao.")
+    directions = {**dict.fromkeys(higher, True), **dict.fromkeys(lower, False)}
+    tolerance = ctx.config["model_tolerance"]
+    if (isinstance(tolerance, bool) or not isinstance(tolerance, (int, float))
+            or not 0 <= tolerance <= sys.float_info.max):
+        raise SetupError("`model_tolerance` deve ser um numero finito e nao negativo.")
     baseline = ctx.config.get("model_baseline")
     if not baseline or not directions:
         raise ConfigurationError(f"o gate do modelo precisa, em {CONFIG_FILE}, de `model_baseline` (arquivo de "
                          "referencia) e de ao menos uma metrica em `model_higher_is_better` ou "
                          "`model_lower_is_better`.")
     paths = ctx.config.get("model_paths") or []
-    if paths and not any(_matches(path, paths) for path in ctx.changed):
-        return "PULADO", ["nenhum arquivo do modelo mudou: a avaliacao nao rodou."]
+    if paths:
+        deleted = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", ctx.merge_base)
+        affected = ctx.changed | set(filter(None, deleted.split("\0")))
+        if baseline not in affected and not any(_matches(path, paths) for path in affected):
+            return "PULADO", ["nenhum arquivo do modelo mudou: a avaliacao nao rodou."]
 
-    declared = ctx.config.get("model_report")
-    report = ctx.root / declared if declared else ctx.tmp / "model-metrics.json"
-    report.unlink(missing_ok=True)  # um resultado antigo nao pode valer por este PR
+    report = report_target(ctx, "model_report", command, "model-metrics.json")
+    previous = report_stamp(report)
     command = command.replace("{python}", quote(sys.executable)).replace("{model_report}", quote(str(report)))
     proc = subprocess.run(command, shell=True, encoding="utf-8", errors="replace", capture_output=True)
     if proc.returncode != 0:
         return "FALHOU", ["a avaliacao do modelo falhou:",
                           *sanitize(proc.stdout + "\n" + proc.stderr).strip().splitlines()[-15:]]
-    if not report.exists():
+    if not report.is_file() or report_stamp(report) == previous:
         return "FALHOU", [f"a avaliacao nao gravou as metricas em {report}."]
     measured = _metrics(report.read_text(), "o arquivo de metricas")
 
@@ -202,7 +222,6 @@ def gate_model(ctx: Context) -> Result:
     if missing:
         return "FALHOU", [f"metrica sem valor na avaliacao ou na referencia: {', '.join(missing)}"]
 
-    tolerance = ctx.config["model_tolerance"]
     lines, worse, better = [], [], []
     for name, higher in directions.items():
         sense = "maior e melhor" if higher else "menor e melhor"
