@@ -14,7 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, project_dir, quote, repo_path, run, tool
+from .common import CONFIG_FILE, ConfigurationError, Context, Result, SetupError, file_at, npx, project_dir, quote, repo_path, run, tool
+from .redaction import sanitize
 
 JSCPD = "jscpd@5.4.3"
 
@@ -55,12 +56,12 @@ def coverage_scope(ctx: Context) -> list[str]:
     declared = ctx.config.get("diff_coverage_include") or []
     patterns = [declared] if isinstance(declared, str) else declared
     if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
-        raise SetupError(f"`diff_coverage_include` em {CONFIG_FILE} deve ser uma lista de padroes, "
+        raise ConfigurationError(f"`diff_coverage_include` em {CONFIG_FILE} deve ser uma lista de padroes, "
                          'como ["src/dominio/**"].')
     for pattern in patterns:
         # um padrao que nao casa com nada (erro de digitacao) desligaria o gate em silencio
         if next(glob.iglob(pattern, root_dir=ctx.root, recursive=True), None) is None:
-            raise SetupError(f"`diff_coverage_include` em {CONFIG_FILE}: o padrao '{pattern}' nao "
+            raise ConfigurationError(f"`diff_coverage_include` em {CONFIG_FILE}: o padrao '{pattern}' nao "
                              "casa com nenhum arquivo do repositorio.")
     return patterns
 
@@ -164,13 +165,15 @@ def gate_tests(ctx: Context) -> Result:
     if "{changed_files}" in command:  # o projeto escolheu rodar so os testes ligados ao PR
         files = sorted(f for f in ctx.changed if (ctx.root / f).is_file())
         if not files:
-            return "PASSOU", ["nenhum arquivo alterado existe na branch: o comando de teste nao rodou."]
+            return "PULADO", ["nenhum arquivo alterado existe na branch: o comando de teste nao rodou."]
         values["changed_files"] = " ".join(quote(f) for f in files)
     for key, value in values.items():
         command = command.replace("{" + key + "}", value)
     proc = subprocess.run(command, shell=True, encoding="utf-8", errors="replace", capture_output=True)
+    if proc.returncode in (126, 127):
+        raise SetupError(f"comando de teste indisponivel (saida {proc.returncode}).")
     if proc.returncode != 0:
-        return "FALHOU", ["testes falharam:", *(proc.stdout + proc.stderr).strip().splitlines()[-15:]]
+        return "FALHOU", ["testes falharam:", *sanitize(proc.stdout + "\n" + proc.stderr).strip().splitlines()[-15:]]
     if not report.exists():
         return "FALHOU", [f"o comando de teste nao gerou o relatorio de cobertura em {report}."]
     report = repo_relative_report(ctx, report)
@@ -180,7 +183,7 @@ def gate_tests(ctx: Context) -> Result:
     # arquivo novo ainda nao commitado tambem conta: na maquina, o resultado e o do CI
     proc, numbers = diff_cover(ctx, report, "--compare-branch", ctx.merge_base, "--include-untracked",
                                "--fail-under", str(minimum), *(["--include", *scope] if scope else []))
-    detail = [line for line in proc.stdout.splitlines() if line.strip() and not set(line) <= {"-"}]
+    detail = [line for line in sanitize(proc.stdout).splitlines() if line.strip() and not set(line) <= {"-"}]
     measured = set(numbers.get("src_stats", {}))
     unmeasured = unmeasured_code(ctx, report, scope, measured) if "src_stats" in numbers else {}
     if unmeasured:  # entram na conta como linhas sem cobertura
@@ -197,7 +200,7 @@ def gate_tests(ctx: Context) -> Result:
         return "PASSOU", lines
     if proc.returncode != 0:
         return "FALHOU", [f"cobertura das linhas alteradas abaixo de {minimum}%:", *where,
-                          *detail, *proc.stderr.strip().splitlines()[-3:]]
+                          *detail, *sanitize(proc.stderr).strip().splitlines()[-3:]]
     return "PASSOU", [*where, *[line for line in detail if line.startswith(("Coverage", "No lines"))]]
 
 
@@ -280,7 +283,7 @@ def min_new_share(config: dict) -> float:
     """
     value = config.get("duplication_min_new_share", 0)
     if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 1:
-        raise SetupError(f"`duplication_min_new_share` em {CONFIG_FILE} deve ser um numero de 0 a 1, "
+        raise ConfigurationError(f"`duplication_min_new_share` em {CONFIG_FILE} deve ser um numero de 0 a 1, "
                          "como 0.5.")
     return float(value)
 
@@ -347,7 +350,7 @@ def gate_duplication(ctx: Context) -> Result:
     """Nenhum bloco copiado que nao existia na branch de destino."""
     renamed = ctx.config.get("duplication_renamed", False)
     if not isinstance(renamed, bool):
-        raise SetupError(f"`duplication_renamed` em {CONFIG_FILE} deve ser true ou false.")
+        raise ConfigurationError(f"`duplication_renamed` em {CONFIG_FILE} deve ser true ou false.")
     min_share = min_new_share(ctx.config)
     report = ctx.tmp / "jscpd"
     cmd = npx([JSCPD], "jscpd", ctx.config["source"], "--baseline-from-ref", ctx.merge_base,
@@ -367,8 +370,8 @@ def gate_duplication(ctx: Context) -> Result:
     result = new_clones(ctx, report / "jscpd-report.json", min_share)
     if result is None or result == ([], 0, 0, 0):
         # sem relatorio, ou falha sem nenhum bloco novo: saida inesperada da ferramenta
-        lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
-        return "FALHOU", lines[-25:]
+        lines = [line for line in sanitize(proc.stdout + "\n" + proc.stderr).splitlines() if line.strip()]
+        raise SetupError("jscpd falhou:\n" + "\n".join(lines[-25:]))
     clones, shrunk, imports, below = result
     if not clones:
         notes = []

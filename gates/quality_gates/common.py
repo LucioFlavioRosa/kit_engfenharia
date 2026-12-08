@@ -13,7 +13,7 @@ from types import ModuleType
 
 CONFIG_FILE = "quality-gates.toml"
 
-# Resultado de um gate: (status, linhas de detalhe). Status: PASSOU, FALHOU ou AVISO.
+# Resultado de um gate: (status, linhas de detalhe).
 Result = tuple[str, list[str]]
 
 
@@ -26,12 +26,16 @@ def project_dir(config: dict) -> str:
     """Pasta do projeto dentro do repositorio (`project_dir`), sem barras; vazio se a raiz."""
     value = config.get("project_dir", "")
     if not isinstance(value, str):
-        raise SetupError(f"`project_dir` em {CONFIG_FILE} deve ser texto, ex.: \"frontend\".")
+        raise ConfigurationError(f"`project_dir` em {CONFIG_FILE} deve ser texto, ex.: \"frontend\".")
     return value.strip("/")
 
 
 class SetupError(Exception):
     """O ambiente ou a configuracao nao permitem rodar os gates (codigo de saida 2)."""
+
+
+class ConfigurationError(SetupError):
+    """A configuração do projeto é inválida."""
 
 
 @dataclass

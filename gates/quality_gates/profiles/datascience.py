@@ -16,7 +16,8 @@ import re
 import subprocess
 import sys
 
-from ..common import CONFIG_FILE, Context, Result, SetupError, file_at, quote, run
+from ..common import CONFIG_FILE, ConfigurationError, Context, Result, SetupError, file_at, quote, run
+from ..redaction import sanitize
 from . import python
 
 NAME = "datascience"
@@ -173,12 +174,12 @@ def gate_model(ctx: Context) -> Result:
                   **dict.fromkeys(ctx.config["model_lower_is_better"], False)}
     baseline = ctx.config.get("model_baseline")
     if not baseline or not directions:
-        raise SetupError(f"o gate do modelo precisa, em {CONFIG_FILE}, de `model_baseline` (arquivo de "
+        raise ConfigurationError(f"o gate do modelo precisa, em {CONFIG_FILE}, de `model_baseline` (arquivo de "
                          "referencia) e de ao menos uma metrica em `model_higher_is_better` ou "
                          "`model_lower_is_better`.")
     paths = ctx.config.get("model_paths") or []
     if paths and not any(_matches(path, paths) for path in ctx.changed):
-        return "PASSOU", ["nenhum arquivo do modelo mudou: a avaliacao nao rodou."]
+        return "PULADO", ["nenhum arquivo do modelo mudou: a avaliacao nao rodou."]
 
     declared = ctx.config.get("model_report")
     report = ctx.root / declared if declared else ctx.tmp / "model-metrics.json"
@@ -187,7 +188,7 @@ def gate_model(ctx: Context) -> Result:
     proc = subprocess.run(command, shell=True, encoding="utf-8", errors="replace", capture_output=True)
     if proc.returncode != 0:
         return "FALHOU", ["a avaliacao do modelo falhou:",
-                          *(proc.stdout + proc.stderr).strip().splitlines()[-15:]]
+                          *sanitize(proc.stdout + "\n" + proc.stderr).strip().splitlines()[-15:]]
     if not report.exists():
         return "FALHOU", [f"a avaliacao nao gravou as metricas em {report}."]
     measured = _metrics(report.read_text(), "o arquivo de metricas")

@@ -39,11 +39,18 @@ explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito 
 | 1. Ler | CodeGraph e leitura do `AGENTS.md`, dos testes e da especificação | Não |
 | 2. Dúvidas | Cada dúvida é resolvida lendo, adotada como assunção ou perguntada. Pergunta só o que muda o resultado, numa rodada, até quatro | Só se houver pergunta |
 | 3. Plano | Uma tela, uma aprovação, que autoriza branch, commits, push e PR em rascunho | Sim, uma vez |
-| 4. Implementar | `tdd`, uma fatia por vez, gates ao fim de cada fatia | Não |
-| 5. Revisar | `code-review` com o plano como spec e, em seguida, revisão cruzada pelo outro agente. Achado no escopo é aplicado; o que muda a regra vira pendência | Não |
-| 6. Parar | Só em teste que resiste, gate fora do plano, contradição com o pedido ou ação irreversível | Só nesses casos |
-| 7. PR | Rascunho, no GitHub ou no Azure DevOps | Não |
-| 8. Relatório | Link, assunções, pendências e uma linha do piloto em `.git/piloto-skills.md` | Lê |
+| 4. Implementar | `tdd`, gates ao fim de cada fatia e diagnóstico de falhas inesperadas | Não |
+| 5. Revisar | `code-review` com o plano como spec, revisão cruzada e triagem dos achados com evidência | Quando o achado exige decisão |
+| 6. Parar | Quando o bloqueio exige acesso, decisão de escopo ou ação irreversível | Só nesses casos |
+| 7. Verificar e abrir PR | Conferir a evidência dos checks no commit final, publicar a branch e confirmar a URL do rascunho | Não |
+| 8. Relatório | Resultados locais, estado do CI e do PR, assunções, pendências e uma linha do piloto em `.git/piloto-skills.md` | Lê |
+
+### Exemplos do Kit
+
+- Na primeira rodada da suíte Python, 113 testes falharam. O erro do npm apontava para um cache inacessível. Redirecionar `npm_config_cache` para um diretório gravável permitiu rodar a suíte com o mesmo código. A primeira rodada mostrou um bloqueio de ambiente.
+- Na tentativa de publicar as correções dos gates, o commit local estava pronto e a suíte tinha passado. O GitHub retornou 403 no push. O relatório registrou os testes locais como aprovados e o PR como pendente de acesso de escrita.
+
+O diagnóstico, a checagem dos achados e o registro de evidência foram adaptados das práticas do Superpowers. [Diagnóstico sistemático](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/systematic-debugging/SKILL.md) · [Tratamento de feedback](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/receiving-code-review/SKILL.md) · [Verificação antes de concluir](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/verification-before-completion/SKILL.md)
 
 ## Revisão cruzada
 

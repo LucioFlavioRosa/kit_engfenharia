@@ -15,7 +15,7 @@ Um módulo é um arquivo em `gates/quality_gates/profiles/`, com o nome da lingu
 
 Cada gate recebe um `Context` (raiz do repositório, configuração, commit de base, arquivos
 alterados) e devolve o status com as linhas de detalhe. Os status são `PASSOU`, `FALHOU`,
-`AVISO` (não bloqueia) e `DESLIGADO` (gate opcional que o projeto não ligou). O núcleo, os
+`AVISO` (não bloqueia), `PULADO` (fora do escopo da execução) e `DESLIGADO` (gate opcional que o projeto não ligou). O núcleo, os
 pipelines e os projetos que já usam o kit não mudam.
 
 Um módulo pode partir de outro. O de ciência de dados (`datascience.py`) reaproveita os
@@ -36,7 +36,9 @@ Antes de publicar um módulo:
 
 Toda mudança no kit atinge todos os projetos no próximo pull request deles.
 
-1. Abra um PR no kit. O CI roda a suíte de regressão (`pytest gates/tests -q`).
+1. Abra um PR no kit. O CI roda a suíte de regressão (`pytest gates/tests -q`), verifica
+   os workflows, instala o wheel em Python 3.11 e 3.12 e exercita a Action composta nos
+   três cenários do consumidor de teste.
 2. No mesmo PR, suba o número da versão em dois lugares: `VERSION` em
    `gates/quality_gates/__init__.py` e a linha `uses: .../gates@vX.Y.Z` em
    `.github/workflows/quality-gates.yml`. A suíte falha se os dois divergirem.
@@ -44,16 +46,16 @@ Toda mudança no kit atinge todos os projetos no próximo pull request deles.
 
    ```
    git checkout main && git pull
-   git tag v0.7.8 && git tag -f v0
-   git push origin v0.7.8 && git push -f origin v0
+   git tag v0.7.9 && git tag -f v0
+   git push origin v0.7.9 && git push -f origin v0
    ```
 
    A tag marca o commit em que você está: sem o `git pull` antes, ela aponta para o commit
-   anterior ao merge. Confira com `git ls-remote --tags origin v0 v0.7.8`: os dois devem
+   anterior ao merge. Confira com `git ls-remote --tags origin v0 v0.7.9`: os dois devem
    mostrar o mesmo commit, o do merge.
 
 Projetos em `@v0` (GitHub) ou `refs/tags/v0` (Azure) passam a usar a versão nova. Para
-segurar um projeto em uma versão, aponte para a tag exata (`@v0.7.8`). Mudança
+segurar um projeto em uma versão, aponte para a tag exata (`@v0.7.9`). Mudança
 incompatível vira `v1`, e os projetos migram quando trocarem a referência.
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
@@ -68,4 +70,4 @@ pip install ./gates
 pytest gates/tests -q
 ```
 
-Precisa de Python 3.11+ e Node.js. São 183 cenários e levam alguns minutos.
+Precisa de Python 3.11+ e Node.js. A suíte leva alguns minutos.

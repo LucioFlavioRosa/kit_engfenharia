@@ -9,17 +9,36 @@
 # Troque @sua-org/lideres-portfolio pelo time real e ative, na protecao da branch main,
 # "Require review from Code Owners".
 
+# Padrões sem barra inicial também cobrem projetos em subpastas.
+CODEOWNERS               @sua-org/lideres-portfolio
 /.github/                @sua-org/lideres-portfolio
-/azure-pipelines.yml     @sua-org/lideres-portfolio
-/quality-gates.toml      @sua-org/lideres-portfolio
-/pyproject.toml          @sua-org/lideres-portfolio
-/requirements*.txt       @sua-org/lideres-portfolio
-/package.json            @sua-org/lideres-portfolio
-/.dependency-cruiser*    @sua-org/lideres-portfolio
-/biome.json*             @sua-org/lideres-portfolio
-/knip.json*              @sua-org/lideres-portfolio
-/vulture_whitelist.py    @sua-org/lideres-portfolio
+/.gitattributes          @sua-org/lideres-portfolio
+azure-pipelines.yml      @sua-org/lideres-portfolio
+azure-pipelines.yaml     @sua-org/lideres-portfolio
+quality-gates.toml       @sua-org/lideres-portfolio
+pyproject.toml           @sua-org/lideres-portfolio
+requirements*.txt        @sua-org/lideres-portfolio
+package.json             @sua-org/lideres-portfolio
+package-lock.json        @sua-org/lideres-portfolio
+npm-shrinkwrap.json      @sua-org/lideres-portfolio
+pnpm-lock.yaml           @sua-org/lideres-portfolio
+yarn.lock                @sua-org/lideres-portfolio
+bun.lock*                @sua-org/lideres-portfolio
+uv.lock                  @sua-org/lideres-portfolio
+poetry.lock              @sua-org/lideres-portfolio
+Pipfile.lock             @sua-org/lideres-portfolio
+.dependency-cruiser*     @sua-org/lideres-portfolio
+.importlinter            @sua-org/lideres-portfolio
+biome.json*              @sua-org/lideres-portfolio
+knip.json*               @sua-org/lideres-portfolio
+knip.config.*            @sua-org/lideres-portfolio
+ruff.toml                @sua-org/lideres-portfolio
+.ruff.toml               @sua-org/lideres-portfolio
+vulture_whitelist.py     @sua-org/lideres-portfolio
+tsconfig*.json           @sua-org/lideres-portfolio
+.gitleaks.toml           @sua-org/lideres-portfolio
+.gitleaksignore          @sua-org/lideres-portfolio
+osv-scanner.toml         @sua-org/lideres-portfolio
 
-# Projeto de dados: a referencia das metricas do modelo. Baixar a referencia e aceitar
-# um modelo pior, e isso pede aprovacao.
+# Ajuste se o projeto declarar outro `model_baseline` ou políticas adicionais.
 /metricas/referencia.json  @sua-org/lideres-portfolio

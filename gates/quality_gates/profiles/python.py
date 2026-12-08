@@ -9,7 +9,8 @@ from pathlib import Path
 
 import tomllib
 
-from ..common import CONFIG_FILE, Context, Result, SetupError, run, tool
+from ..common import CONFIG_FILE, ConfigurationError, Context, Result, SetupError, run, tool
+from ..redaction import sanitize
 
 NAME = "python"
 
@@ -92,7 +93,7 @@ def gate_lint(ctx: Context) -> Result:
                 "--extend-per-file-ignores", f"{ctx.config['tests']}/**:ARG",
                 "--output-format", "concise", "--no-cache"])
     if proc.returncode not in (0, 1):  # 1 = encontrou apontamentos; outro valor = ruff nao rodou
-        raise SetupError(f"ruff falhou: {(proc.stderr or proc.stdout).strip()[-300:]}")
+        raise SetupError(f"ruff falhou: {sanitize(proc.stderr or proc.stdout).strip()[-300:]}")
     problems = []
     trees: dict = {}
     for line in proc.stdout.splitlines():
@@ -117,9 +118,9 @@ def gate_architecture(ctx: Context) -> Result:
     proc = run([tool("lint-imports"), "--no-cache"])
     if proc.returncode == 0:
         return "PASSOU", [line for line in proc.stdout.splitlines() if line.startswith("Contracts:")]
-    lines = proc.stdout.strip().splitlines()
+    lines = sanitize(proc.stdout).strip().splitlines()
     start = next((i for i, line in enumerate(lines) if "Broken contracts" in line), 0)
-    return "FALHOU", lines[start:] + proc.stderr.strip().splitlines()[-3:]
+    return "FALHOU", lines[start:] + sanitize(proc.stderr).strip().splitlines()[-3:]
 
 
 def gate_unused(ctx: Context) -> Result:
@@ -132,7 +133,7 @@ def gate_unused(ctx: Context) -> Result:
         cmd.append("vulture_whitelist.py")
     proc = run(cmd)
     if proc.returncode not in (0, 3):  # 3 = encontrou codigo sem uso; outro valor = vulture nao rodou
-        raise SetupError(f"vulture falhou: {(proc.stderr or proc.stdout).strip()[-300:]}")
+        raise SetupError(f"vulture falhou: {sanitize(proc.stderr or proc.stdout).strip()[-300:]}")
     pattern = re.compile(r"^(.+?):(\d+): unused (function|class|method) '(.+?)'")
     found = []
     for line in proc.stdout.splitlines():
@@ -183,7 +184,7 @@ def gate_docstring(ctx: Context) -> Result:
     """
     required = ctx.config.get("require_docstring", False)
     if not isinstance(required, bool):
-        raise SetupError(f"`require_docstring` em {CONFIG_FILE} deve ser true ou false.")
+        raise ConfigurationError(f"`require_docstring` em {CONFIG_FILE} deve ser true ou false.")
     if not required:
         return "DESLIGADO", [f"sem `require_docstring = true` em {CONFIG_FILE}: docstring em codigo "
                              "novo nao e exigido."]

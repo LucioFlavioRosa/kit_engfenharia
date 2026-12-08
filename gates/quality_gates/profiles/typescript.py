@@ -12,7 +12,8 @@ from __future__ import annotations
 import json
 import re
 
-from ..common import Context, Result, SetupError, npx, project_dir, run
+from ..common import ConfigurationError, Context, Result, SetupError, npx, project_dir, run
+from ..redaction import sanitize
 
 NAME = "typescript"
 
@@ -66,7 +67,7 @@ def _biome(ctx: Context, command: list[str]) -> list[str]:
     try:
         diagnostics = json.loads(proc.stdout)["diagnostics"]
     except (json.JSONDecodeError, KeyError) as exc:
-        raise SetupError(f"biome falhou: {(proc.stderr or proc.stdout).strip()[-300:]}") from exc
+        raise SetupError(f"biome falhou: {sanitize(proc.stderr or proc.stdout).strip()[-300:]}") from exc
     lines = []
     for item in diagnostics:
         location = item.get("location") or {}
@@ -103,8 +104,8 @@ def gate_architecture(ctx: Context) -> Result:
     output = proc.stdout + proc.stderr
     if "missing-tsc-transpiler" in output or re.search(r"\b0 modules", output):
         raise SetupError("dependency-cruiser nao conseguiu ler nenhum arquivo de "
-                         f"'{ctx.config['source']}': {output.strip()[-300:]}")
-    lines = [line.strip() for line in output.splitlines() if line.strip()]
+                         f"'{ctx.config['source']}': {sanitize(output).strip()[-300:]}")
+    lines = [line.strip() for line in sanitize(output).splitlines() if line.strip()]
     if proc.returncode == 0:
         return "PASSOU", [line.lstrip("✔ ") for line in lines if "cruised" in line]
     return "FALHOU", lines
@@ -113,7 +114,7 @@ def gate_architecture(ctx: Context) -> Result:
 def gate_unused(ctx: Context) -> Result:
     folder = project_dir(ctx.config)
     if folder and not (ctx.root / folder / "package.json").is_file():
-        raise SetupError(f"`project_dir = \"{folder}\"`: nao ha package.json em {folder}/.")
+        raise ConfigurationError(f"`project_dir = \"{folder}\"`: nao ha package.json em {folder}/.")
     # O knip acha o projeto pelo package.json da pasta onde roda e devolve caminhos relativos
     # a ela; o resto do kit trabalha com caminhos relativos a raiz do repositorio.
     where = ["--directory", folder] if folder else []
@@ -122,7 +123,7 @@ def gate_unused(ctx: Context) -> Result:
     try:
         issues = json.loads(proc.stdout)["issues"]
     except (json.JSONDecodeError, KeyError) as exc:
-        raise SetupError(f"knip falhou: {(proc.stderr or proc.stdout).strip()[-300:]}") from exc
+        raise SetupError(f"knip falhou: {sanitize(proc.stderr or proc.stdout).strip()[-300:]}") from exc
     found = []
     for issue in issues:
         path = prefix + issue.get("file", "")

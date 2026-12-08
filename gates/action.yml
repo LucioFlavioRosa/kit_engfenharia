@@ -8,6 +8,14 @@ inputs:
   install-command:
     description: Comando que instala as dependencias do projeto.
     default: pip install -r requirements.txt
+  project-directory:
+    description: Pasta do checkout do projeto.
+    default: "."
+
+outputs:
+  report-path:
+    description: Caminho do JSON no runner que executou o gate.
+    value: ${{ steps.run-gates.outputs.report-path }}
 
 runs:
   using: composite
@@ -22,6 +30,7 @@ runs:
 
     - name: Instalar dependencias do projeto
       shell: bash
+      working-directory: ${{ inputs.project-directory }}
       env:
         INSTALL_COMMAND: ${{ inputs.install-command }}
       run: eval "$INSTALL_COMMAND"
@@ -60,5 +69,20 @@ runs:
         fi
 
     - name: Gates de qualidade
+      id: run-gates
       shell: bash
-      run: quality-gates
+      working-directory: ${{ inputs.project-directory }}
+      run: |
+        directory=$(mktemp -d "$RUNNER_TEMP/quality-gates.XXXXXXXX")
+        report="$directory/quality-gates.json"
+        echo "report-path=$report" >> "$GITHUB_OUTPUT"
+        echo "artifact-name=${directory##*/}" >> "$GITHUB_OUTPUT"
+        quality-gates --report-json "$report"
+
+    - name: Publicar relatório dos gates
+      if: ${{ !cancelled() && steps.run-gates.outputs.report-path != '' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.run-gates.outputs.artifact-name }}
+        path: ${{ steps.run-gates.outputs.report-path }}
+        if-no-files-found: error

@@ -7,9 +7,9 @@ apagar as pastas.
 
 | Pasta | Skills | Origem | Para que serve |
 |---|---|---|---|
-| [`mattpocock/`](mattpocock/README.md) | `tdd`, `code-review`, `retro` (e `writing-for-agents`, que o `retro` chama) | [mattpocock/skills](https://github.com/mattpocock/skills), MIT | Julgamento que os gates não cobrem: testes que verificam de verdade, revisão em dois eixos e melhoria do ambiente do agente |
+| [`mattpocock/`](mattpocock/README.md) | `tdd`, `code-review`, `retro`, `codebase-design` e `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills), MIT | Julgamento que os gates não cobrem: testes que verificam de verdade, revisão em dois eixos e melhoria do ambiente do agente |
 | [`kit/`](kit/README.md) | `entrega` | Própria do kit | Do pedido ao PR em rascunho num fluxo só, disparada sozinha em pedido que altere código e encadeando `tdd` e `code-review`. Precisa das skills de `mattpocock/` |
-| [`cloudflare/`](cloudflare/ORIGEM.md) | `security-audit` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill), MIT | Auditoria de segurança por subagentes. O kit não tem gate de segurança: esta é uma revisão sob demanda, não um bloqueio no PR |
+| [`cloudflare/`](cloudflare/ORIGEM.md) | `security-audit` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill), MIT | Auditoria de segurança por subagentes. Revisão sob demanda, complementar aos checks defensivos opcionais de CI |
 
 Isto é um **piloto**. Nenhuma foi medida pelo kit; a evidência de que ajudam é a que o piloto
 gerar. Os critérios de decisão estão no [README do `mattpocock/`](mattpocock/README.md#critérios-do-piloto-duas-semanas-um-projeto).

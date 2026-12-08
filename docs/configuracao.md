@@ -49,3 +49,97 @@ O `quality-gates.toml`, os contratos de arquitetura e a chamada do pipeline são
 define "passou". Um PR que falha em um gate não deveria poder afrouxá-lo: por isso eles
 entram no CODEOWNERS, com revisor obrigatório ([adoção](adocao.md)). O `AGENTS.md` do
 projeto repete a regra para o agente: não alterar esses arquivos para fazer um gate passar.
+
+
+## Checks opcionais de CI
+
+Cada tabela em `[checks]` ativa um comando que o projeto já sabe executar. As opções são
+`build`, `typecheck`, `migrations`, `api_contract`, `secrets` e `dependency_audit`. Podem ser combinadas com qualquer
+perfil. Os comandos rodam na raiz do repositório, com as dependências e os serviços
+preparados pelo pipeline.
+
+```toml
+[checks.build]
+command = "npm run build"
+
+[checks.typecheck]
+command = "npm run typecheck"
+mode = "warn"
+
+[checks.migrations]
+command = "make check-migrations"
+timeout_seconds = 180
+
+[checks.api_contract]
+command = "make check-api-contract"
+mode = "block"
+```
+
+Os scripts npm e os targets Make do exemplo precisam existir no projeto. Para migrações,
+aponte o comando para um banco descartável de teste. Para contratos, use a referência de
+compatibilidade adotada pelo projeto. Em subpastas, use o comando apropriado, como
+`npm --prefix frontend run build`.
+
+O padrão é `mode = "warn"` e `timeout_seconds = 300`. O modo `block` reprova a execução
+quando o comando detecta uma violação. Um comando indisponível ou que excedeu o tempo
+é erro de ambiente em ambos os modos. Ative como aviso para medir o resultado e passe
+a bloquear quando a equipe validar a regra.
+
+## Checks defensivos
+
+`secrets` e `dependency_audit` são opcionais. Use ferramentas com versões fixas no ambiente do
+projeto. Os comandos recebem `QUALITY_GATES_BASE_SHA`, o commit usado pelo Kit na comparação
+com a base. Para scanners que usam códigos diferentes para achado e erro de execução, defina
+`finding_exit_code`. A saída `0` é sucesso, o código configurado segue `mode` e outras saídas
+interrompem com erro de ambiente.
+
+```toml
+[checks.secrets]
+command = 'gitleaks git --redact=100 --no-banner --exit-code 10 --log-opts="$QUALITY_GATES_BASE_SHA..HEAD" .'
+finding_exit_code = 10
+mode = "warn"
+```
+
+Esse comando usa o Git e um Gitleaks instalado para verificar os commits introduzidos desde
+a base. Mudanças ainda fora de commits requerem uma verificação local da árvore de trabalho.
+Para dependências, use em `checks.dependency_audit.command` o comando do projeto que compara
+as versões introduzidas com a base. No GitHub, o
+[workflow defensivo de exemplo](../examples/github-security-checks.yml) já usa Gitleaks e
+Dependency Review para checar o PR. Use esse exemplo ou os checks equivalentes no CLI
+conforme os scanners disponíveis no seu provedor.
+
+## Mudanças na política dos gates
+
+A execução lista mudanças em configurações, lockfiles, contratos, baselines e workflows.
+Inclua padrões adicionais relativos à raiz com `policy_paths = ["ci/*.yml"]` no topo do
+TOML. O Kit considera os padrões da base e os atuais, inclusive para arquivos removidos.
+Para exigir aprovação, configure também esses caminhos no provedor. Veja
+[adoção](adocao.md#projeto-no-github).
+
+## Saída JSON
+
+Use `quality-gates --report-json <arquivo>` para gerar o relatório schema 1. Informe um
+arquivo de saída em um diretório existente e prefira um caminho temporário ou ignorado
+pelo Git. A saída do terminal continua disponível.
+
+- `head_sha`, `base_sha`, `kit_version` e `worktree_dirty` identificam a revisão avaliada e
+  se a execução incluiu mudanças locais. Campos que o CLI ainda não conseguiu resolver
+  ficam nulos.
+- `gates` contém o status, a evidência e, nos resultados de falha ou aviso, os apontamentos.
+  Regra, arquivo, linha e coluna aparecem com a precisão disponível na saída do gate.
+- `PULADO` indica um gate aplicável cuja execução foi pulada por escopo. `DESLIGADO` indica
+  uma opção desativada. Se a execução for interrompida, os gates já conhecidos que ainda
+  não rodaram ficam como `NAO_EXECUTADO`. Os concluídos preservam o resultado.
+- `error.kind` distingue `configuracao`, `ambiente` e `interno`. `exit_code` vale `0` se nenhum
+  gate bloqueou, `1` em violação bloqueante e `2` quando a execução foi interrompida.
+- `policy_changes` lista arquivos que precisam de revisão no provedor. `reproduce` traz os
+  argumentos para repetir a comparação quando a base foi resolvida.
+
+
+O CLI sanitiza o terminal e o JSON do Kit antes de publicar evidências. Ele mascara
+formatos reconhecidos de tokens, cabeçalhos, URLs com credenciais e chaves privadas,
+além de valores de variáveis de ambiente com nomes comuns de segredo. Para incluir
+variáveis com nomes próprios do projeto, informe seus **nomes** em
+`QUALITY_GATES_REDACT_ENV`, separados por vírgulas. Use a sanitização do próprio scanner
+e configure comandos para emitir somente a evidência necessária. A máscara cobre os
+formatos reconhecidos e a saída gerada pelo CLI.

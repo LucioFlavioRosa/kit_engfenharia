@@ -21,7 +21,7 @@ import importlib
 import pkgutil
 from types import ModuleType
 
-from ..common import SetupError
+from ..common import ConfigurationError
 
 # Nomes alternativos: o modulo de front cobre TypeScript e JavaScript com as mesmas ferramentas.
 ALIASES = {"javascript": "typescript"}
@@ -34,6 +34,6 @@ def available() -> list[str]:
 def load(name: str) -> ModuleType:
     name = ALIASES.get(name, name)
     if name not in available():
-        raise SetupError(f"modulo de linguagem '{name}' nao existe. Disponiveis: "
+        raise ConfigurationError(f"modulo de linguagem '{name}' nao existe. Disponiveis: "
                          f"{', '.join(available())}. Sem `profile`, roda so o nucleo.")
     return importlib.import_module(f"{__name__}.{name}")

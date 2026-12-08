@@ -30,3 +30,67 @@ jobs:
 
       - name: Suite de regressao
         run: pytest gates/tests -q
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Construir e instalar o wheel
+        run: |
+          python -m pip wheel --no-deps ./gates --wheel-dir "$RUNNER_TEMP/wheels"
+          python -m pip install "$RUNNER_TEMP"/wheels/*.whl
+          python -m pip check
+      - name: Executar os comandos instalados fora do checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          quality-gates --help
+          anti-duplicacao --help
+
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26"
+          cache: false
+      - name: Validar workflows e exemplos GitHub
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml examples/github-*.yml
+
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [success, violation, configuration]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Preparar projeto consumidor de teste
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: python gates/tests/ci_consumer.py prepare "$RUNNER_TEMP/consumer" "$SCENARIO"
+      - name: Executar Action do Kit no consumidor
+        id: gates
+        continue-on-error: true
+        uses: ./gates
+        with:
+          project-directory: ${{ runner.temp }}/consumer/project
+          install-command: ":"
+      - name: Conferir resultado esperado do consumidor
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          REPORT_PATH: ${{ steps.gates.outputs.report-path }}
+          OUTCOME: ${{ steps.gates.outcome }}
+        run: python gates/tests/ci_consumer.py verify "$REPORT_PATH" "$SCENARIO" --outcome "$OUTCOME"

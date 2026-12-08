@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.7.8)
+# Kit de engenharia: gates de qualidade (v0.7.9)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito
 por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório só, no GitHub,
@@ -32,6 +32,10 @@ quality-gates        # roda os gates localmente, comparando com origin/main
 Para ligar os gates no CI de um projeto, siga [a adoção](docs/adocao.md). Precisa de
 Python 3.11+ e Node.js.
 
+Para revisão automatizada, `quality-gates --report-json <arquivo>` registra a revisão,
+os resultados e mudanças na política. O GitHub Actions e o Azure Pipelines publicam
+o relatório como artefato. Veja [adoção no CI](docs/adocao.md#relatório-do-ci-para-revisão).
+
 ## Os gates
 
 | Gate | Onde | O que pega | Resultado |
@@ -40,10 +44,12 @@ Python 3.11+ e Node.js.
 | duplicacao | Núcleo | Bloco copiado que não existia na branch de destino; se o projeto pedir, também a cópia com nomes ou valores trocados | Bloqueia |
 | complexidade | Núcleo | Função acima de 15 que nasce no PR ou que piora | Bloqueia |
 | dependencias | Núcleo | Mudança nos arquivos de dependência | Avisa |
+| build, typecheck, migrations, api_contract | Opcionais | Comandos de CI definidos pelo projeto | Avisa ou bloqueia, conforme a configuração |
 | lint | Módulo | Erros prováveis e código sem uso dentro do arquivo | Bloqueia |
 | docstring | Módulo Python | Função, método ou classe pública nova sem docstring | Bloqueia; opcional |
 | arquitetura | Módulo | Funcionalidade importando outra; dependência na direção errada | Bloqueia |
 | sem-uso | Módulo | Código novo que ninguém chama ou importa | Bloqueia |
+| secrets, dependency_audit | Opcionais | Checks defensivos configurados pelo projeto | Avisa ou bloqueia, conforme a configuração |
 | notebooks | Ciência de dados | Notebook com resultado salvo; função ou classe nova dentro de notebook | Bloqueia |
 | arquivos | Ciência de dados | Arquivo de dados ou de modelo dentro do git; arquivo acima de 1 MB | Bloqueia |
 | modelo | Ciência de dados | Métrica do modelo pior que a referência versionada | Bloqueia; opcional |
@@ -97,15 +103,14 @@ código e o comando de teste.
 | `gates/action.yml`, `gates/azure-steps.yml` | Action do GitHub e template de steps do Azure Pipelines |
 | `.github/workflows/quality-gates.yml` | Workflow reutilizável que os projetos chamam |
 | `.github/workflows/kit-ci.yml` | CI do próprio kit |
-| `gates/tests/` | Suíte de regressão (174 cenários) |
+| `gates/tests/` | Suíte de regressão e consumidor de teste |
 | `examples/` | Arquivos que cada projeto copia |
 | `docs/` | Documentação detalhada |
 | `skills/` | Skills em piloto: cópias fixadas de terceiros (tdd, code-review, retro, security-audit) e a `entrega`, do pedido ao PR: [uso e origem](skills/README.md) |
 
 ## Status
 
-Testado localmente em projetos reais de Python (FastAPI) e de front (React com Vite), com
-a suíte de regressão do kit. **Nenhum workflow foi executado ainda no GitHub nem no Azure
-DevOps**, e o `anti-duplicacao` não foi exercitado em uma sessão real do Claude Code ou do
-Codex. Antes de tornar o check obrigatório, abra um PR de teste em um projeto de cada
-plataforma. Detalhes em [o que foi testado](docs/testado.md).
+O CI do próprio Kit executa a suíte de regressão. Para esta versão, o caminho pelo wheel e
+os três cenários do consumidor de teste foram verificados localmente. Antes de tornar o
+check obrigatório, valide o workflow reutilizável e a publicação dos artefatos em um PR
+real de cada plataforma. Detalhes em [o que foi testado](docs/testado.md).

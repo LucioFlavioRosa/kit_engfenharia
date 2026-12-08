@@ -12,44 +12,71 @@ Sai com 0 se tudo passou, 1 se algum gate falhou, 2 se o ambiente esta incomplet
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 import tempfile
+import tomllib
+import traceback
 from pathlib import Path
 from types import ModuleType
 
-import tomllib
-
 from . import VERSION, core, profiles
-from .common import (CONFIG_FILE, Context, SetupError, changed_files, git, resolve_base,
-                     show_real_paths_in_git)
+from .checks import CHECK_NAMES, configured_checks
+from .common import (
+    CONFIG_FILE,
+    ConfigurationError,
+    Context,
+    SetupError,
+    changed_files,
+    git,
+    resolve_base,
+    show_real_paths_in_git,
+)
+from .policy import policy_changes
+from .redaction import sanitize
+from .report import Report
+
+LOGGER = logging.getLogger(__name__)
 
 # Ordem em que os gates aparecem no resultado. Gates fora da lista vao para o fim.
 ORDER = ["lint", "docstring", "testes", "arquitetura", "duplicacao", "complexidade", "sem-uso",
-         "notebooks", "arquivos", "modelo", "dependencias"]
+         "notebooks", "arquivos", "modelo", "dependencias", *CHECK_NAMES]
 
 
 def load_config(root: Path) -> tuple[dict, ModuleType | None]:
     """Padroes do nucleo < padroes do modulo de linguagem < quality-gates.toml do projeto."""
     path = root / CONFIG_FILE
     if not path.exists():
-        raise SetupError(f"{CONFIG_FILE} nao encontrado na raiz do repositorio. "
+        raise ConfigurationError(f"{CONFIG_FILE} nao encontrado na raiz do repositorio. "
                          "Modelo em examples/ no kit.")
     try:
         data = tomllib.loads(path.read_text())
     except tomllib.TOMLDecodeError as exc:
-        raise SetupError(f"{CONFIG_FILE} invalido: {exc}") from exc
-    profile = profiles.load(data["profile"]) if data.get("profile") else None
+        raise ConfigurationError(f"{CONFIG_FILE} invalido: {exc}") from exc
+    name = data.get("profile", "")
+    if not isinstance(name, str):
+        raise ConfigurationError(f"`profile` em {CONFIG_FILE} deve ser texto.")
+    profile = profiles.load(name) if name else None
     config = {**core.DEFAULTS, **(profile.DEFAULTS if profile else {}), **data}
-    if not config.get("source"):
-        raise SetupError(f"declare `source` em {CONFIG_FILE}: a pasta do codigo de producao.")
+    if not isinstance(config.get("source"), str) or not config["source"].strip():
+        raise ConfigurationError(f"declare `source` em {CONFIG_FILE}: a pasta do codigo de producao.")
+    policy_paths = config.get("policy_paths", [])
+    if not isinstance(policy_paths, list) or any(not isinstance(path, str) or not path for path in policy_paths):
+        raise ConfigurationError("`policy_paths` deve ser uma lista de padroes nao vazios.")
     return config, profile
 
 
-def publish(results: list[tuple[str, str, list[str]]], hints: dict[str, str]) -> None:
+def publish(report: Report) -> None:
     """Resumo na pagina do pipeline e anotacoes de erro (GitHub ou Azure)."""
-    rows = ["| Gate | Resultado |", "|---|---|", *[f"| {n} | {s} |" for n, s, _ in results]]
-    markdown = "\n".join(["### Gates de qualidade", "", *rows, ""])
+    rows = ["| Gate | Resultado |", "|---|---|"]
+    rows.extend(f"| {check['gate']} | {check['status']} |" for check in report.checks.values())
+    lines = ["### Gates de qualidade", "", *rows, ""]
+    if report.error:
+        lines += [f"Execução interrompida ({report.error['kind']}). Consulte o relatório e o log.", ""]
+    if report.policy_changes:
+        lines += ["Alterações na política dos gates requerem revisão dos responsáveis.", ""]
+    markdown = "\n".join(lines)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
             fh.write(markdown + "\n")
@@ -58,60 +85,95 @@ def publish(results: list[tuple[str, str, list[str]]], hints: dict[str, str]) ->
         summary = Path(os.environ.get("AGENT_TEMPDIRECTORY", tempfile.gettempdir())) / "gates.md"
         summary.write_text(markdown)
         print(f"##vso[task.uploadsummary]{summary}")
-    for name, status, _ in results:
-        if status == "FALHOU":
-            hint = hints.get(name, "veja o detalhe no log")
+    for result in report.checks.values():
+        if result["status"] == "FALHOU":
+            name = result["gate"]
+            hint = result.get("hint", "veja o detalhe no log")
             if os.environ.get("GITHUB_ACTIONS"):
                 print(f"::error title=Gate {name}::{hint}")
             if os.environ.get("TF_BUILD"):
                 print(f"##vso[task.logissue type=error]Gate {name}: {hint}")
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--base", help="ref da branch de destino (padrao: detecta no CI, senao origin/main)")
-    args = parser.parse_args()
-
+def run_checks(base: str | None, report: Report) -> int:
     show_real_paths_in_git()
     root = Path(git("rev-parse", "--show-toplevel").strip())
     os.chdir(root)
+    report.commit = git("rev-parse", "HEAD").strip()
+    report.worktree_dirty = bool(git("status", "--porcelain", "-z"))
     config, profile = load_config(root)
-    merge_base = resolve_base(args.base)
+    report.profile = profile.NAME if profile else None
+    merge_base = resolve_base(base)
+    report.base = merge_base
     changed = changed_files(merge_base)
 
-    gates = core.GATES + (profile.GATES if profile else [])
+    gates = core.GATES + (profile.GATES if profile else []) + configured_checks(config)
     gates.sort(key=lambda gate: ORDER.index(gate[0]) if gate[0] in ORDER else len(ORDER))
     hints = {**core.HINTS, **(profile.HINTS if profile else {})}
-    module = profile.NAME if profile else "nenhum (so o nucleo)"
+    module = report.profile or "nenhum (so o nucleo)"
     print(f"gates {VERSION} | modulo {module} | base {merge_base[:10]} | "
           f"{len(changed)} arquivo(s) alterado(s)\n")
 
-    results = []
+    for name, _ in gates:
+        report.record(name, "NAO_EXECUTADO", [])
     with tempfile.TemporaryDirectory() as tmp_name:
         ctx = Context(root=root, config=config, profile=profile, merge_base=merge_base,
                       changed=changed, tmp=Path(tmp_name))
-        for name, gate in gates:
-            status, detail = gate(ctx)
-            results.append((name, status, detail))
-            print(f"[{status}] {name}")
-            for line in detail:
-                print(f"    {line}")
-            if status == "FALHOU" and name in hints:
-                print(f"    Como corrigir: {hints[name]}")
-    print()
-    publish(results, hints)
+        report.policy_changes = [sanitize(path) for path in policy_changes(ctx)]
+        if report.policy_changes:
+            print("[AVISO] politica dos gates: solicite revisao dos responsaveis")
+            for path in report.policy_changes:
+                print(f"    {path}")
 
-    failed = [name for name, status, _ in results if status == "FALHOU"]
-    print(f"Resultado: {'FALHOU em ' + ', '.join(failed) if failed else 'todos os gates passaram'}")
+        for name, gate in gates:
+            report.active_gate = name
+            status, detail = gate(ctx)
+            hint = hints.get(name) if status == "FALHOU" else None
+            result = report.record(name, status, detail, hint)
+            report.active_gate = None
+            print(f"[{status}] {name}")
+            for line in result["evidence"]:
+                print(f"    {line}")
+            if "hint" in result:
+                print(f"    Como corrigir: {result['hint']}")
+
+    failed = [name for name, result in report.checks.items() if result["status"] == "FALHOU"]
+    print(f"\nResultado: {'FALHOU em ' + ', '.join(failed) if failed else 'nenhum gate bloqueou'}")
     return 1 if failed else 0
 
 
-def cli() -> None:
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--base", help="ref da branch de destino (padrao: detecta no CI, senao origin/main)")
+    parser.add_argument("--report-json", type=Path, metavar="ARQUIVO", help="grava os resultados em JSON")
+    args = parser.parse_args()
+    path = args.report_json.absolute() if args.report_json else None
+
+    report = Report()
     try:
-        sys.exit(main())
-    except SetupError as exc:
-        print(f"Ambiente incompleto: {exc}", file=sys.stderr)
-        sys.exit(2)
+        code = run_checks(args.base, report)
+    except (SetupError, OSError) as exc:
+        kind = "configuracao" if isinstance(exc, ConfigurationError) else "ambiente"
+        message = report.record_error(kind, str(exc))
+        print(f"Ambiente incompleto: {message}", file=sys.stderr)
+        code = 2
+    except Exception as exc:  # noqa: BLE001 — limite do CLI, publica evidência sanitizada
+        report.record_error("interno", str(exc))
+        code = 2
+        LOGGER.error("Falha interna ao executar os gates\n%s", sanitize(traceback.format_exc()))
+
+    try:
+        if path:
+            report.write(path, code)
+        publish(report)
+    except OSError as exc:
+        print(f"Falha ao publicar os resultados: {sanitize(str(exc))}", file=sys.stderr)
+        return 2
+    return code
+
+
+def cli() -> None:
+    sys.exit(main())
 
 
 if __name__ == "__main__":
