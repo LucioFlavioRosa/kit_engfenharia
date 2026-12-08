@@ -144,8 +144,11 @@ pelo Git. A saída do terminal continua disponível.
 
 O CLI sanitiza o terminal e o JSON do Kit antes de publicar evidências. Ele mascara
 formatos reconhecidos de tokens, cabeçalhos, URLs com credenciais e chaves privadas,
-além de valores de variáveis de ambiente com nomes comuns de segredo. Para incluir
-variáveis com nomes próprios do projeto, informe seus **nomes** em
-`QUALITY_GATES_REDACT_ENV`, separados por vírgulas. Use a sanitização do próprio scanner
+além de valores de variáveis de ambiente com nomes comuns de segredo. Dessas ficam de fora
+a pasta de trabalho (`PWD`), os valores que são uma pasta absoluta existente e as palavras de
+configuração (`true`, `false`, `none`, `null`, `enabled`, `disabled`): mascará-los apagaria
+caminhos e palavras comuns da evidência. Para incluir variáveis com nomes próprios do projeto,
+ou uma delas que o filtro deixou passar, informe seus **nomes** em
+`QUALITY_GATES_REDACT_ENV`, separados por vírgulas; essas são sempre mascaradas. Use a sanitização do próprio scanner
 e configure comandos para emitir somente a evidência necessária. A máscara cobre os
 formatos reconhecidos e a saída gerada pelo CLI.
