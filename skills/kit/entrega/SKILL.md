@@ -57,7 +57,9 @@ Chame `code-review` sobre a diferença desde o ponto de partida da branch, com `
 
 Rode os gates de novo. Revise outra vez, uma só, quando a correção alterar código de produção.
 
-Pronto quando cada achado tem um destino cumprido.
+Em seguida, peça a **revisão cruzada**: o outro agente lê a mudança, só leitura (Claude Code chama o Codex; Codex chama o Claude Code). Comandos e prompt em [revisao-cruzada.md](revisao-cruzada.md). Os achados dele passam pela mesma triagem acima. Sem o outro agente disponível, escreva "revisão cruzada não rodou" e o motivo no relatório e nas *Observações* do PR, e siga.
+
+Pronto quando cada achado, dos dois revisores, tem um destino cumprido e o relatório diz se a revisão cruzada rodou.
 
 ## 6. Parar de verdade
 
@@ -71,6 +73,6 @@ Corpo, em português: o que mudou e por quê; como testar; *Assunções*; achado
 
 ## 8. Relatório final
 
-Em poucas linhas: link do PR, o que mudou, resultado do `code-review` (achados aplicados e adiados), *Assunções* e pendências.
+Em poucas linhas: link do PR, o que mudou, resultado do `code-review` e da revisão cruzada (achados aplicados e adiados), *Assunções* e pendências.
 
-Depois, acrescente ao fim de `$(git rev-parse --git-path piloto-skills.md)` (dentro de `.git`, só local) uma linha com: data, pedido, interações com a pessoa (perguntas + aprovação + paradas), achados da revisão que os gates não pegariam, alertas falsos.
+Depois, acrescente ao fim de `$(git rev-parse --git-path piloto-skills.md)` (dentro de `.git`, só local) uma linha com: data, pedido, interações com a pessoa (perguntas + aprovação + paradas), achados da revisão que os gates não pegariam, achados que só a revisão cruzada trouxe, alertas falsos.
