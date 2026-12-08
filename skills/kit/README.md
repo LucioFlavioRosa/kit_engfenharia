@@ -40,10 +40,29 @@ explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito 
 | 2. Dúvidas | Cada dúvida é resolvida lendo, adotada como assunção ou perguntada. Pergunta só o que muda o resultado, numa rodada, até quatro | Só se houver pergunta |
 | 3. Plano | Uma tela, uma aprovação, que autoriza branch, commits, push e PR em rascunho | Sim, uma vez |
 | 4. Implementar | `tdd`, uma fatia por vez, gates ao fim de cada fatia | Não |
-| 5. Revisar | `code-review` com o plano como spec. Achado no escopo é aplicado; o que muda a regra vira pendência | Não |
+| 5. Revisar | `code-review` com o plano como spec e, em seguida, revisão cruzada pelo outro agente. Achado no escopo é aplicado; o que muda a regra vira pendência | Não |
 | 6. Parar | Só em teste que resiste, gate fora do plano, contradição com o pedido ou ação irreversível | Só nesses casos |
 | 7. PR | Rascunho, no GitHub ou no Azure DevOps | Não |
 | 8. Relatório | Link, assunções, pendências e uma linha do piloto em `.git/piloto-skills.md` | Lê |
+
+## Revisão cruzada
+
+Antes do PR, o outro agente revisa a mudança em modo somente leitura: no Claude Code, quem
+revisa é o Codex; no Codex, é o Claude Code. Um revisor de outro modelo não herda as
+suposições de quem escreveu o código. Os comandos e o prompt estão em
+[`entrega/revisao-cruzada.md`](entrega/revisao-cruzada.md).
+
+- **Precisa** dos dois CLIs instalados e autenticados na máquina (`codex --version` e
+  `claude --version`). Cada revisão gasta o limite do plano do agente que revisa.
+- **Falha à vista.** Se o outro agente não rodar (sem CLI, sem login, tempo esgotado, sandbox
+  sem rede), a skill não contorna: escreve "revisão cruzada não rodou" e o motivo no relatório
+  e no PR. Revisão ausente registrada vale mais que revisão ausente em silêncio.
+- **Comandos conferidos na documentação, não executados.** `codex exec --sandbox read-only` e
+  `claude -p --permission-mode dontAsk` foram checados nas documentações de cada ferramenta; o
+  primeiro uso real confirma. O sentido Codex chamando Claude Code é o menos garantido: o
+  sandbox do Codex pode bloquear a rede que o `claude -p` precisa.
+- **Critério do piloto:** quantos achados só a revisão cruzada trouxe, em relação ao
+  `code-review` próprio. Se for sempre zero em duas semanas, o custo não se paga.
 
 ## O que a skill não resolve sozinha
 
