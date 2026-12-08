@@ -54,14 +54,19 @@ suposições de quem escreveu o código. Os comandos e o prompt estão em
 
 - **Precisa** dos dois CLIs instalados e autenticados na máquina (`codex --version` e
   `claude --version`). Cada revisão gasta o limite do plano do agente que revisa.
-- **Falha à vista.** Se o outro agente não rodar (sem CLI, sem login, tempo esgotado, sandbox
-  sem rede), a skill não contorna: escreve "revisão cruzada não rodou" e o motivo no relatório
-  e no PR. Revisão ausente registrada vale mais que revisão ausente em silêncio.
-- **Comandos conferidos antes do uso.** `codex exec --sandbox read-only -c model_reasoning_effort="high"`
-  foi executado na máquina do piloto, e o cabeçalho confirmou `reasoning effort: high`. O
-  `claude -p --effort high --permission-mode dontAsk` foi checado só na documentação; o primeiro
-  uso real confirma. O sentido Codex chamando Claude Code é o menos garantido: o
-  sandbox do Codex pode bloquear a rede que o `claude -p` precisa.
+- **O revisor não executa nada.** A skill monta um pacote (plano, padrões do repositório,
+  commits, diferença e arquivos alterados inteiros) e o entrega pela entrada padrão. O
+  primeiro pedido, "leia o arquivo e rode o `git diff`", falhou no Windows: o sandbox somente
+  leitura do Codex recusou qualquer comando, até ler um arquivo. Com o pacote na entrada, o
+  revisor não depende do sandbox da máquina.
+- **Falha à vista.** Se o outro agente não rodar (sem CLI, sem login, tempo esgotado) ou
+  responder sem revisar (pede para colar conteúdo, cita comando bloqueado), a skill chama de
+  novo uma vez; se persistir, não contorna: escreve "revisão cruzada não rodou" e o motivo no
+  relatório e no PR. Revisão ausente registrada vale mais que revisão ausente em silêncio.
+- **O que já foi verificado.** `codex exec` com o pacote pela entrada padrão e esforço
+  `high` rodou no piloto (front, Windows, Codex 0.167.0) e trouxe achados que os gates não
+  pegam. O sentido Codex chamando Claude Code foi checado só na documentação e num teste de
+  fumaça do `claude -p --effort high --permission-mode dontAsk`; o primeiro uso real confirma.
 - **Critério do piloto:** quantos achados só a revisão cruzada trouxe, em relação ao
   `code-review` próprio. Se for sempre zero em duas semanas, o custo não se paga.
 

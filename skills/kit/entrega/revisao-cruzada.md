@@ -4,50 +4,67 @@ Leitura independente da mudança pelo **outro** agente: quem roda no Claude Code
 
 Roda uma vez, depois que o `code-review` próprio e as correções dele terminaram e antes do PR.
 
-## 1. Preparar o pedido
+**O revisor não executa nada.** Ele recebe tudo pela entrada padrão, num único pacote. No piloto, no Windows, o sandbox somente leitura do Codex recusou qualquer comando, até ler um arquivo ou rodar `git status`, e um pedido do tipo "leia o arquivo e rode o `git diff`" nunca funciona ali. Com o pacote inteiro na entrada, o revisor não precisa de comando nenhum, o sandbox continua somente leitura e o resultado não depende de como cada máquina o configura. Vale nos dois sentidos.
 
-Escreva o pedido num arquivo, para a chamada de linha de comando ficar curta e sem aspas aninhadas, em `$(git rev-parse --git-path revisao-cruzada.md)`:
+## 1. Montar o pacote
+
+Escreva um arquivo só, em `$(git rev-parse --git-path revisao-cruzada-pacote.md)` (dentro de `.git`, fora de qualquer commit). Seções, nesta ordem:
+
+1. **Instrução do revisor**, o texto abaixo.
+2. **Plano aprovado**: o conteúdo de `entrega-plano.md` e, se houver, a especificação do projeto.
+3. **Padrões do repositório**: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` e o que mais o repositório documentar, inteiros.
+4. **Commits**: `git log --oneline <base>..HEAD`.
+5. **Diferença**: `git diff <base>...HEAD`.
+6. **Arquivos alterados**, cada um **inteiro**, sob o título do caminho: os modificados ou criados pela branch (`git diff --name-only --diff-filter=AM <base>...HEAD`) e os ainda não rastreados (`git ls-files --others --exclude-standard`). O diff sozinho esconde o contexto em que a mudança mora.
+
+`<base>` é o ponto de partida da branch (`git merge-base origin/<principal> HEAD`). Texto da instrução:
 
 ```
-Você é revisor independente, só leitura: não edite arquivo, não faça commit.
-Revise a diferença `git diff <base>...HEAD` mais os arquivos novos (`git ls-files --others --exclude-standard`).
-Spec: <caminho de entrega-plano.md e da especificação do projeto, se houver>.
-Padrões: <AGENTS.md, CLAUDE.md, CONTRIBUTING.md e o que mais o repositório documentar>.
+Você é revisor independente, só leitura: não edite arquivo, não faça commit e não execute comando. Tudo o que você precisa está neste material, em seções.
+Revise a mudança das seções "Commits", "Diferença" e "Arquivos alterados".
+Spec: seção "Plano aprovado".
+Padrões: seção "Padrões do repositório".
 Relate por arquivo e trecho, cada achado com gravidade (alta, média, baixa):
-1. requisito da spec ausente, parcial ou implementado errado;
+1. requisito da spec ausente, parcial ou implementado errado, ou item que o plano citava e a mudança deixou de fazer;
 2. violação de padrão documentado;
 3. bug, caso de borda sem teste ou risco de segurança.
 Até 400 palavras. Sem achado, diga "nenhum achado" e o que você conferiu.
 ```
 
-`<base>` é o ponto de partida da branch (`git merge-base origin/<principal> HEAD`). Não inclua os achados do `code-review` próprio: a independência é o que se está comprando.
+Não inclua os achados do `code-review` próprio: a independência é o que se está comprando. Se o pacote ficar grande demais (o `claude -p` recusa entrada acima de 10 MB; o Codex tem o limite de contexto do modelo), tire os arquivos inteiros e deixe o diff com mais contexto (`git diff -U20`).
 
 ## 2. Chamar o outro agente
 
-Rode em primeiro plano, na raiz do repositório (a revisão leva minutos).
+Rode em primeiro plano, na raiz do repositório (a revisão leva minutos). A instrução vai dentro do pacote; a entrada padrão é o prompt inteiro.
 
-**Você é o Claude Code, chame o Codex.** `codex exec` roda em sandbox somente leitura por padrão:
-
-```
-codex exec --sandbox read-only -c model_reasoning_effort="high" "Leia <caminho do arquivo do passo 1> e execute a revisão descrita nele."
-```
-
-`codex review --base <base>` também revisa a diferença, mas não aceita prompt junto (verificado só em scripts de terceiros, pode variar por versão), então não leva a spec: prefira o `codex exec`.
-
-**Você é o Codex, chame o Claude Code.** `--permission-mode dontAsk` nega tudo o que pediria aprovação (edição, comando fora da lista) e deixa passar leitura de arquivo e os comandos listados:
+**Você é o Claude Code, chame o Codex.** `codex exec` roda em sandbox somente leitura por padrão, e `-` faz a entrada padrão virar o prompt completo:
 
 ```
-claude -p "Leia <caminho do arquivo do passo 1> e execute a revisão descrita nele." --effort high --permission-mode dontAsk --allowedTools "Bash(git diff *)" "Bash(git log *)" "Bash(git show *)"
+codex exec --sandbox read-only -c model_reasoning_effort="high" - < "$(git rev-parse --git-path revisao-cruzada-pacote.md)"
 ```
+
+`codex review --base <base>` também revisa a diferença, mas não aceita prompt junto (verificado só em scripts de terceiros, pode variar por versão) e lê a diferença por conta própria, o que o sandbox do Windows pode recusar. Não leva a spec: prefira o `codex exec`.
+
+**Você é o Codex, chame o Claude Code.** `-p` lê a entrada padrão e a acrescenta ao prompt. `--permission-mode dontAsk` nega tudo o que pediria aprovação (edição, comando):
+
+```
+claude -p "Siga a instrução do início do material recebido." --effort high --permission-mode dontAsk < "$(git rev-parse --git-path revisao-cruzada-pacote.md)"
+```
+
+O `<` é do shell tipo bash. No Windows PowerShell 5.1 ele não existe, e o pipe (`Get-Content ... | comando`) converte a codificação e pode trocar os acentos por `?`; nesse caso rode por `cmd /c "<comando> < <arquivo>"`, que entrega os bytes como estão. Essa forma não foi testada aqui: se o pacote chegar com acento quebrado, registre como "revisão cruzada não rodou".
 
 Os dois precisam estar instalados e autenticados na máquina (`codex --version`, `claude --version`).
 
 **Esforço de raciocínio alto.** O padrão de cada CLI pode ser baixo ou nenhum (o Codex da máquina do piloto mostrava `reasoning effort: none`), e revisão rasa não serve a este passo. Por isso as duas chamadas pedem `high`. O cabeçalho que o `codex exec` imprime confirma o valor aplicado; se ele não mostrar `high`, ou se o `claude` rejeitar `--effort`, siga sem a opção e registre o valor usado nas *Observações* do PR.
 
-## 3. Usar o resultado
+## 3. Conferir se rodou e usar o resultado
 
-Os achados entram na mesma triagem do passo 5 da `entrega` (aplicar, registrar, perguntar), junto com os do `code-review`. Achado que os dois revisores apontam sobe de importância. Não rode uma segunda rodada cruzada.
+**Resposta válida** lista achados por arquivo e trecho, cada um com gravidade, ou diz "nenhum achado" e o que o revisor conferiu.
+
+**Não rodou de verdade** quando a resposta pede para colar conteúdo ou arquivo, cita comando ou sandbox bloqueado, vem vazia ou não segue o formato. Chame de novo **uma vez**, com o mesmo pacote. Isso repete a revisão que não aconteceu e não conta como segunda rodada. Se a segunda resposta também for inválida, siga o passo 4.
+
+Com resposta válida, os achados entram na mesma triagem do passo 5 da `entrega` (aplicar, registrar, perguntar), junto com os do `code-review`. Achado que os dois revisores apontam sobe de importância. Achado que pede para refazer o que o plano aprovado citava e a implementação tirou é do grupo *Perguntar*. Não rode uma segunda rodada cruzada depois de uma resposta válida.
 
 ## 4. Quando não rodar
 
-Comando não encontrado, sem autenticação, tempo esgotado ou sandbox sem rede: **não contorne** (não desligue o sandbox, não troque permissões). Escreva "revisão cruzada não rodou: <motivo>" no relatório final e na seção *Observações* do PR, e siga. Ausência registrada é o que mantém a garantia honesta.
+Comando não encontrado, sem autenticação, tempo esgotado, pacote que o revisor recusa ou resposta inválida mesmo na segunda chamada: **não contorne** (não desligue o sandbox, não troque permissões, não peça ao revisor para executar comandos). Escreva "revisão cruzada não rodou: <motivo>" no relatório final e na seção *Observações* do PR, e siga. Ausência registrada é o que mantém a garantia honesta.
