@@ -5,6 +5,7 @@ configuracao (quality-gates.toml) ou dos padroes do modulo de linguagem.
 """
 from __future__ import annotations
 
+import ast
 import fnmatch
 import glob
 import json
@@ -14,7 +15,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .common import CONFIG_FILE, Context, Result, SetupError, file_at, npx, project_dir, quote, repo_path, run, tool
+from .common import (CONFIG_FILE, ConfigurationError, Context, Result, SetupError, file_at, git, npx, project_dir,
+                     quote, repo_path, report_stamp, report_target, run, tool)
+from .redaction import sanitize
 
 JSCPD = "jscpd@5.4.3"
 
@@ -38,7 +41,7 @@ DEFAULTS = {
 }
 
 HINTS = {
-    "testes": "Teste o comportamento novo. Teste sem assercao nao conta como cobertura.",
+    "testes": "Teste o comportamento novo. Inclua assercoes que verificam o resultado esperado.",
     "duplicacao": "Reutilize a implementacao que ja existe em vez de copiar. Se as duas "
                   "precisam existir, extraia a parte comum. Se a repeticao for mesmo "
                   "necessaria, explique no PR: quem revisa (nao o autor) aceita com o "
@@ -55,12 +58,12 @@ def coverage_scope(ctx: Context) -> list[str]:
     declared = ctx.config.get("diff_coverage_include") or []
     patterns = [declared] if isinstance(declared, str) else declared
     if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
-        raise SetupError(f"`diff_coverage_include` em {CONFIG_FILE} deve ser uma lista de padroes, "
+        raise ConfigurationError(f"`diff_coverage_include` em {CONFIG_FILE} deve ser uma lista de padroes, "
                          'como ["src/dominio/**"].')
     for pattern in patterns:
         # um padrao que nao casa com nada (erro de digitacao) desligaria o gate em silencio
         if next(glob.iglob(pattern, root_dir=ctx.root, recursive=True), None) is None:
-            raise SetupError(f"`diff_coverage_include` em {CONFIG_FILE}: o padrao '{pattern}' nao "
+            raise ConfigurationError(f"`diff_coverage_include` em {CONFIG_FILE}: o padrao '{pattern}' nao "
                              "casa com nenhum arquivo do repositorio.")
     return patterns
 
@@ -156,22 +159,24 @@ def gate_tests(ctx: Context) -> Result:
     if not command:
         return "FALHOU", [f"`test_command` nao declarado em {CONFIG_FILE}."]
     scope = coverage_scope(ctx)
-    declared = ctx.config.get("coverage_report")
-    report = ctx.root / declared if declared else ctx.tmp / "coverage.xml"
-    report.unlink(missing_ok=True)  # um relatorio antigo nao pode valer por este PR
-    values = {"python": quote(sys.executable), "coverage_report": quote(str(report)),
-              "source": ctx.config["source"], "tests": ctx.config.get("tests", "")}
+    files = []
     if "{changed_files}" in command:  # o projeto escolheu rodar so os testes ligados ao PR
         files = sorted(f for f in ctx.changed if (ctx.root / f).is_file())
         if not files:
-            return "PASSOU", ["nenhum arquivo alterado existe na branch: o comando de teste nao rodou."]
-        values["changed_files"] = " ".join(quote(f) for f in files)
+            return "PULADO", ["nenhum arquivo alterado existe na branch: o comando de teste nao rodou."]
+    report = report_target(ctx, "coverage_report", command, "coverage.xml")
+    previous = report_stamp(report)
+    values = {"python": quote(sys.executable), "coverage_report": quote(str(report)),
+              "source": ctx.config["source"], "tests": ctx.config.get("tests", ""),
+              "changed_files": " ".join(quote(f) for f in files)}
     for key, value in values.items():
         command = command.replace("{" + key + "}", value)
     proc = subprocess.run(command, shell=True, encoding="utf-8", errors="replace", capture_output=True)
+    if proc.returncode in (126, 127):
+        raise SetupError(f"comando de teste indisponivel (saida {proc.returncode}).")
     if proc.returncode != 0:
-        return "FALHOU", ["testes falharam:", *(proc.stdout + proc.stderr).strip().splitlines()[-15:]]
-    if not report.exists():
+        return "FALHOU", ["testes falharam:", *sanitize(proc.stdout + "\n" + proc.stderr).strip().splitlines()[-15:]]
+    if not report.is_file() or report_stamp(report) == previous:
         return "FALHOU", [f"o comando de teste nao gerou o relatorio de cobertura em {report}."]
     report = repo_relative_report(ctx, report)
 
@@ -180,7 +185,7 @@ def gate_tests(ctx: Context) -> Result:
     # arquivo novo ainda nao commitado tambem conta: na maquina, o resultado e o do CI
     proc, numbers = diff_cover(ctx, report, "--compare-branch", ctx.merge_base, "--include-untracked",
                                "--fail-under", str(minimum), *(["--include", *scope] if scope else []))
-    detail = [line for line in proc.stdout.splitlines() if line.strip() and not set(line) <= {"-"}]
+    detail = [line for line in sanitize(proc.stdout).splitlines() if line.strip() and not set(line) <= {"-"}]
     measured = set(numbers.get("src_stats", {}))
     unmeasured = unmeasured_code(ctx, report, scope, measured) if "src_stats" in numbers else {}
     if unmeasured:  # entram na conta como linhas sem cobertura
@@ -197,7 +202,7 @@ def gate_tests(ctx: Context) -> Result:
         return "PASSOU", lines
     if proc.returncode != 0:
         return "FALHOU", [f"cobertura das linhas alteradas abaixo de {minimum}%:", *where,
-                          *detail, *proc.stderr.strip().splitlines()[-3:]]
+                          *detail, *sanitize(proc.stderr).strip().splitlines()[-3:]]
     return "PASSOU", [*where, *[line for line in detail if line.startswith(("Coverage", "No lines"))]]
 
 
@@ -280,7 +285,7 @@ def min_new_share(config: dict) -> float:
     """
     value = config.get("duplication_min_new_share", 0)
     if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 1:
-        raise SetupError(f"`duplication_min_new_share` em {CONFIG_FILE} deve ser um numero de 0 a 1, "
+        raise ConfigurationError(f"`duplication_min_new_share` em {CONFIG_FILE} deve ser um numero de 0 a 1, "
                          "como 0.5.")
     return float(value)
 
@@ -347,7 +352,7 @@ def gate_duplication(ctx: Context) -> Result:
     """Nenhum bloco copiado que nao existia na branch de destino."""
     renamed = ctx.config.get("duplication_renamed", False)
     if not isinstance(renamed, bool):
-        raise SetupError(f"`duplication_renamed` em {CONFIG_FILE} deve ser true ou false.")
+        raise ConfigurationError(f"`duplication_renamed` em {CONFIG_FILE} deve ser true ou false.")
     min_share = min_new_share(ctx.config)
     report = ctx.tmp / "jscpd"
     cmd = npx([JSCPD], "jscpd", ctx.config["source"], "--baseline-from-ref", ctx.merge_base,
@@ -367,8 +372,8 @@ def gate_duplication(ctx: Context) -> Result:
     result = new_clones(ctx, report / "jscpd-report.json", min_share)
     if result is None or result == ([], 0, 0, 0):
         # sem relatorio, ou falha sem nenhum bloco novo: saida inesperada da ferramenta
-        lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
-        return "FALHOU", lines[-25:]
+        lines = [line for line in sanitize(proc.stdout + "\n" + proc.stderr).splitlines() if line.strip()]
+        raise SetupError("jscpd falhou:\n" + "\n".join(lines[-25:]))
     clones, shrunk, imports, below = result
     if not clones:
         notes = []
@@ -388,18 +393,38 @@ def gate_duplication(ctx: Context) -> Result:
     return "FALHOU", detail
 
 
-def complexities(path: str, code: str) -> dict[str, int] | None:
-    """Complexidade por funcao, ou None se a linguagem do arquivo nao e suportada.
+def python_function_names(code: str) -> dict[int, str]:
+    """Nomes qualificados das funções Python por linha de declaração."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return {}
+    names = {}
+    pending = [(tree, "")]
+    while pending:
+        node, scope = pending.pop()
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            scope += node.name
+            if not isinstance(node, ast.ClassDef):
+                names[node.lineno] = scope
+            scope += "."
+        pending.extend((child, scope) for child in ast.iter_child_nodes(node))
+    return names
 
-    Funcoes de mesmo nome no arquivo (metodos de classes diferentes) contam pela maior.
-    """
+
+def complexities(path: str, code: str) -> dict[tuple[str, int], int] | None:
+    """Mantém uma medida por declaração, inclusive quando o leitor repete nomes."""
     import lizard
 
     if lizard.get_reader_for(path) is None:
         return None
-    result: dict[str, int] = {}
+    qualified = python_function_names(code) if path.endswith(".py") else {}
+    result: dict[tuple[str, int], int] = {}
+    occurrences: dict[str, int] = {}
     for function in lizard.analyze_file.analyze_source_code(path, code).function_list:
-        result[function.name] = max(result.get(function.name, 0), function.cyclomatic_complexity)
+        name = qualified.get(function.start_line, function.name)
+        occurrences[name] = occurrences.get(name, 0) + 1
+        result[name, occurrences[name]] = function.cyclomatic_complexity
     return result
 
 
@@ -407,40 +432,53 @@ def gate_complexity(ctx: Context) -> Result:
     """Funcao acima do limite nao pode nascer nem piorar. Abaixo dele, cresce a vontade."""
     limit = ctx.config["complexity_limit"]
     problems = []
+    changes = git("diff", "--name-status", "-z", "--diff-filter=R", "-M", ctx.merge_base)
+    fields = changes.rstrip("\0").split("\0") if changes else []
+    origins = {new: old for _, old, new in zip(fields[::3], fields[1::3], fields[2::3])}
     for path in sorted(f for f in ctx.changed if ctx.in_source(f) and (ctx.root / f).is_file()):
         head = complexities(path, (ctx.root / path).read_text(errors="replace"))
         if head is None:
             continue
-        base = complexities(path, file_at(ctx.merge_base, path) or "") or {}
-        for name, value in sorted(head.items()):
+        base = complexities(path, file_at(ctx.merge_base, origins.get(path, path)) or "") or {}
+        for identity, value in sorted(head.items()):
+            name, _ = identity
             if value <= limit:
                 continue
-            if name not in base:
+            if identity not in base:
                 problems.append(f"{path}: {name} nasceu com complexidade {value} (limite {limit})")
-            elif value > base[name]:
-                problems.append(f"{path}: {name} piorou de {base[name]} para {value} (limite {limit})")
+            elif value > base[identity]:
+                problems.append(f"{path}: {name} piorou de {base[identity]} para {value} (limite {limit})")
     return ("FALHOU", problems) if problems else ("PASSOU", [])
 
 
 def gate_dependencies(ctx: Context) -> Result:
     """Avisa quando o PR mexe nas dependencias. Quem bloqueia e o revisor obrigatorio."""
-    manifests = sorted({repo_path(path, ctx.root) for pattern in ctx.config["manifests"]
-                        for path in ctx.root.glob(pattern) if path.is_file()})
-    head = {path: (ctx.root / path).read_text(errors="replace") for path in manifests}
-    base = {path: text for path in manifests if (text := file_at(ctx.merge_base, path)) is not None}
+    patterns = ctx.config["manifests"]
+    manifests = {repo_path(path, ctx.root) for pattern in patterns
+                 for path in ctx.root.glob(pattern) if path.is_file()}
+    deleted = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", ctx.merge_base,
+                  "--", *(f":(glob){pattern}" for pattern in patterns)) if patterns else ""
+    head = {path: (ctx.root / path).read_text(errors="replace") for path in sorted(manifests)}
+    base = {path: text for path in sorted(manifests | set(filter(None, deleted.split("\0"))))
+            if (text := file_at(ctx.merge_base, path)) is not None}
+    changed = sorted(path for path in head.keys() | base.keys() if head.get(path) != base.get(path))
+    if not changed:
+        return "PASSOU", []
+
     approval = "Exige aprovacao do revisor obrigatorio dos arquivos de dependencia."
-
+    detail = [f"arquivos de dependencia alterados: {', '.join(changed)}."]
     names = getattr(ctx.profile, "dependency_names", None)
-    if names:  # o modulo da linguagem sabe ler os arquivos e dizer o nome de cada dependencia
+    if names:
         added = sorted(names(head) - names(base))
-        return ("AVISO", [f"dependencia nova: {', '.join(added)}. {approval}"]) if added else ("PASSOU", [])
-
-    detail = []  # sem modulo: mostra as linhas novas de cada arquivo de dependencias
-    for path in manifests:
-        before = {line.strip() for line in base.get(path, "").splitlines()}
-        new = [line.strip() for line in head[path].splitlines() if line.strip() and line.strip() not in before]
-        detail += [f"{path}: + {line}" for line in new[:10]]
-    return ("AVISO", [*detail, approval]) if detail else ("PASSOU", [])
+        if added:
+            detail.append(f"dependencia nova: {', '.join(added)}.")
+    else:
+        for path in changed:
+            before = {line.strip() for line in base.get(path, "").splitlines()}
+            new = [line.strip() for line in head.get(path, "").splitlines()
+                   if line.strip() and line.strip() not in before]
+            detail.extend(f"{path}: + {line}" for line in new[:10])
+    return "AVISO", [*detail, approval]
 
 
 GATES = [

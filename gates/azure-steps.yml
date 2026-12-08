@@ -35,6 +35,20 @@ steps:
   - script: pip install "$(Pipeline.Workspace)/s/gates-kit/gates"
     displayName: Instalar os gates
 
-  - script: quality-gates
+  - bash: |
+      report="$(Agent.TempDirectory)/quality-gates-$(System.JobId).json"
+      result=0
+      quality-gates --report-json "$report" || result=$?
+      if [ -s "$report" ]; then
+        echo "##vso[task.setvariable variable=qualityGatesReportReady]true"
+      fi
+      exit "$result"
     displayName: Gates de qualidade
     workingDirectory: $(Pipeline.Workspace)/s/project
+
+  - task: PublishBuildArtifacts@1
+    displayName: Publicar relatório dos gates
+    condition: and(succeededOrFailed(), eq(variables['qualityGatesReportReady'], 'true'))
+    inputs:
+      PathtoPublish: $(Agent.TempDirectory)/quality-gates-$(System.JobId).json
+      ArtifactName: quality-gates-$(System.JobId)

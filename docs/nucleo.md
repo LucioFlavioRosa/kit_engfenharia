@@ -191,10 +191,13 @@ O gate só enxerga a duplicação que já está escrita. Para o agente consultar
 
 Mede cada função alterada com o lizard. Uma função com complexidade acima de
 `complexity_limit` (15) não pode nascer no PR nem ficar mais complexa do que era.
+Em Python, cada declaração é identificada pelo nome qualificado. Nas outras
+linguagens, declarações homônimas são comparadas na ordem em que o Lizard as reporta.
+Quando o Git reconhece uma renomeação de arquivo, a comparação usa o caminho anterior na base.
 
 ## Gate de dependências
 
-Só avisa quando um arquivo de dependência muda (`manifests`: `pyproject.toml`,
-`requirements*.txt`, `package.json`, `pom.xml`, `go.mod` e outros comuns), citando a
-biblioteca quando o módulo sabe lê-la. Quem bloqueia é o revisor obrigatório desses
+Avisa quando um arquivo listado em `manifests` é criado, alterado ou removido. Isso
+inclui mudanças de versão e lockfiles que o projeto listar. Quando o módulo
+identifica uma dependência nova, o aviso também cita o nome dela. Quem bloqueia é o revisor obrigatório desses
 arquivos ([adoção](adocao.md)).

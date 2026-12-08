@@ -254,7 +254,7 @@ def test_evaluation_does_not_run_when_no_model_file_changed(model_repo):
     write(model_repo, "avaliar.py", "raise SystemExit('nao deveria rodar')\n")
     code, statuses, output = run_gates(model_repo)
     assert code == 0, output
-    assert statuses["modelo"] == "PASSOU", output
+    assert statuses["modelo"] == "PULADO", output
     assert "nenhum arquivo do modelo mudou: a avaliacao nao rodou." in output
 
 

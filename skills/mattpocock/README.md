@@ -9,6 +9,7 @@ os gates não cobrem, porque tratam de julgamento, não de regra mecânica.
 | `tdd` | Construir test-first, uma fatia por vez, com os pontos de teste (seams) combinados antes | O gate de testes mede a cobertura das linhas alteradas, e um teste que repete o cálculo do código passa sem verificar nada. A skill trata isso como anti-padrão ("tautológico") |
 | `code-review` | Revisar a diferença desde um ponto fixo em dois eixos, padrões e spec, com subagentes em paralelo | A correção do agente costuma mexer em funções antigas, e o gate não protege contra isso. O eixo da spec aponta comportamento que ninguém pediu. Os cheiros de código dele incluem "Duplicated Code" |
 | `retro` | Olhar uma sessão e sugerir melhorias no ambiente do agente | Erro mecânico vira verificação automática e só julgamento vira regra escrita. Pode indicar o próximo gate |
+| [`codebase-design`](codebase-design/SKILL.md) | Escolher a interface pela qual testar o comportamento | Permite que o TDD use a mesma fronteira que o consumidor usa, mesmo quando a implementação interna muda |
 | `writing-for-agents` | Guia de escrita de skills e de `AGENTS.md` | Não é do piloto: é dependência do `retro`, que o chama no primeiro passo |
 
 Isto é um **piloto**. Nenhuma das três foi medida pelo kit; a evidência de que ajudam é a que

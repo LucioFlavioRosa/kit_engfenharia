@@ -8,7 +8,7 @@ Cópia fixada, sem nenhuma alteração, de skills do repositório
 |---|---|
 | Repositório de origem | https://github.com/mattpocock/skills |
 | Commit copiado | `b2fb44151ea2afdfc7a15b5928eff495285e2dc4` (2026-12-07) |
-| Caminhos de origem | `skills/engineering/tdd`, `skills/engineering/code-review`, `skills/engineering/retro`, `skills/productivity/writing-for-agents` |
+| Caminhos de origem | `skills/engineering/tdd`, `skills/engineering/code-review`, `skills/engineering/retro`, `skills/engineering/codebase-design`, `skills/productivity/writing-for-agents` |
 
 ## Por que uma cópia fixada
 
@@ -20,16 +20,15 @@ pasta por PR, como o resto do kit.
 
 - **`tdd`, `code-review` e `retro`:** as três do piloto.
 - **`writing-for-agents`:** dependência do `retro`, cujo primeiro passo chama essa skill.
-- **Fora, de propósito:** `codebase-design` (o `tdd` só a consulta quando a forma da interface
-  está em dúvida) e `setup-matt-pocock-skills` (configura o rastreador de tickets; o
-  `code-review` pede por ela quando não encontra um, mas aceita o caminho de uma spec
-  informado na chamada). Se faltarem na prática, copie do repositório de origem, no mesmo
-  commit, e registre aqui.
+- **`codebase-design`** é a referência consultada pelo `tdd` quando a forma da interface
+  de teste está em dúvida. A cópia inclui o `SKILL.md` e os dois materiais que ele referencia.
+- A configuração do rastreador de tickets continua a cargo do projeto. O `code-review`
+  aceita o caminho da especificação na chamada.
 
 ## Como atualizar
 
-1. Clone o repositório de origem e veja o que mudou nos quatro caminhos acima entre o commit
-   fixado e o novo: `git diff b2fb441..<novo> -- skills/engineering/tdd skills/engineering/code-review skills/engineering/retro skills/productivity/writing-for-agents`.
+1. Clone o repositório de origem e veja o que mudou nos caminhos acima entre o commit
+   fixado e o novo: `git diff b2fb441..<novo> -- skills/engineering/tdd skills/engineering/code-review skills/engineering/retro skills/engineering/codebase-design skills/productivity/writing-for-agents`.
 2. Leia a diferença. Mudança de comportamento (passos, gatilhos, subagentes) merece teste no
    projeto do piloto antes de seguir.
 3. Substitua os arquivos pelos do novo commit, sem editar, e troque o commit nesta tabela.

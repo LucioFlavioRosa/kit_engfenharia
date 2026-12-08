@@ -268,7 +268,7 @@ def test_gate_passes_when_the_only_new_blocks_are_imports(tmp_path, monkeypatch)
     assert core.gate_duplication(ctx) == ("PASSOU", ["blocos so de import, que nao se reaproveitam (1)"])
 
 
-def test_jscpd_failure_without_new_blocks_still_fails(tmp_path, monkeypatch):
+def test_jscpd_failure_without_new_blocks_is_a_tool_error(tmp_path, monkeypatch):
     # O jscpd saiu com erro e o relatorio nao traz bloco novo: nao e um bloco que encolheu.
     import subprocess
     from types import SimpleNamespace
@@ -279,7 +279,8 @@ def test_jscpd_failure_without_new_blocks_still_fails(tmp_path, monkeypatch):
     monkeypatch.setattr(core, "run", lambda cmd: subprocess.CompletedProcess(cmd, 1, "", "erro do jscpd"))
     ctx = SimpleNamespace(config={"source": "."}, root=tmp_path, tmp=tmp_path, merge_base="abc",
                           is_new_line=lambda path, line: False)
-    assert core.gate_duplication(ctx) == ("FALHOU", ["erro do jscpd"])
+    with pytest.raises(core.SetupError, match="erro do jscpd"):
+        core.gate_duplication(ctx)
 
 
 def test_broken_test_fails_the_tests_gate(repo):
@@ -532,7 +533,7 @@ def test_changed_files_placeholder_with_no_file_left_skips_the_command(related_r
     git(related_repo, "rm", "-q", "test/unrelated.test.js")
     code, statuses, output = run_gates(related_repo)
     assert code == 0, output
-    assert statuses["testes"] == "PASSOU", output
+    assert statuses["testes"] == "PULADO", output
     assert "o comando de teste nao rodou" in output
 
 
