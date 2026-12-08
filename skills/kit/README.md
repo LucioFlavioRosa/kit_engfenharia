@@ -57,9 +57,10 @@ suposições de quem escreveu o código. Os comandos e o prompt estão em
 - **Falha à vista.** Se o outro agente não rodar (sem CLI, sem login, tempo esgotado, sandbox
   sem rede), a skill não contorna: escreve "revisão cruzada não rodou" e o motivo no relatório
   e no PR. Revisão ausente registrada vale mais que revisão ausente em silêncio.
-- **Comandos conferidos na documentação, não executados.** `codex exec --sandbox read-only` e
-  `claude -p --permission-mode dontAsk` foram checados nas documentações de cada ferramenta; o
-  primeiro uso real confirma. O sentido Codex chamando Claude Code é o menos garantido: o
+- **Comandos conferidos antes do uso.** `codex exec --sandbox read-only -c model_reasoning_effort="high"`
+  foi executado na máquina do piloto, e o cabeçalho confirmou `reasoning effort: high`. O
+  `claude -p --effort high --permission-mode dontAsk` foi checado só na documentação; o primeiro
+  uso real confirma. O sentido Codex chamando Claude Code é o menos garantido: o
   sandbox do Codex pode bloquear a rede que o `claude -p` precisa.
 - **Critério do piloto:** quantos achados só a revisão cruzada trouxe, em relação ao
   `code-review` próprio. Se for sempre zero em duas semanas, o custo não se paga.

@@ -29,7 +29,7 @@ Rode em primeiro plano, na raiz do repositório (a revisão leva minutos).
 **Você é o Claude Code, chame o Codex.** `codex exec` roda em sandbox somente leitura por padrão:
 
 ```
-codex exec --sandbox read-only "Leia <caminho do arquivo do passo 1> e execute a revisão descrita nele."
+codex exec --sandbox read-only -c model_reasoning_effort="high" "Leia <caminho do arquivo do passo 1> e execute a revisão descrita nele."
 ```
 
 `codex review --base <base>` também revisa a diferença, mas não aceita prompt junto (verificado só em scripts de terceiros, pode variar por versão), então não leva a spec: prefira o `codex exec`.
@@ -37,10 +37,12 @@ codex exec --sandbox read-only "Leia <caminho do arquivo do passo 1> e execute a
 **Você é o Codex, chame o Claude Code.** `--permission-mode dontAsk` nega tudo o que pediria aprovação (edição, comando fora da lista) e deixa passar leitura de arquivo e os comandos listados:
 
 ```
-claude -p "Leia <caminho do arquivo do passo 1> e execute a revisão descrita nele." --permission-mode dontAsk --allowedTools "Bash(git diff *)" "Bash(git log *)" "Bash(git show *)"
+claude -p "Leia <caminho do arquivo do passo 1> e execute a revisão descrita nele." --effort high --permission-mode dontAsk --allowedTools "Bash(git diff *)" "Bash(git log *)" "Bash(git show *)"
 ```
 
 Os dois precisam estar instalados e autenticados na máquina (`codex --version`, `claude --version`).
+
+**Esforço de raciocínio alto.** O padrão de cada CLI pode ser baixo ou nenhum (o Codex da máquina do piloto mostrava `reasoning effort: none`), e revisão rasa não serve a este passo. Por isso as duas chamadas pedem `high`. O cabeçalho que o `codex exec` imprime confirma o valor aplicado; se ele não mostrar `high`, ou se o `claude` rejeitar `--effort`, siga sem a opção e registre o valor usado nas *Observações* do PR.
 
 ## 3. Usar o resultado
 
