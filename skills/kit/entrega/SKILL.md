@@ -1,10 +1,13 @@
 ---
 name: entrega
-description: Do pedido ao PR num fluxo só. Pergunta o que o código não responde, pede uma aprovação do plano, implementa com tdd, revisa com code-review e abre o PR em rascunho.
-disable-model-invocation: true
+description: "Use ao receber qualquer pedido que altere código (funcionalidade, correção ou ajuste), antes de editar arquivo. Leva o pedido até o PR em rascunho: lê o código, pergunta só o que ele não responde, pede uma aprovação do plano, implementa com tdd e revisa com code-review."
 ---
 
-Entrega o pedido da chamada (`/entrega <pedido>`) até o PR em rascunho. A pessoa é consultada em três momentos: uma rodada de **perguntas**, uma **aprovação do plano** e o **relatório final**. Do plano aprovado ao PR, siga sem parar, exceto nas paradas do passo 6.
+Entrega o pedido (dito na conversa ou em `/entrega <pedido>`) até o PR em rascunho. A pessoa é consultada em três momentos: uma rodada de **perguntas**, uma **aprovação do plano** e o **relatório final**. Do plano aprovado ao PR, siga sem parar, exceto nas paradas do passo 6.
+
+## Caminho curto
+
+Mudança em um só arquivo que não altera comportamento (texto, nome, comentário, formatação): faça direto, rode os gates e relate em duas linhas, sem plano e sem PR, a menos que a pessoa peça o PR. Na dúvida se altera comportamento, siga os passos abaixo.
 
 ## 1. Ler antes de perguntar
 
@@ -30,7 +33,7 @@ Pronto quando toda dúvida está num dos três grupos.
 
 ## 3. Plano de uma tela, uma aprovação
 
-Mostre: o que muda (arquivos), os testes a escrever, as *Assunções*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`.
+Mostre: o que muda (arquivos), os testes a escrever, as *Assunções*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto").
 
 Grave o plano aprovado em `$(git rev-parse --git-path entrega-plano.md)` (dentro de `.git`, fora de qualquer commit): o `code-review` lê dali. Se a branch atual for a principal ou protegida, crie `tipo/assunto-curto`.
 
@@ -68,6 +71,6 @@ Corpo, em português: o que mudou e por quê; como testar; *Assunções*; achado
 
 ## 8. Relatório final
 
-Em poucas linhas: link do PR, o que mudou, *Assunções*, pendências e achados adiados.
+Em poucas linhas: link do PR, o que mudou, resultado do `code-review` (achados aplicados e adiados), *Assunções* e pendências.
 
 Depois, acrescente ao fim de `$(git rev-parse --git-path piloto-skills.md)` (dentro de `.git`, só local) uma linha com: data, pedido, interações com a pessoa (perguntas + aprovação + paradas), achados da revisão que os gates não pegariam, alertas falsos.

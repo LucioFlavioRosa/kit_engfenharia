@@ -5,19 +5,32 @@ muda por PR, como o resto. Por isso não há `LICENSE` nem `ORIGEM.md` aqui.
 
 | Skill | Como chamar | Para que serve |
 |---|---|---|
-| [`entrega`](entrega/SKILL.md) | `/entrega <pedido>` | Do pedido ao PR em rascunho, com o mínimo de idas e vindas: lê o código antes de perguntar, faz as perguntas numa só rodada, pede uma aprovação do plano e segue sozinha por `tdd`, `code-review` e PR |
+| [`entrega`](entrega/SKILL.md) | Sozinha, em qualquer pedido que altere código. Também por `/entrega <pedido>` | Do pedido ao PR em rascunho, com o mínimo de idas e vindas: lê o código antes de perguntar, faz as perguntas numa só rodada, pede uma aprovação do plano e segue sozinha por `tdd`, `code-review` e PR |
 
 ## Por que existe
 
 As skills de [`mattpocock/`](../mattpocock/README.md) fazem cada uma o seu passo, e quem
 chama cada passo, na ordem, é a pessoa. No piloto isso virou idas e vindas: pergunta no meio
 do trabalho, "quer que eu aplique?" depois da revisão, três comandos manuais. A `entrega`
-amarra os passos num fluxo só.
+amarra os passos num fluxo só, e o agente a segue sozinho.
 
-Ela depende de `tdd` e `code-review` (em `../mattpocock/`) instaladas no mesmo projeto: uma
-skill que a pessoa chama pelo nome só consegue acionar skills que o agente também pode
-acionar sozinho, e essas duas são assim. Para Codex, não verificamos que o encadeamento
-funciona; o fluxo foi escrito para o Claude Code.
+Ela chama `tdd` e `code-review` (em `../mattpocock/`), que precisam estar instaladas no mesmo
+projeto; as três são acionáveis pelo agente, por isso uma pode chamar a outra. Para Codex, não
+verificamos que o encadeamento funciona; o fluxo foi escrito para o Claude Code.
+
+## Disparo automático
+
+Ninguém precisa digitar `/entrega`. A descrição da skill fica sempre carregada e diz ao agente
+para usá-la ao receber um pedido que altere código, antes de editar arquivo. Pergunta,
+explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito no comportamento
+(texto, nome, comentário) segue o **caminho curto**, sem plano nem PR.
+
+- **Skill instalada depois de a sessão abrir não conta.** O agente só lista as skills no início
+  da sessão: depois de instalar ou atualizar, abra uma sessão nova.
+- **O disparo é decisão do agente**, então pode falhar. Se numa sessão ele editar código sem
+  seguir o fluxo, chame `/entrega` uma vez e registre no piloto. Falhando mais de uma vez,
+  o passo seguinte é uma regra de uma linha no bloco do `AGENTS.md` que o `anti-duplicacao`
+  escreve, apontando para a skill.
 
 ## Como funciona
 
