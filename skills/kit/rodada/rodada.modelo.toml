@@ -1,0 +1,49 @@
+# Estado da rodada. Copie para docs/rodadas/<nome>/rodada.toml (ou onde o projeto guarda
+# planos) e troque cada <marcador>. O validador recusa o arquivo enquanto sobrar um.
+# Durante a rodada mudam so os campos de estado (estado, branch, empilhada_sobre, pr, ci,
+# verificado_em, convergencia, parada_por) e as pendencias. Tarefas e dependencias novas
+# entram com uma pendencia que explique por que o plano mudou.
+
+[rodada]
+nome = "<nome-curto-da-rodada>"
+objetivo = "<o que a rodada entrega, em uma ou duas frases, e o documento do plano que a origina>"
+base = "<origin/main>"
+regra_de_decisao = "Manter o mais perto possivel da plataforma atual e seguir os padroes ja criados. Decisao que esse criterio nao resolve vira pendencia com o que foi adotado, e a rodada segue."
+limites = ["sem merge", "sem tag e sem mover v0", "sem --no-verify", "sem force push", "sem afrouxar gate"]
+# Arquivos que a convergencia compara com a implementacao (contrato, valores de conferencia, parser de referencia).
+referencias = ["<caminho/do/contrato-ou-da-referencia>"]
+# Comandos que produzem o resultado de referencia, quando existirem.
+conferencias = []
+
+[[tarefa]]
+id = "F0"
+titulo = "<primeira fase>"
+entrega = "<o que roda ou fica testavel quando a fase termina>"
+depende = []
+estado = "pendente"        # pendente, em-andamento, pr-rascunho, empilhada, concluida ou parada
+branch = ""
+empilhada_sobre = ""       # id da tarefa cuja branch esta servindo de base, enquanto o PR dela nao foi mesclado
+pr = 0
+ci = ""                    # verde, vermelho ou pendente
+verificado_em = ""         # SHA em que os gates locais e o CI foram conferidos
+convergencia = ""          # "sem-divergencia" ou os ids das pendencias de divergencia, ex.: "P1, P2"
+parada_por = ""
+
+[[tarefa]]
+id = "F1"
+titulo = "<segunda fase>"
+entrega = "<o que roda ou fica testavel quando a fase termina>"
+depende = ["F0"]
+estado = "pendente"
+
+# Cada decisao tomada sem a pessoa, divergencia achada na convergencia ou atrito com o kit
+# vira uma pendencia. Exemplo (descomente e ajuste):
+#
+# [[pendencia]]
+# id = "P1"
+# tipo = "decisao"          # decisao, divergencia ou friccao-kit
+# tarefa = "F0"
+# descricao = "o que estava em aberto"
+# adotado = "o que foi feito no lugar da decisao, e por que segue o padrao da plataforma"
+# pergunta = "o que a pessoa precisa responder"
+# estado = "aberta"         # aberta ou resolvida (resolvida exige 'resolucao')

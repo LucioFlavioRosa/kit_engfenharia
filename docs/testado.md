@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (251 cenários, em `gates/tests/`):
+A suíte de regressão (321 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -102,6 +102,28 @@ Fora da suíte:
   resultado: a 0.7.10 não inventou apontamento, o que não mede se ela pega mais. O alcance do lint fora de `source` não foi exercitado por esse caso
   (os três arquivos estão em `app/`) nem por esses PRs. Continua faltando rodar o gate no Windows do
   piloto, nesse mesmo commit, para confirmar que a barra invertida é mesmo a causa.
+- **Skill `rodada`** (`skills/kit/rodada/`): só a parte que é código foi testada, o validador do
+  `rodada.toml` (70 cenários em `test_rodada_skill.py`). Cada regra tem um cenário que reprova e foi
+  derrubada de propósito, e uma mutação escapou até o teste ser corrigido (a leitura do relatório como
+  UTF-8 não era exercitada porque o `python -I` ignora `PYTHONUTF8=0`). Cobre campos obrigatórios e
+  desconhecidos, ids, dependências e ciclo, o que cada estado exige (`pr-rascunho` só com PR, CI verde,
+  SHA e convergência; `pr-rascunho` não pode depender de trabalho não mesclado; `empilhada` só sobre uma
+  branch que já contém as dependências não mescladas), convergência, pendências, marcador `<...>` do modelo
+  esquecido, `--final` (nada pendente, decisão aberta com pergunta, relatório citando todos os ids), códigos
+  de saída e leitura em UTF-8 com a localidade "C" e saída que não imprime acento. O modelo e a skill são
+  conferidos contra o validador (o modelo preenchido é válido; os estados e tipos que a skill cita existem).
+  O esquema foi conferido contra o plano real do portal (`IA-0` a `IA-9`, com a coluna "Depende de"): ele
+  expôs uma regra que estava errada (a primeira versão exigia empilhar só sobre dependência direta, o que
+  impede a cadeia linear que o plano real precisa). **Não rodou numa cadeia real:** não se mediu se o agente
+  segue a skill, se mantém o `rodada.toml` em dia nem se o relatório sai melhor que o da rodada à noite. O
+  validador não sabe se o PR existe nem se o CI está verde, e não confere se a convergência foi feita.
+  Para o Codex, o encadeamento com a `entrega` não foi verificado. O plano do portal manda não empilhar; a
+  skill manda empilhar e registrar a decisão quando ninguém está por perto para mesclar, o que é um julgamento
+  nosso, sem teste em projeto real.
+  O CI do #31 (empilhado sobre o #30, depois reapontado para a `main`) mostrou um teste antigo que
+  herdava `GITHUB_BASE_REF` (`test_ci_revision`, o que chama `cli.main()` sem `--base`): com a base do PR
+  apagada ele falhava, e só ele (reproduzido com a variável apontando para uma branch que não existe).
+  O teste agora ignora as variáveis de base do CI, como o auxiliar `run_gates` já fazia.
 - **Lint do projeto e hook de pre-push** (0.7.11): o check opcional `project_lint` roda o comando de lint
   do projeto na árvore inteira (cenários: comando que acusa bloqueia só o `project_lint`; comando limpo
   passa; o nome `lint` continua fora dos checks, para não colidir com o gate do módulo Python). O

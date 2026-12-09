@@ -8,7 +8,7 @@ apagar as pastas.
 | Pasta | Skills | Origem | Para que serve |
 |---|---|---|---|
 | [`mattpocock/`](mattpocock/README.md) | `tdd`, `code-review`, `retro`, `codebase-design` e `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills), MIT | Julgamento que os gates não cobrem: testes que verificam de verdade, revisão em dois eixos e melhoria do ambiente do agente |
-| [`kit/`](kit/README.md) | `entrega` | Própria do kit | Do pedido ao PR em rascunho num fluxo só, disparada sozinha em pedido que altere código e encadeando `tdd` e `code-review`. Precisa das skills de `mattpocock/` |
+| [`kit/`](kit/README.md) | `entrega` e `rodada` | Própria do kit | `entrega`: do pedido ao PR em rascunho num fluxo só, disparada sozinha em pedido que altere código e encadeando `tdd` e `code-review`. `rodada`: de um plano com fases a uma fila de PRs em rascunho, com o estado em arquivo, para rodar sem a pessoa por perto. Precisam das skills de `mattpocock/` |
 | [`cloudflare/`](cloudflare/ORIGEM.md) | `security-audit` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill), MIT | Auditoria de segurança por subagentes. Revisão sob demanda, complementar aos checks defensivos opcionais de CI |
 
 Isto é um **piloto**. Nenhuma foi medida pelo kit; a evidência de que ajudam é a que o piloto
@@ -35,8 +35,8 @@ foreach ($destino in ".claude\skills", ".agents\skills") {
 - `.claude\skills` é onde o Claude Code procura skills do projeto. `.agents\skills` é o
   equivalente que o Codex e outros agentes leem; confirme na primeira sessão do Codex que ele
   lista as skills.
-- A `entrega` só funciona com `tdd` e `code-review` instaladas no mesmo projeto: copie as três
-  origens juntas, como no bloco acima.
+- A `entrega` só funciona com `tdd` e `code-review` instaladas no mesmo projeto, e a `rodada`
+  com as três: copie as origens juntas, como no bloco acima.
 - As pastas `_mattpocock` e `_cloudflare` levam a licença e a origem junto com a cópia. Não
   têm `SKILL.md`, então nenhum agente as trata como skill.
 - Durante o piloto, esconda as pastas do git só na sua máquina

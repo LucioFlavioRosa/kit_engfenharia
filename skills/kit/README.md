@@ -6,6 +6,7 @@ muda por PR, como o resto. Por isso não há `LICENSE` nem `ORIGEM.md` aqui.
 | Skill | Como chamar | Para que serve |
 |---|---|---|
 | [`entrega`](entrega/SKILL.md) | Sozinha, em qualquer pedido que altere código. Também por `/entrega <pedido>` | Do pedido ao PR em rascunho, com o mínimo de idas e vindas: lê o código antes de perguntar, faz as perguntas numa só rodada, pede uma aprovação do plano e segue sozinha por `tdd`, `code-review` e PR |
+| [`rodada`](rodada/SKILL.md) | Sozinha, em pedido de várias fases ou que deve andar sem a pessoa. Também por `/rodada <pedido>` | De um plano com fases a uma fila de PRs em rascunho, com o estado num `rodada.toml` que sobrevive a contexto perdido e a troca de agente, convergência contra as referências, decisões sem a pessoa registradas como pendência e relatório no fim |
 
 ## Por que existe
 
@@ -15,7 +16,8 @@ do trabalho, "quer que eu aplique?" depois da revisão, três comandos manuais. 
 amarra os passos num fluxo só, e o agente a segue sozinho.
 
 Ela chama `tdd` e `code-review` (em `../mattpocock/`), que precisam estar instaladas no mesmo
-projeto; as três são acionáveis pelo agente, por isso uma pode chamar a outra. Para Codex, não
+projeto; as três são acionáveis pelo agente, por isso uma pode chamar a outra. A `rodada` chama a
+`entrega` por tarefa e precisa das quatro. Para Codex, não
 verificamos que o encadeamento funciona; o fluxo foi escrito para o Claude Code.
 
 ## Disparo automático
@@ -51,6 +53,44 @@ explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito 
 - Na tentativa de publicar as correções dos gates, o commit local estava pronto e a suíte tinha passado. O GitHub retornou 403 no push. O relatório registrou os testes locais como aprovados e o PR como pendente de acesso de escrita.
 
 O diagnóstico, a checagem dos achados e o registro de evidência foram adaptados das práticas do Superpowers. [Diagnóstico sistemático](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/systematic-debugging/SKILL.md) · [Tratamento de feedback](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/receiving-code-review/SKILL.md) · [Verificação antes de concluir](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/verification-before-completion/SKILL.md)
+
+## A `rodada`: várias fases, sem a pessoa por perto
+
+A `entrega` leva um pedido a um PR. No piloto, uma cadeia de fases (F0 a F5) rodou à noite sem
+skill própria, e foi onde apareceram as variações de padrão entre os pedidos. A `rodada` fixa o
+que se repete numa cadeia: o estado, a regra de decisão, a convergência e o relatório.
+
+| O que | Como |
+|---|---|
+| Estado | [`rodada.toml`](rodada/rodada.modelo.toml) versionado: tarefas, dependências, estado de cada uma, PR, CI, SHA verificado e pendências |
+| Estados da tarefa | `pendente`, `em-andamento`, `pr-rascunho` (PR contra a principal, tudo o que ela pede já mesclado), `empilhada` (depende de trabalho ainda não mesclado), `concluida` (mesclada pela pessoa) e `parada`; cada um exige as evidências dele (`pr-rascunho` só com PR, CI verde, SHA e convergência) |
+| Decisão sem a pessoa | Pela regra da rodada (padrão: manter o mais perto da plataforma atual). Vira pendência numerada, com o adotado e a pergunta para o fim |
+| Convergência | Antes do push, a implementação é comparada com as referências da tarefa, e cada diferença vira uma pendência de divergência |
+| Antes do push | O hook de pre-push do kit (`quality-gates --install-hook`) e o `project_lint`, sem `--no-verify` |
+| Fim | `RELATORIO.md` com cada tarefa e pendência pelo id, a partir do que o provedor mostra agora |
+| Limites | Sem merge, sem tag, sem mover `v0`, sem force push, sem afrouxar gate |
+
+O [validador](rodada/validar.py) é só Python (3.11 ou mais novo) e confere a **estrutura**: campos,
+estados, dependências, o que cada estado exige e, com `--final`, que nada ficou pendente e que o
+relatório cita todos os ids. Não confere se o PR existe nem se o CI está verde: isso é do agente,
+no provedor. A convergência também não: `sem-divergencia` é uma afirmação que o validador não
+consegue checar.
+
+**Ainda não rodou numa cadeia real.** A estrutura foi testada; não se mediu se o agente segue a
+skill, se o `rodada.toml` é mantido em dia nem se o relatório sai melhor que o da rodada à noite.
+Para o Codex, o encadeamento com a `entrega` não foi verificado. O critério do piloto é o mesmo
+da `entrega`, mais um: **quantas pendências o relatório trouxe que a pessoa teria perguntado no
+meio da rodada**, contra quantas decisões foram tomadas sem registro.
+
+### De onde vêm as ideias
+
+A skill é texto próprio; o que ela toma emprestado são padrões. O estado em arquivo estruturado,
+em que o agente muda só os campos de estado, vem do
+[artigo da Anthropic sobre harnesses de agentes de longa duração](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents),
+que usa uma lista de funcionalidades em JSON em que o agente só altera o campo `passes`, e um
+arquivo de progresso entre sessões. O relatório gerado do estado em arquivo e do estado vivo de PR
+e CI segue o que o projeto [Elves](https://github.com/aigorahub/elves) descreve (MIT; lido só por
+descrições de terceiros, o repositório e o código não foram examinados). Nenhum texto foi copiado, por isso não há `LICENSE` nem `ORIGEM.md` aqui.
 
 ## Revisão cruzada
 

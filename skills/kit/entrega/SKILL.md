@@ -5,6 +5,10 @@ description: "Use ao receber qualquer pedido que altere código (funcionalidade,
 
 Entrega o pedido (dito na conversa ou em `/entrega <pedido>`) até o PR em rascunho. A pessoa é consultada em três momentos: uma rodada de **perguntas**, uma **aprovação do plano** e o **relatório final**. Do plano aprovado ao PR, siga sem parar, exceto nas paradas do passo 6.
 
+## Várias fases
+
+Pedido com várias fases dependentes entre si, ou que deve andar sem a pessoa por perto ("siga sozinho", "vou dormir"): use a `rodada`, que mantém o estado em arquivo e chama estes passos por tarefa.
+
 ## Caminho curto
 
 Mudança em um só arquivo que não altera comportamento (texto, nome, comentário, formatação): faça direto, rode os gates e relate em duas linhas, sem plano e sem PR, a menos que a pessoa peça o PR. Na dúvida se altera comportamento, siga os passos abaixo.
