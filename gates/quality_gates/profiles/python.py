@@ -159,10 +159,11 @@ def gate_unused(ctx: Context) -> Result:
     found = []
     for line in proc.stdout.splitlines():
         m = pattern.match(line)
+        # no Windows o vulture escreve o caminho com barra invertida; o git e `changed`, so com a normal
+        path = m.group(1).replace("\\", "/") if m else ""
         # os pontos de entrada so emprestam os usos: o que se cobra continua sendo `source`
-        if (m and ctx.in_source(m.group(1)) and m.group(1) in ctx.changed
-                and ctx.is_new_line(m.group(1), m.group(2))):
-            found.append(f"{m.group(1)}:{m.group(2)}: {m.group(3)} '{m.group(4)}' sem uso")
+        if m and ctx.in_source(path) and path in ctx.changed and ctx.is_new_line(path, m.group(2)):
+            found.append(f"{path}:{m.group(2)}: {m.group(3)} '{m.group(4)}' sem uso")
     return ("FALHOU", found) if found else ("PASSOU", [])
 
 

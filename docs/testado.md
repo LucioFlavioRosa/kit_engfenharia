@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (229 cenários, em `gates/tests/`):
+A suíte de regressão (230 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -85,10 +85,12 @@ Fora da suíte:
   a configuração do projeto e o `exclude` dela (sem `--force-exclude` o cenário do `exclude` falha); os
   arquivos que o gate lê (TOML, manifestos, relatórios, código) passam a ser lidos como UTF-8 (a 0.7.3
   tratou só a saída dos subprocessos), com um cenário que roda os gates com a localidade "C" e sem
-  modo UTF-8, e falha sem a correção por quebrar no acento do `quality-gates.toml`; e o gate de lint
-  lê o caminho com barra invertida que o ruff escreve no Windows. **Não rodou num Windows de
-  verdade:** o cenário da barra invertida alimenta o gate com a saída no formato do Windows, e o da
-  codificação simula o padrão do Windows em Linux. Três linhas longas (E501) em arquivos de `app/`,
+  modo UTF-8, e falha sem a correção por quebrar no acento do `quality-gates.toml`; e os gates de
+  lint e de sem-uso leem o caminho com barra invertida que o ruff e o vulture escrevem no Windows
+  (o gate de sem-uso, sem essa normalização, ignorava tudo em silêncio, como o lint). **Não rodou
+  num Windows de verdade:** os cenários da barra invertida alimentam o gate com a saída no formato
+  do Windows, e o da codificação simula o padrão do Windows em Linux. Não se verificou o formato do
+  caminho que o biome e o knip imprimem no Windows (`typescript.py`), que seguem o mesmo padrão. Três linhas longas (E501) em arquivos de `app/`,
   que é `source`, passaram no gate local do piloto (Windows) e reprovaram no gate do CI (Linux): o
   alcance do lint não explica esse caso. A causa mais provável é a barra invertida do ruff no Windows
   (o caminho não batia com o de `changed` e o apontamento era descartado), mas não foi confirmada.
