@@ -58,6 +58,7 @@ Em ordem de dependência. Uma tarefa só sai de `pendente` quando as dependênci
 7. Grave o estado, valide e faça o commit dele na branch (só o `rodada.toml` muda; `verificado_em` guarda o SHA do código verificado, não o do commit do estado):
    - `pr-rascunho`: PR contra a principal, com tudo o que a tarefa pede já mesclado; `ci = "verde"` no SHA em `verificado_em`, `convergencia` preenchida.
    - `empilhada`: a tarefa depende de trabalho ainda não mesclado, então o CI do projeto pode não rodar para ela (o workflow dos gates costuma só olhar PR para a principal). A branch está publicada, os gates locais passaram contra a branch anterior e `verificado_em` guarda o SHA; o CI roda quando a anterior for mesclada e o PR for reapontado.
+   - Quando a pessoa mescla uma tarefa e o projeto usa squash (o commit da tarefa não é ancestral da principal), as empilhadas ficam atrás da principal: antes de reapontar o PR, atualize cada uma com `git merge origin/<principal>` (sem force-push), da mais antiga para a mais nova, e rode os gates depois de cada merge. Sem isso o diff do PR traz de volta tudo o que a anterior já entregou. Conflito que não seja trivial: a tarefa fica `parada`, com o conflito em `parada_por`.
    - `concluida`: só quando o provedor mostra o PR mesclado (a pessoa mescla; a rodada só observa).
 
 ## 5. Convergência

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from helpers import KIT_ROOT, append, commit, failed, git, make_repo, run_gates, write
-from quality_gates.common import Context, npx
+from quality_gates.common import Context, SetupError, npx
 from quality_gates.profiles import typescript as front
 
 SERVICE = "src/features/customers/service.ts"
@@ -477,3 +477,34 @@ def test_knip_reads_the_backslash_paths_a_tool_may_print_on_windows(tmp_path, mo
     monkeypatch.setattr(front, "run", lambda cmd, **kw: report)
     status, detail = front.gate_unused(_windows_ctx(tmp_path, {"src/b.ts"}))
     assert (status, detail) == ("FALHOU", ["src/b.ts: arquivo que ninguem importa"])
+
+
+# --- Node fora da faixa que o dependency-cruiser aceita ---------------------------------------------
+
+NODE_REJECTED = ("ERROR: Your node version (25.9.0) is not supported. dependency-cruiser\n"
+                 "       follows the node.js release cycle and runs on these node versions:\n"
+                 "       ^22||^24||>=26\n"
+                 "       See https://nodejs.org/en/about/releases/ for details.\n")
+
+
+def _architecture_ctx(tmp_path):
+    (tmp_path / ".dependency-cruiser.cjs").write_text("module.exports = { forbidden: [] };\n", encoding="utf-8")
+    return _windows_ctx(tmp_path, set())
+
+
+def test_a_node_version_the_architecture_tool_rejects_is_an_environment_error_not_a_violation(tmp_path, monkeypatch):
+    monkeypatch.setattr(front, "npx", lambda *args, **kw: ["depcruise"])
+    monkeypatch.setattr(front, "run", lambda cmd, **kw: SimpleNamespace(returncode=1, stdout="", stderr=NODE_REJECTED))
+    with pytest.raises(SetupError) as raised:
+        front.gate_architecture(_architecture_ctx(tmp_path))
+    message = str(raised.value)
+    assert "Node 25.9.0" in message and "^22||^24||>=26" in message
+    assert "Isto nao e violacao de arquitetura" in message
+
+
+def test_a_real_violation_still_fails_the_architecture_gate(tmp_path, monkeypatch):
+    violation = "error no-cross-feature: src/a.ts -> src/b.ts\n\nx 1 dependency violations (1 errors, 0 warnings)\n"
+    monkeypatch.setattr(front, "npx", lambda *args, **kw: ["depcruise"])
+    monkeypatch.setattr(front, "run", lambda cmd, **kw: SimpleNamespace(returncode=1, stdout=violation, stderr=""))
+    status, detail = front.gate_architecture(_architecture_ctx(tmp_path))
+    assert status == "FALHOU" and any("no-cross-feature" in line for line in detail)

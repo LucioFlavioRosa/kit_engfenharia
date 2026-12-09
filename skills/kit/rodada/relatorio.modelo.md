@@ -31,4 +31,4 @@
 
 ## Como seguir
 
-<A ordem de merge, o retarget dos PRs empilhados, as tarefas paradas e o que destrava cada uma. A rodada não mescla nada.>
+<A ordem de merge; para cada tarefa empilhada, o `git merge origin/<principal>` que ela precisa depois que a anterior for mesclada (projeto com squash) e o retarget do PR; as tarefas paradas e o que destrava cada uma. A rodada não mescla nada.>
