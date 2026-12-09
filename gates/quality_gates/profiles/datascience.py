@@ -211,13 +211,13 @@ def gate_model(ctx: Context) -> Result:
                           *sanitize(proc.stdout + "\n" + proc.stderr).strip().splitlines()[-15:]]
     if not report.is_file() or report_stamp(report) == previous:
         return "FALHOU", [f"a avaliacao nao gravou as metricas em {report}."]
-    measured = _metrics(report.read_text(), "o arquivo de metricas")
+    measured = _metrics(report.read_text(encoding="utf-8"), "o arquivo de metricas")
 
     if not (ctx.root / baseline).is_file():
         values = json.dumps({name: measured.get(name) for name in directions})
         return "FALHOU", [f"referencia nao encontrada em {baseline}. Crie o arquivo com o que foi "
                           f"medido agora: {values}"]
-    reference = _metrics((ctx.root / baseline).read_text(), baseline)
+    reference = _metrics((ctx.root / baseline).read_text(encoding="utf-8"), baseline)
     missing = [name for name in directions if name not in measured or name not in reference]
     if missing:
         return "FALHOU", [f"metrica sem valor na avaliacao ou na referencia: {', '.join(missing)}"]

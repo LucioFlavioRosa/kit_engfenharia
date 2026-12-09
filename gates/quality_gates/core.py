@@ -74,7 +74,7 @@ def new_function_lines(ctx: Context, path: str) -> int:
 
     if lizard.get_reader_for(path) is None:
         return 0
-    text = (ctx.root / path).read_text(errors="replace")
+    text = (ctx.root / path).read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
     inside: set[int] = set()
     for function in lizard.analyze_file.analyze_source_code(path, text).function_list:
@@ -88,7 +88,7 @@ def diff_cover(ctx: Context, report: Path, *args: str) -> tuple[subprocess.Compl
     numbers = ctx.tmp / "diff-cover.json"
     numbers.unlink(missing_ok=True)
     proc = run([tool("diff-cover"), str(report), "--format", f"json:{numbers}", *args])
-    return proc, json.loads(numbers.read_text()) if numbers.exists() else {}
+    return proc, json.loads(numbers.read_text(encoding="utf-8")) if numbers.exists() else {}
 
 
 def measured_suffixes(report: Path) -> set[str]:
@@ -96,7 +96,7 @@ def measured_suffixes(report: Path) -> set[str]:
 
     Vazio quando o relatorio nao lista arquivo nenhum (por exemplo, nenhum teste rodou).
     """
-    text = report.read_text(errors="replace")
+    text = report.read_text(encoding="utf-8", errors="replace")
     names = re.findall(r'(?:^SF:|\bfilename="|<sourcefile name="|\bpath=")([^"\n]+)', text, re.M)
     return {os.path.splitext(name.strip())[1].lower() for name in names} - {""}
 
@@ -129,7 +129,7 @@ def unmeasured_code(ctx: Context, report: Path, scope: list[str], measured: set[
     whole = ctx.tmp / "whole-files.diff"
     with open(whole, "w", encoding="utf-8") as handle:
         for path in candidates:
-            total = len((ctx.root / path).read_text(errors="replace").splitlines())
+            total = len((ctx.root / path).read_text(encoding="utf-8", errors="replace").splitlines())
             handle.write(f"diff --git a/{path} b/{path}\n@@ -0,0 +1,{total} @@\n" + "+\n" * total)
     _, numbers = diff_cover(ctx, report, "--diff-file", str(whole), "--quiet")
     return {path: count for path, count in candidates.items() if path not in numbers.get("src_stats", {})}
@@ -171,7 +171,12 @@ def gate_tests(ctx: Context) -> Result:
               "changed_files": " ".join(quote(f) for f in files)}
     for key, value in values.items():
         command = command.replace("{" + key + "}", value)
-    proc = subprocess.run(command, shell=True, encoding="utf-8", errors="replace", capture_output=True)
+    # O arquivo de dados da cobertura (`.coverage`) fica na pasta temporaria do gate: na raiz
+    # ele sujaria a arvore, e se o projeto o versiona, entraria num commit sem ninguem ver.
+    # Quem declarou COVERAGE_FILE no ambiente continua mandando.
+    env = {**os.environ}
+    env.setdefault("COVERAGE_FILE", str(ctx.tmp / ".coverage"))
+    proc = subprocess.run(command, shell=True, encoding="utf-8", errors="replace", capture_output=True, env=env)
     if proc.returncode in (126, 127):
         raise SetupError(f"comando de teste indisponivel (saida {proc.returncode}).")
     if proc.returncode != 0:
@@ -436,7 +441,7 @@ def gate_complexity(ctx: Context) -> Result:
     fields = changes.rstrip("\0").split("\0") if changes else []
     origins = {new: old for _, old, new in zip(fields[::3], fields[1::3], fields[2::3])}
     for path in sorted(f for f in ctx.changed if ctx.in_source(f) and (ctx.root / f).is_file()):
-        head = complexities(path, (ctx.root / path).read_text(errors="replace"))
+        head = complexities(path, (ctx.root / path).read_text(encoding="utf-8", errors="replace"))
         if head is None:
             continue
         base = complexities(path, file_at(ctx.merge_base, origins.get(path, path)) or "") or {}
@@ -458,7 +463,7 @@ def gate_dependencies(ctx: Context) -> Result:
                  for path in ctx.root.glob(pattern) if path.is_file()}
     deleted = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", ctx.merge_base,
                   "--", *(f":(glob){pattern}" for pattern in patterns)) if patterns else ""
-    head = {path: (ctx.root / path).read_text(errors="replace") for path in sorted(manifests)}
+    head = {path: (ctx.root / path).read_text(encoding="utf-8", errors="replace") for path in sorted(manifests)}
     base = {path: text for path in sorted(manifests | set(filter(None, deleted.split("\0"))))
             if (text := file_at(ctx.merge_base, path)) is not None}
     changed = sorted(path for path in head.keys() | base.keys() if head.get(path) != base.get(path))

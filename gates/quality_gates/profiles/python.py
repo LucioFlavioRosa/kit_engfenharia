@@ -87,6 +87,18 @@ def _registered_by_decorator(ctx: Context, path: str, line: int, argument: str, 
     return False
 
 
+def _python_files_outside_source(ctx: Context) -> list[str]:
+    """Arquivos Python que a branch alterou fora de `source` e de `tests`.
+
+    O CI do projeto costuma rodar o ruff no repositorio todo, e o gate olhava so o codigo e os
+    testes: uma mudanca em `scripts/` ou em `docs/` passava aqui e falhava la.
+    """
+    tests = ctx.config["tests"].strip("/")
+    return sorted(path for path in ctx.changed
+                  if path.endswith((".py", ".pyi")) and not ctx.in_source(path)
+                  and not (tests and path.startswith(tests + "/")) and (ctx.root / path).is_file())
+
+
 def gate_lint(ctx: Context) -> Result:
     paths = [p for p in (ctx.config["source"], ctx.config["tests"]) if (ctx.root / p).exists()]
     proc = run([tool("ruff"), "check", *paths, "--extend-select", RUFF_RULES,
@@ -94,23 +106,32 @@ def gate_lint(ctx: Context) -> Result:
                 "--output-format", "concise", "--no-cache"])
     if proc.returncode not in (0, 1):  # 1 = encontrou apontamentos; outro valor = ruff nao rodou
         raise SetupError(f"ruff falhou: {sanitize(proc.stderr or proc.stdout).strip()[-300:]}")
+    output = proc.stdout
+    outside = _python_files_outside_source(ctx)
+    if outside:  # so a configuracao do projeto, sem o minimo do kit; `--force-exclude` respeita os `exclude` dela
+        more = run([tool("ruff"), "check", *outside, "--force-exclude", "--output-format", "concise", "--no-cache"])
+        if more.returncode not in (0, 1):
+            raise SetupError(f"ruff falhou: {sanitize(more.stderr or more.stdout).strip()[-300:]}")
+        output += "\n" + more.stdout
     problems = []
     trees: dict = {}
-    for line in proc.stdout.splitlines():
+    for line in output.splitlines():
         m = re.match(r"^(.+?):(\d+):\d+: (\w+) ", line)
-        if not m or m.group(1) not in ctx.changed:
+        # no Windows o ruff escreve o caminho com barra invertida; o git e `changed`, so com a normal
+        path = m.group(1).replace("\\", "/") if m else ""
+        if not m or path not in ctx.changed:
             continue
         argument = re.search(r"`(\w+)`", line) if m.group(3).startswith("ARG") else None
-        if argument and _registered_by_decorator(ctx, m.group(1), int(m.group(2)), argument.group(1), trees):
+        if argument and _registered_by_decorator(ctx, path, int(m.group(2)), argument.group(1), trees):
             continue
-        if m.group(3).startswith(UNUSED_RULES) or ctx.is_new_line(m.group(1), m.group(2)):
+        if m.group(3).startswith(UNUSED_RULES) or ctx.is_new_line(path, m.group(2)):
             problems.append(line)
     return ("FALHOU", problems) if problems else ("PASSOU", [])
 
 
 def gate_architecture(ctx: Context) -> Result:
     pyproject = ctx.root / "pyproject.toml"
-    data = tomllib.loads(pyproject.read_text()) if pyproject.exists() else {}
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8")) if pyproject.exists() else {}
     declared = "importlinter" in data.get("tool", {}) or (ctx.root / ".importlinter").exists()
     if not declared:
         return "FALHOU", ["arquitetura nao declarada: adicione os contratos em "
