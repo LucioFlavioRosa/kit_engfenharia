@@ -62,6 +62,10 @@ O consumo pelo Azure Pipelines não tem essa restrição: depende só da service
 
   (O comando [`anti-duplicacao`](antes-da-escrita.md) já escreve a parte sobre rodar o
   `quality-gates` no `AGENTS.md`; a regra de não afrouxar os gates fica por sua conta.)
+- Opcional: instale o hook que roda os gates antes de cada push
+  (`quality-gates --install-hook`, [detalhes](configuracao.md#rodar-os-gates-antes-do-push)) e
+  acrescente ao `AGENTS.md`: "Não use `git push --no-verify`." O hook reduz os PRs que o CI
+  reprovaria; ele não substitui o CI com revisão obrigatória, porque `--no-verify` o ignora.
 
 ### Projeto que já existe e tem violações de arquitetura
 

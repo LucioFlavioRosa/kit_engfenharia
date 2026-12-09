@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.7.10)
+# Kit de engenharia: gates de qualidade (v0.7.11)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito
 por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório só, no GitHub,
@@ -44,7 +44,7 @@ o relatório como artefato. Veja [adoção no CI](docs/adocao.md#relatório-do-c
 | duplicacao | Núcleo | Bloco copiado que não existia na branch de destino; se o projeto pedir, também a cópia com nomes ou valores trocados | Bloqueia |
 | complexidade | Núcleo | Função acima de 15 que nasce no PR ou que piora | Bloqueia |
 | dependencias | Núcleo | Mudança nos arquivos de dependência | Avisa |
-| build, typecheck, migrations, api_contract | Opcionais | Comandos de CI definidos pelo projeto | Avisa ou bloqueia, conforme a configuração |
+| project_lint, build, typecheck, migrations, api_contract | Opcionais | Comandos de CI definidos pelo projeto, inclusive o lint da árvore inteira | Avisa ou bloqueia, conforme a configuração |
 | lint | Módulo | Erros prováveis e código sem uso dentro do arquivo | Bloqueia |
 | docstring | Módulo Python | Função, método ou classe pública nova sem docstring | Bloqueia; opcional |
 | arquitetura | Módulo | Funcionalidade importando outra; dependência na direção errada | Bloqueia |

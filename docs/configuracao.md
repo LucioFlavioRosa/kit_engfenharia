@@ -60,11 +60,16 @@ projeto repete a regra para o agente: não alterar esses arquivos para fazer um 
 ## Checks opcionais de CI
 
 Cada tabela em `[checks]` ativa um comando que o projeto já sabe executar. As opções são
-`build`, `typecheck`, `migrations`, `api_contract`, `secrets` e `dependency_audit`. Podem ser combinadas com qualquer
+`project_lint`, `build`, `typecheck`, `migrations`, `api_contract`, `secrets` e `dependency_audit`. Podem ser combinadas com qualquer
 perfil. Os comandos rodam na raiz do repositório, com as dependências e os serviços
 preparados pelo pipeline.
 
 ```toml
+[checks.project_lint]
+command = "ruff check ."
+finding_exit_code = 1
+mode = "block"
+
 [checks.build]
 command = "npm run build"
 
@@ -90,6 +95,45 @@ O padrão é `mode = "warn"` e `timeout_seconds = 300`. O modo `block` reprova a
 quando o comando detecta uma violação. Um comando indisponível ou que excedeu o tempo
 é erro de ambiente em ambos os modos. Ative como aviso para medir o resultado e passe
 a bloquear quando a equipe validar a regra.
+
+`project_lint` roda o lint do projeto na árvore inteira, com o mesmo comando do pipeline dele.
+É diferente do gate `lint` do módulo Python, que olha só os arquivos que o PR alterou: um erro
+de lint que passa pelo `quality-gates` e reprova no CI do projeto quase sempre vem dessa
+diferença. Declare aqui o comando que o CI já roda. O nome `lint` não serve para o check,
+porque já é o do gate do módulo.
+
+## Rodar os gates antes do push
+
+O CI continua sendo a barreira. Para o agente (ou a pessoa) descobrir o problema antes de abrir
+o PR, o kit instala um hook de `pre-push` que roda os gates em cada push de branch:
+
+```
+quality-gates --install-hook                      # roda tudo, menos os testes
+quality-gates --install-hook --skip testes,project_lint
+quality-gates --install-hook --skip ""            # roda todos os gates
+quality-gates --remove-hook
+```
+
+- O padrão deixa de fora o gate `testes`: ele costuma precisar de banco e leva minutos, então
+  fica para o CI. `--skip` aceita qualquer nome de gate, e um nome que não existe é erro (o hook
+  não é instalado com o nome errado).
+- Apagar uma branch e enviar tag não rodam nada. Push de branch com gate reprovado é recusado.
+- Se `quality-gates` não estiver no `PATH` do terminal, o push também é recusado, com a mensagem
+  dizendo o que fazer. O hook não deixa o push passar em silêncio quando a ferramenta falta.
+- O hook roda na árvore de trabalho atual, não no commit enviado: mudança não commitada entra na
+  conta. Para uma conta exata, deixe a árvore limpa antes do push.
+- Não sobrescreve um `pre-push` que não seja dele, nem mexe em repositório com `core.hooksPath`
+  (gerenciador de hooks, como o pre-commit ou o husky). Nesses casos, chame
+  `quality-gates --skip testes` dentro do hook que já existe.
+- `git push --no-verify` ignora o hook. Ele reduz os pushes que o CI reprovaria, mas não é
+  garantia: quem precisa de garantia usa o CI com revisão obrigatória. Um agente não deve usar
+  `--no-verify` (ver [adoção](adocao.md)).
+- O hook é um script `sh`, que o Git for Windows executa. Foi testado em Linux, com `git push`
+  de verdade; **não foi testado no Windows**.
+
+`quality-gates --skip <gates>` também vale sem o hook (uma execução avulsa). Os gates pulados
+aparecem como `[PULADO]`, na última linha do resultado e em `reproduce` no JSON, para que
+quem lê o resultado veja que ele não cobre tudo.
 
 ## Checks defensivos
 
