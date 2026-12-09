@@ -104,6 +104,14 @@ def gate_architecture(ctx: Context) -> Result:
         command += ["--ignore-known", KNOWN_VIOLATIONS]
     proc = run(command)
     output = proc.stdout + proc.stderr
+    # Com um Node fora da faixa que ele aceita, o dependency-cruiser sai com erro: isso nao e violacao.
+    unsupported = re.search(r"Your node version \(([^)]+)\) is not supported", output)
+    if unsupported:
+        accepted = re.search(r"runs on these node versions:\s*(\S+)", output)
+        raise SetupError(f"o dependency-cruiser nao aceita o Node {unsupported.group(1)}"
+                         + (f" (aceita {accepted.group(1)})" if accepted else "")
+                         + ": troque a versao do Node deste terminal e rode de novo. "
+                         "Isto nao e violacao de arquitetura.")
     if "missing-tsc-transpiler" in output or re.search(r"\b0 modules", output):
         raise SetupError("dependency-cruiser nao conseguiu ler nenhum arquivo de "
                          f"'{ctx.config['source']}': {sanitize(output).strip()[-300:]}")

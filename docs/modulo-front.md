@@ -59,6 +59,12 @@ npx -p dependency-cruiser@18.9.0 -p typescript@6.0.3 depcruise src --config .dep
 **Como corrigir:** respeite a fronteira, movendo o código para o módulo certo ou usando a
 pasta compartilhada. Não altere a regra para passar.
 
+**Versão do Node.** O dependency-cruiser fixado aceita só Node 22, 24 e 26 ou mais novo. Com
+outra versão (o 25, por exemplo) ele recusa rodar, e desde a 0.7.12 o gate para com erro de
+ambiente dizendo isso, em vez de aparecer como violação de arquitetura. Antes, o mesmo erro
+saía como `FALHOU`, e quem lia o resultado podia tomá-lo por uma violação que já existia na
+`main`. Troque a versão do Node do terminal e rode de novo.
+
 ## Sem uso
 
 Só bloqueia o que foi declarado em linha nova: arquivo ou export antigo sem uso não

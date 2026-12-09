@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (321 cenários, em `gates/tests/`):
+A suíte de regressão (324 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -102,6 +102,19 @@ Fora da suíte:
   resultado: a 0.7.10 não inventou apontamento, o que não mede se ela pega mais. O alcance do lint fora de `source` não foi exercitado por esse caso
   (os três arquivos estão em `app/`) nem por esses PRs. Continua faltando rodar o gate no Windows do
   piloto, nesse mesmo commit, para confirmar que a barra invertida é mesmo a causa.
+- **Lote 2 do piloto: Node não suportado e a `rodada` após squash** (0.7.12): vieram do relatório da
+  rodada noturna do front e do back (Windows, Node 25). O dependency-cruiser fixado aceita Node
+  `^22||^24||>=26` e, no 25, sai com erro; o gate de arquitetura mostrava isso como `FALHOU`, e a
+  pendência "arquitetura já falha na `main`" pode ser só isso (na ponta do #61 do front, com Node 22, o
+  gate passou: 264 módulos, sem violação; não rodei na `main` nem com o Node 25 do projeto). Reproduzi o
+  erro com `npx -p node@25 -p dependency-cruiser@18.9.0 depcruise` num projeto mínimo (sai com 1 e a
+  mensagem de versão; com Node 22 sai com 0). Agora o gate para com erro de ambiente (saída 2) dizendo a
+  versão recusada e as aceitas; o cenário falha sem a correção, e um cenário garante que violação de
+  verdade continua `FALHOU`. Os dois cenários alimentam o gate com a saída do dependency-cruiser; o gate não
+  foi rodado com um Node 25 de verdade, e o `knip` e o `biome` não ganharam a mesma checagem (não vi a
+  mensagem deles). Na `rodada`, o texto passou a mandar atualizar as branches empilhadas com
+  `git merge origin/<principal>` (sem force-push) depois que a anterior é mesclada por squash: o relatório
+  real tinha três branches do back "atrás da main depois dos squashes". Isso é só texto, testado como texto.
 - **Skill `rodada`** (`skills/kit/rodada/`): só a parte que é código foi testada, o validador do
   `rodada.toml` (70 cenários em `test_rodada_skill.py`). Cada regra tem um cenário que reprova e foi
   derrubada de propósito, e uma mutação escapou até o teste ser corrigido (a leitura do relatório como

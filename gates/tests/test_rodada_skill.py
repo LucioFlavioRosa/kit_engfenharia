@@ -509,3 +509,9 @@ def test_the_readmes_list_every_skill_of_the_kit_folder():
 def test_the_entrega_skill_points_to_the_rodada_for_multi_phase_requests():
     entrega = (SKILLS / "kit" / "entrega" / "SKILL.md").read_text(encoding="utf-8")
     assert "`rodada`" in entrega.split("## Caminho curto")[0]
+
+
+def test_the_skill_and_the_report_template_say_how_to_update_a_stack_after_a_squash_merge():
+    for texto in (skill_md(), (RODADA / "relatorio.modelo.md").read_text(encoding="utf-8")):
+        assert "git merge origin/<principal>" in texto
+    assert "sem force-push" in skill_md().split("git merge origin/<principal>")[1][:80]
