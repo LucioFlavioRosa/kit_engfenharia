@@ -1,7 +1,8 @@
 """Gates de qualidade: o mesmo comando roda no GitHub Actions, no Azure Pipelines
 e na maquina de quem desenvolve (pessoa ou agente).
 
-Uso:  quality-gates [--base origin/main]
+Uso:  quality-gates [--base origin/main] [--skip GATES]
+      quality-gates --install-hook [--skip GATES] | --remove-hook
 
 Compara o estado atual com o ponto em que a branch saiu da base e aplica os gates do
 nucleo (qualquer linguagem) mais os do modulo de linguagem declarado em
@@ -21,7 +22,7 @@ import traceback
 from pathlib import Path
 from types import ModuleType
 
-from . import VERSION, core, profiles
+from . import VERSION, core, hook, profiles
 from .checks import CHECK_NAMES, configured_checks
 from .common import (
     CONFIG_FILE,
@@ -67,6 +68,26 @@ def load_config(root: Path) -> tuple[dict, ModuleType | None]:
     return config, profile
 
 
+def assemble_gates(config: dict, profile: ModuleType | None) -> list:
+    """Gates do nucleo, do modulo de linguagem e os checks do projeto, na ordem do resultado."""
+    gates = core.GATES + (profile.GATES if profile else []) + configured_checks(config)
+    gates.sort(key=lambda gate: ORDER.index(gate[0]) if gate[0] in ORDER else len(ORDER))
+    return gates
+
+
+def parse_skip(value: str | None) -> list[str]:
+    return [name.strip() for name in (value or "").split(",") if name.strip()]
+
+
+def check_skip_names(skip: list[str], gates: list) -> None:
+    """Nome errado em --skip nao pode virar gate ignorado em silencio."""
+    known = [name for name, _ in gates]
+    unknown = [name for name in skip if name not in known]
+    if unknown:
+        raise ConfigurationError(f"--skip: gate desconhecido: {', '.join(unknown)}. "
+                                 f"Disponiveis: {', '.join(known)}.")
+
+
 def publish(report: Report) -> None:
     """Resumo na pagina do pipeline e anotacoes de erro (GitHub ou Azure)."""
     rows = ["| Gate | Resultado |", "|---|---|"]
@@ -95,7 +116,7 @@ def publish(report: Report) -> None:
                 print(f"##vso[task.logissue type=error]Gate {name}: {hint}")
 
 
-def run_checks(base: str | None, report: Report) -> int:
+def run_checks(base: str | None, report: Report, skip: list[str] | None = None) -> int:
     show_real_paths_in_git()
     root = Path(git("rev-parse", "--show-toplevel").strip())
     os.chdir(root)
@@ -107,8 +128,10 @@ def run_checks(base: str | None, report: Report) -> int:
     report.base = merge_base
     changed = changed_files(merge_base)
 
-    gates = core.GATES + (profile.GATES if profile else []) + configured_checks(config)
-    gates.sort(key=lambda gate: ORDER.index(gate[0]) if gate[0] in ORDER else len(ORDER))
+    gates = assemble_gates(config, profile)
+    skip = skip or []
+    check_skip_names(skip, gates)
+    report.skipped = skip
     hints = {**core.HINTS, **(profile.HINTS if profile else {})}
     module = report.profile or "nenhum (so o nucleo)"
     print(f"gates {VERSION} | modulo {module} | base {merge_base[:10]} | "
@@ -127,7 +150,7 @@ def run_checks(base: str | None, report: Report) -> int:
 
         for name, gate in gates:
             report.active_gate = name
-            status, detail = gate(ctx)
+            status, detail = ("PULADO", ["ignorado por --skip"]) if name in skip else gate(ctx)
             hint = hints.get(name) if status == "FALHOU" else None
             result = report.record(name, status, detail, hint)
             report.active_gate = None
@@ -138,20 +161,52 @@ def run_checks(base: str | None, report: Report) -> int:
                 print(f"    Como corrigir: {result['hint']}")
 
     failed = [name for name, result in report.checks.items() if result["status"] == "FALHOU"]
-    print(f"\nResultado: {'FALHOU em ' + ', '.join(failed) if failed else 'nenhum gate bloqueou'}")
+    outcome = "FALHOU em " + ", ".join(failed) if failed else "nenhum gate bloqueou"
+    print(f"\nResultado: {outcome}" + (f" (pulados por --skip: {', '.join(skip)})" if skip else ""))
     return 1 if failed else 0
+
+
+def manage_hook(args: argparse.Namespace) -> int:
+    """Instala ou remove o pre-push; sem rodar os gates."""
+    try:
+        show_real_paths_in_git()
+        root = Path(git("rev-parse", "--show-toplevel").strip())
+        os.chdir(root)
+        if args.remove_hook:
+            removed = hook.remove(root)
+            print(f"Hook removido: {removed}" if removed else "Nenhum hook do kit para remover.")
+            return 0
+        skip = parse_skip(args.skip) if args.skip is not None else list(hook.DEFAULT_SKIP)
+        config, profile = load_config(root)
+        check_skip_names(skip, assemble_gates(config, profile))
+        installed = hook.install(root, skip)
+    except (SetupError, OSError) as exc:
+        print(f"Ambiente incompleto: {sanitize(str(exc))}", file=sys.stderr)
+        return 2
+    left_out = f"; deixa de fora: {', '.join(skip)}" if skip else ""
+    print(f"Hook instalado: {installed}\nRoda `quality-gates` antes de cada push de branch{left_out}.")
+    return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--base", help="ref da branch de destino (padrao: detecta no CI, senao origin/main)")
     parser.add_argument("--report-json", type=Path, metavar="ARQUIVO", help="grava os resultados em JSON")
+    parser.add_argument("--skip", metavar="GATES",
+                        help="gates que nao rodam, separados por virgula (ex.: testes). "
+                             "Com --install-hook, os que o hook deixa de fora (padrao: testes)")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--install-hook", action="store_true",
+                         help="instala o hook de pre-push que roda os gates antes de cada push de branch")
+    actions.add_argument("--remove-hook", action="store_true", help="remove o hook instalado por --install-hook")
     args = parser.parse_args()
+    if args.install_hook or args.remove_hook:
+        return manage_hook(args)
     path = args.report_json.absolute() if args.report_json else None
 
     report = Report()
     try:
-        code = run_checks(args.base, report)
+        code = run_checks(args.base, report, parse_skip(args.skip))
     except (SetupError, OSError) as exc:
         kind = "configuracao" if isinstance(exc, ConfigurationError) else "ambiente"
         message = report.record_error(kind, str(exc))

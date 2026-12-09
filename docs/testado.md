@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (232 cenários, em `gates/tests/`):
+A suíte de regressão (251 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -102,6 +102,22 @@ Fora da suíte:
   resultado: a 0.7.10 não inventou apontamento, o que não mede se ela pega mais. O alcance do lint fora de `source` não foi exercitado por esse caso
   (os três arquivos estão em `app/`) nem por esses PRs. Continua faltando rodar o gate no Windows do
   piloto, nesse mesmo commit, para confirmar que a barra invertida é mesmo a causa.
+- **Lint do projeto e hook de pre-push** (0.7.11): o check opcional `project_lint` roda o comando de lint
+  do projeto na árvore inteira (cenários: comando que acusa bloqueia só o `project_lint`; comando limpo
+  passa; o nome `lint` continua fora dos checks, para não colidir com o gate do módulo Python). O
+  `--skip` deixa gates de fora e diz que deixou (`[PULADO]`, a última linha do resultado e `reproduce`
+  no JSON); nome de gate que não existe é erro de configuração, tanto na execução quanto na instalação do
+  hook (sem o teste, um erro de digitação viraria gate ignorado em silêncio). `--install-hook` e
+  `--remove-hook` escrevem e tiram o `pre-push`: o script sai com LF, é executável, não sobrescreve hook
+  que não é do kit nem mexe em repositório com `core.hooksPath`. O hook foi exercitado com `git push` de
+  verdade num remoto local: gate reprovado barra o push e a branch não chega ao remoto; gate aprovado
+  deixa passar; os testes ficam de fora por padrão; apagar branch e enviar tag não rodam nada;
+  ferramenta fora do `PATH` barra o push com mensagem que não cita `--no-verify`; `--no-verify` ignora
+  o hook (o CI segue como a barreira). Cada cenário que protege um comportamento foi derrubado de
+  propósito (hook que deixa passar quando a ferramenta falta, hook sem o filtro de refs, `--skip` que
+  ignora nome errado) e falha sem ele. **Não rodou num Windows de verdade:** o hook é um script `sh` e
+  só foi exercitado em Linux; não se sabe como o Git for Windows resolve o `quality-gates` no `PATH` do
+  terminal de cada agente. Também não se mediu se o hook reduz PRs reprovados no CI de um projeto real.
 - **Gate de duplicação: fração mínima de linhas do PR no bloco** (0.7.8, `duplication_min_new_share`,
   opcional e desligada): coberto por cenários que falham sem a mudança (bloco antigo que cresce uma
   linha bloqueia por padrão e passa com `0.5`; função copiada de verdade continua bloqueando com `0.5`;

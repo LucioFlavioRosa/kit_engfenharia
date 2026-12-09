@@ -40,6 +40,7 @@ class Report:
     checks: dict[str, dict] = field(default_factory=dict)
     error: dict | None = None
     active_gate: str | None = None
+    skipped: list[str] = field(default_factory=list)
 
     def record(self, gate: str, status: str, detail: list[str], hint: str | None = None) -> dict:
         detail = sanitize("\n".join(detail)).splitlines()
@@ -64,7 +65,8 @@ class Report:
             "head_sha": self.commit, "base_sha": self.base, "profile": self.profile,
             "worktree_dirty": self.worktree_dirty, "exit_code": code,
             "policy_changes": self.policy_changes,
-            "reproduce": ["quality-gates", "--base", self.base] if self.base else None,
+            "reproduce": ["quality-gates", "--base", self.base,
+                          *(["--skip", ",".join(self.skipped)] if self.skipped else [])] if self.base else None,
             "gates": list(self.checks.values()), "error": self.error,
         }
         temporary = None

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from .common import ConfigurationError, Context, Result, SetupError
 from .redaction import sanitize
 
-CHECK_NAMES = ("build", "typecheck", "migrations", "api_contract", "secrets", "dependency_audit")
+CHECK_NAMES = ("project_lint", "build", "typecheck", "migrations", "api_contract", "secrets", "dependency_audit")
 
 
 @dataclass(frozen=True)
