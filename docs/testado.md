@@ -91,8 +91,9 @@ Fora da suíte:
   `app\x.py` com `app/x.py` e ignorava tudo em silêncio), e o relatório do lint sai com a barra normal
   em qualquer sistema. **Não rodou num Windows de verdade:** os cenários da barra invertida alimentam
   o gate com a saída no formato do Windows, e o da codificação simula o padrão do Windows em Linux.
-  Não se sabe se o biome e o knip escrevem com barra invertida no Windows; onde já escrevem com a
-  barra normal, a normalização não muda nada.
+  Não se sabe se o knip escreve com barra invertida no Windows; onde já escreve com a barra normal, a
+  normalização não muda nada (o ruff e o biome escrevem com barra invertida: ver a medição no Windows
+  mais abaixo).
   **Repetido no código real do #75 do portal** (commit `406045f`, base `origin/main`, ruff 0.17.6):
   três linhas longas (E501) em `app/` passaram no gate local do piloto (Windows) e reprovaram no gate
   do CI (Linux), os dois na 0.7.9. A 0.7.9 acusa as três no Linux, igual ao CI; com o ruff trocado por
@@ -100,8 +101,16 @@ Fora da suíte:
   sem acusar nada, e a 0.7.10 acusa as três nos dois formatos. Em 13 PRs do mesmo projeto
   (do #62 ao #75, cada um no seu commit final, todos já limpos no CI) as duas versões dão o mesmo
   resultado: a 0.7.10 não inventou apontamento, o que não mede se ela pega mais. O alcance do lint fora de `source` não foi exercitado por esse caso
-  (os três arquivos estão em `app/`) nem por esses PRs. Continua faltando rodar o gate no Windows do
-  piloto, nesse mesmo commit, para confirmar que a barra invertida é mesmo a causa.
+  (os três arquivos estão em `app/`) nem por esses PRs.
+  **Medido num Windows de verdade** (relato da rodada do Claude Code na máquina do piloto, Python 3.14,
+  Node 25.9.0; eu não repeti), nos mesmos commits com o kit 0.7.9 e com o 0.7.11 num venv separado:
+  no back (`406045f`, ruff 0.17.6) a 0.7.9 deu `PASSOU` com 0 achados e a 0.7.11 deu `FALHOU` com 3
+  (E501), os mesmos do CI; no front, num commit de controle (`6080d4f`, antes da correção do #61) o
+  biome 2.6.9 pelo kit deu 0 achados na 0.7.9 e 2 (`noArrayIndexKey`) na 0.7.11. O ruff e o biome
+  chamados direto escrevem os caminhos com `\`; o relatório do kit sai com `/`. Isto confirma a
+  barra invertida como a causa do "verde local, vermelho no CI" desse piloto. No commit atual da F8 do
+  front as duas versões deram 0 achados, porque os achados dela foram corrigidos antes do push: só o
+  controle distingue as duas.
 - **Lote 2 do piloto: Node não suportado e a `rodada` após squash** (0.7.12): vieram do relatório da
   rodada noturna do front e do back (Windows, Node 25). O dependency-cruiser fixado aceita Node
   `^22||^24||>=26` e, no 25, sai com erro; o gate de arquitetura mostrava isso como `FALHOU`, e a
@@ -110,9 +119,13 @@ Fora da suíte:
   erro com `npx -p node@25 -p dependency-cruiser@18.9.0 depcruise` num projeto mínimo (sai com 1 e a
   mensagem de versão; com Node 22 sai com 0). Agora o gate para com erro de ambiente (saída 2) dizendo a
   versão recusada e as aceitas; o cenário falha sem a correção, e um cenário garante que violação de
-  verdade continua `FALHOU`. Os dois cenários alimentam o gate com a saída do dependency-cruiser; o gate não
-  foi rodado com um Node 25 de verdade, e o `knip` e o `biome` não ganharam a mesma checagem (não vi a
-  mensagem deles). Na `rodada`, o texto passou a mandar atualizar as branches empilhadas com
+  verdade continua `FALHOU`. Os dois cenários alimentam o gate com a saída do dependency-cruiser.
+  **Rodado com um Node 25 de verdade** (relato da rodada do Claude Code no Windows do piloto, Node
+  25.9.0, eu não repeti): o kit deste PR sai com código 2 e "Ambiente incompleto ... Isto não é
+  violação de arquitetura", e o 0.7.11 no mesmo caso dá `[FALHOU] arquitetura`. Na `main` do front
+  (`ecb1283`), com Node 22.23.5, o gate passa com `--ignore-known`, como roda no CI; sem ele aparece
+  uma violação já registrada como conhecida. O `knip` e o `biome` não ganharam a mesma checagem (não
+  vi a mensagem deles). Na `rodada`, o texto passou a mandar atualizar as branches empilhadas com
   `git merge origin/<principal>` (sem force-push) depois que a anterior é mesclada por squash: o relatório
   real tinha três branches do back "atrás da main depois dos squashes". Isso é só texto, testado como texto.
 - **Skill `rodada`** (`skills/kit/rodada/`): só a parte que é código foi testada, o validador do
@@ -213,6 +226,10 @@ Fora da suíte:
 - `{changed_files}` no Windows com centenas de arquivos alterados: o shell do Windows limita
   a linha de comando a 8.191 caracteres. No CI em Linux o limite é muito maior.
 - Nomes de arquivo com acento no Windows: a suíte roda em Linux.
+- Cobertura no Windows: a rodada do piloto relatou que, com o kit 0.7.9 e todos os testes passando, o
+  gate de testes dá 0% a todos os arquivos, porque o relatório de cobertura traz os caminhos em
+  minúsculas e o `diff-cover` não os casa com os do git. Não foi visto o relatório, não foi repetido
+  com a 0.7.11 e não há cenário: é uma suspeita, não uma causa conhecida.
 - A chave `duplication_renamed` não rodou em PRs reais. Rodou em simulação sobre o projeto
   real de FastAPI: para cada função copiada, o repositório foi remontado sem ela e o gate
   rodou como se o PR a acrescentasse. Não há cenário dela no módulo de front.
