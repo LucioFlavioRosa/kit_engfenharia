@@ -753,7 +753,7 @@ def test_lint_reads_the_backslash_paths_that_ruff_prints_on_windows(tmp_path, mo
     monkeypatch.setattr(Context, "is_new_line", lambda self, path, line: path == "app/x.py" and line == "3")
     status, detail = python_profile.gate_lint(ctx)
     assert status == "FALHOU"
-    assert detail == ["app\\x.py:3:1: E501 Line too long"]
+    assert detail == ["app/x.py:3:1: E501 Line too long"]  # e o relatorio sai com a barra normal
 
 
 def test_unused_reads_the_backslash_paths_that_vulture_prints_on_windows(tmp_path, monkeypatch):

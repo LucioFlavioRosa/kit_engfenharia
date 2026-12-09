@@ -125,7 +125,7 @@ def gate_lint(ctx: Context) -> Result:
         if argument and _registered_by_decorator(ctx, path, int(m.group(2)), argument.group(1), trees):
             continue
         if m.group(3).startswith(UNUSED_RULES) or ctx.is_new_line(path, m.group(2)):
-            problems.append(line)
+            problems.append(path + line[len(m.group(1)):])  # o relatorio sai igual em qualquer sistema
     return ("FALHOU", problems) if problems else ("PASSOU", [])
 
 

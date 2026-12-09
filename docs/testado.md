@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (230 cenários, em `gates/tests/`):
+A suíte de regressão (232 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -78,7 +78,7 @@ Fora da suíte:
   `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
   trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
   seguir a estrutura nem se o `docs/historico.md` é preenchido.
-- **Lote do piloto do portal de TI** (0.7.10): quatro correções vindas das fricções de um piloto
+- **Lote do piloto do portal de TI** (0.7.10): cinco correções vindas das fricções de um piloto
   em projeto real (back e front em um mesmo Claude Code, Windows). Cada uma tem cenário que falha sem
   ela: o `.coverage` deixa de nascer na raiz (`COVERAGE_FILE` na pasta temporária, e o valor do
   ambiente continua valendo); o lint alcança os `.py` que o PR altera fora de `source` e `tests`, com
@@ -86,15 +86,22 @@ Fora da suíte:
   arquivos que o gate lê (TOML, manifestos, relatórios, código) passam a ser lidos como UTF-8 (a 0.7.3
   tratou só a saída dos subprocessos), com um cenário que roda os gates com a localidade "C" e sem
   modo UTF-8, e falha sem a correção por quebrar no acento do `quality-gates.toml`; e os gates de
-  lint e de sem-uso leem o caminho com barra invertida que o ruff e o vulture escrevem no Windows
-  (o gate de sem-uso, sem essa normalização, ignorava tudo em silêncio, como o lint). **Não rodou
-  num Windows de verdade:** os cenários da barra invertida alimentam o gate com a saída no formato
-  do Windows, e o da codificação simula o padrão do Windows em Linux. Não se verificou o formato do
-  caminho que o biome e o knip imprimem no Windows (`typescript.py`), que seguem o mesmo padrão. Três linhas longas (E501) em arquivos de `app/`,
-  que é `source`, passaram no gate local do piloto (Windows) e reprovaram no gate do CI (Linux): o
-  alcance do lint não explica esse caso. A causa mais provável é a barra invertida do ruff no Windows
-  (o caminho não batia com o de `changed` e o apontamento era descartado), mas não foi confirmada.
-  Validação que falta: rodar o gate no Windows do piloto, nesse mesmo commit, e ver se acusa os três.
+  lint, de sem-uso (Python) e de lint e sem-uso do front (biome e knip) leem o caminho com barra
+  invertida que as ferramentas podem escrever no Windows (sem a normalização, o gate comparava
+  `app\x.py` com `app/x.py` e ignorava tudo em silêncio), e o relatório do lint sai com a barra normal
+  em qualquer sistema. **Não rodou num Windows de verdade:** os cenários da barra invertida alimentam
+  o gate com a saída no formato do Windows, e o da codificação simula o padrão do Windows em Linux.
+  Não se sabe se o biome e o knip escrevem com barra invertida no Windows; onde já escrevem com a
+  barra normal, a normalização não muda nada.
+  **Repetido no código real do #75 do portal** (commit `406045f`, base `origin/main`, ruff 0.17.6):
+  três linhas longas (E501) em `app/` passaram no gate local do piloto (Windows) e reprovaram no gate
+  do CI (Linux), os dois na 0.7.9. A 0.7.9 acusa as três no Linux, igual ao CI; com o ruff trocado por
+  um que escreve o caminho com barra invertida (simulação do que se supõe no Windows), a 0.7.9 passa
+  sem acusar nada, e a 0.7.10 acusa as três nos dois formatos. Em 13 PRs do mesmo projeto
+  (do #62 ao #75, cada um no seu commit final, todos já limpos no CI) as duas versões dão o mesmo
+  resultado: a 0.7.10 não inventou apontamento, o que não mede se ela pega mais. O alcance do lint fora de `source` não foi exercitado por esse caso
+  (os três arquivos estão em `app/`) nem por esses PRs. Continua faltando rodar o gate no Windows do
+  piloto, nesse mesmo commit, para confirmar que a barra invertida é mesmo a causa.
 - **Gate de duplicação: fração mínima de linhas do PR no bloco** (0.7.8, `duplication_min_new_share`,
   opcional e desligada): coberto por cenários que falham sem a mudança (bloco antigo que cresce uma
   linha bloqueia por padrão e passa com `0.5`; função copiada de verdade continua bloqueando com `0.5`;
