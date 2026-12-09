@@ -5,12 +5,14 @@ que executa TypeScript direto. As ferramentas do modulo vem por npx, nas versoes
 """
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from helpers import KIT_ROOT, append, commit, failed, git, make_repo, run_gates, write
-from quality_gates.common import npx
+from quality_gates.common import Context, npx
 from quality_gates.profiles import typescript as front
 
 SERVICE = "src/features/customers/service.ts"
@@ -450,3 +452,28 @@ def test_project_dir_must_be_text(subfolder_repo):
     code, _statuses, output = run_gates(subfolder_repo)
     assert code != 0
     assert "`project_dir` em quality-gates.toml deve ser texto" in output
+
+
+# --- Caminhos com barra invertida, como o Windows os escreve --------------------------------------
+
+
+def _windows_ctx(tmp_path, changed):
+    return Context(tmp_path, {"source": "src"}, front, "origin/main", changed, tmp_path)
+
+
+def test_biome_reads_the_backslash_paths_a_tool_may_print_on_windows(tmp_path, monkeypatch):
+    diagnostic = {"severity": "error", "category": "lint/correctness/noUnusedVariables", "message": "sem uso",
+                  "location": {"path": "src\\a.ts", "start": {"line": 3, "column": 7}}}
+    report = SimpleNamespace(returncode=1, stdout=json.dumps({"diagnostics": [diagnostic]}), stderr="")
+    monkeypatch.setattr(front, "run", lambda cmd, **kw: report)
+    found = front._biome(_windows_ctx(tmp_path, {"src/a.ts"}), ["biome"])
+    assert found == ["src/a.ts:3:7 lint/correctness/noUnusedVariables: sem uso"]
+
+
+def test_knip_reads_the_backslash_paths_a_tool_may_print_on_windows(tmp_path, monkeypatch):
+    report = SimpleNamespace(returncode=1, stdout=json.dumps({"issues": [{"file": "src\\b.ts", "files": [{"name": "b"}]}]}),
+                             stderr="")
+    monkeypatch.setattr(front, "npx", lambda *args, **kw: ["knip"])
+    monkeypatch.setattr(front, "run", lambda cmd, **kw: report)
+    status, detail = front.gate_unused(_windows_ctx(tmp_path, {"src/b.ts"}))
+    assert (status, detail) == ("FALHOU", ["src/b.ts: arquivo que ninguem importa"])

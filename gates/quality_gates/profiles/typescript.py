@@ -72,7 +72,9 @@ def _biome(ctx: Context, command: list[str]) -> list[str]:
     for item in diagnostics:
         location = item.get("location") or {}
         start = location.get("start") or {}
-        path, line, rule = location.get("path", ""), start.get("line"), item.get("category", "")
+        # o caminho vem da ferramenta; o git e `changed` usam so a barra normal
+        path = location.get("path", "").replace("\\", "/")
+        line, rule = start.get("line"), item.get("category", "")
         if item.get("severity") not in ("error", "warning") or path not in ctx.changed:
             continue
         if "noUnused" in rule or ctx.is_new_line(path, line):
@@ -126,7 +128,7 @@ def gate_unused(ctx: Context) -> Result:
         raise SetupError(f"knip falhou: {sanitize(proc.stderr or proc.stdout).strip()[-300:]}") from exc
     found = []
     for issue in issues:
-        path = prefix + issue.get("file", "")
+        path = prefix + issue.get("file", "").replace("\\", "/")
         if path not in ctx.changed or not ctx.in_source(path):
             continue
         if issue.get("files"):
