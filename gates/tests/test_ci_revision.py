@@ -86,6 +86,10 @@ def test_partial_report_on_tool_failure_preserves_lint_location(repo, tmp_path, 
     monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
     for key in ("GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"):
         monkeypatch.setenv(key, "")
+    # Sem --base, o CLI usa a base do PR em que o CI esta rodando: num PR empilhado (ou cuja base foi
+    # apagada) ela nao existe neste repositorio de teste. O teste nao trata da base.
+    for key in ("GITHUB_BASE_REF", "SYSTEM_PULLREQUEST_TARGETBRANCH"):
+        monkeypatch.delenv(key, raising=False)
     path = tmp_path / "quality-gates.json"
     monkeypatch.setattr("sys.argv", ["quality-gates", "--report-json", str(path)])
     assert cli.main() == 2

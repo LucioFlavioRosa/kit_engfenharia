@@ -120,6 +120,10 @@ Fora da suíte:
   Para o Codex, o encadeamento com a `entrega` não foi verificado. O plano do portal manda não empilhar; a
   skill manda empilhar e registrar a decisão quando ninguém está por perto para mesclar, o que é um julgamento
   nosso, sem teste em projeto real.
+  O CI do #31 (empilhado sobre o #30, depois reapontado para a `main`) mostrou um teste antigo que
+  herdava `GITHUB_BASE_REF` (`test_ci_revision`, o que chama `cli.main()` sem `--base`): com a base do PR
+  apagada ele falhava, e só ele (reproduzido com a variável apontando para uma branch que não existe).
+  O teste agora ignora as variáveis de base do CI, como o auxiliar `run_gates` já fazia.
 - **Lint do projeto e hook de pre-push** (0.7.11): o check opcional `project_lint` roda o comando de lint
   do projeto na árvore inteira (cenários: comando que acusa bloqueia só o `project_lint`; comando limpo
   passa; o nome `lint` continua fora dos checks, para não colidir com o gate do módulo Python). O
