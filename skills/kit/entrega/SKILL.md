@@ -75,7 +75,7 @@ Chame `code-review` sobre a diferença desde o ponto de partida da branch, com `
 
 Rode os gates de novo. Se alguma correção alterou código de produção (inclusive tipo ou remoção de linha), revise outra vez, uma só. Não pule por ser pequena: é nela que a afirmação "não muda nada" precisa de um segundo olhar.
 
-Em seguida, peça a **revisão cruzada**: o outro agente lê a mudança, só leitura (Claude Code chama o Codex; Codex chama o Claude Code). Comandos e prompt em [revisao-cruzada.md](revisao-cruzada.md). Os achados dele passam pela mesma triagem acima. Sem o outro agente disponível, ou se ele não rodou de verdade (a seção *Quando não rodar* de [revisao-cruzada.md](revisao-cruzada.md) diz como reconhecer), escreva "revisão cruzada não rodou" e o motivo no relatório e nas *Observações* do PR, e siga.
+Em seguida, peça a **revisão cruzada**: o outro agente lê a mudança, só leitura (Claude Code chama o Codex; Codex chama o Claude Code). Comandos e prompt em [revisao-cruzada.md](revisao-cruzada.md). Os achados dele passam pela mesma triagem acima. Sem o outro agente disponível, ou se ele não rodou de verdade (a seção *Conferir se rodou e usar o resultado* de [revisao-cruzada.md](revisao-cruzada.md) diz como reconhecer, e *Quando não rodar* diz o que registrar), escreva "revisão cruzada não rodou" e o motivo no relatório e nas *Observações* do PR, e siga.
 
 Quando o diff tocar autorização, isolamento de dados, segredos, dependências sensíveis ou execução de comandos, siga também [revisao-defensiva.md](revisao-defensiva.md).
 

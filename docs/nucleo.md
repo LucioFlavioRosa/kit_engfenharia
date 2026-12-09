@@ -44,6 +44,11 @@ quebrar ou se as linhas alteradas pelo PR ficarem abaixo de `diff_coverage_min` 
 No `test_command`, `{coverage_report}`, `{source}`, `{tests}` e `{python}` são trocados
 pelos valores correspondentes. `{changed_files}` é trocado pelos arquivos que o PR alterou.
 
+O gate define `COVERAGE_FILE` na pasta temporária da execução, para o arquivo de dados da
+cobertura (`.coverage`) não nascer na raiz do projeto: na raiz ele sujaria a árvore, e em um
+projeto que o versiona entraria num commit sem ninguém ver. Se o ambiente já declara
+`COVERAGE_FILE`, vale o valor dele.
+
 Duas calibragens, ambas opcionais. Sem elas, o gate roda o comando como está escrito e
 cobra o mínimo em todas as linhas alteradas.
 

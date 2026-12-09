@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from helpers import append, commit, failed, git, make_repo, run_gates, write
+from quality_gates.common import Context
+from quality_gates.profiles import python as python_profile
 
 CUSTOMERS = '''def display_name(first: str, last: str) -> str:
     return f"{first.strip()} {last.strip()}".strip()
@@ -706,3 +709,106 @@ def test_without_the_entry_point_the_same_code_is_unused(repo):
     assert code == 1
     assert failed(statuses) == {"sem-uso"}, output
     assert "function 'initials' sem uso" in output
+
+
+# --- Lint fora de `source` e de `tests`: o CI do projeto lint o repositorio todo ---------------
+
+def clean_change(repo: Path) -> None:
+    """Uma mudanca limpa em `source`, com uso e teste: nenhum gate acusa."""
+    append(repo, "app/features/customers/service.py", INITIALS)
+    use_in_main(repo, "initials", 'initials("Ana", "Lima")')
+    write(repo, "tests/test_initials.py", INITIALS_TEST)
+
+
+def test_lint_reaches_a_changed_python_file_outside_source_and_tests(repo):
+    write(repo, "scripts/tool.py", "import os\n")
+    code, statuses, output = run_gates(repo)
+    assert code == 1, output
+    assert failed(statuses) == {"lint"}, output
+    assert "scripts/tool.py" in output
+
+
+def test_lint_leaves_an_old_script_alone_when_the_branch_did_not_touch_it(tmp_path):
+    repo = make_repo(tmp_path, {**PROJECT, "scripts/old.py": "import os\n"})
+    clean_change(repo)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert set(statuses.values()) - {"DESLIGADO"} == {"PASSOU"}, output
+
+
+def test_lint_outside_source_honors_the_exclude_of_the_project(tmp_path):
+    pyproject = PROJECT["pyproject.toml"] + '\n[tool.ruff]\nextend-exclude = ["scripts/generated"]\n'
+    repo = make_repo(tmp_path, {**PROJECT, "pyproject.toml": pyproject})
+    write(repo, "scripts/generated/out.py", "import os\n")
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["lint"] == "PASSOU", output
+
+
+def test_lint_reads_the_backslash_paths_that_ruff_prints_on_windows(tmp_path, monkeypatch):
+    (tmp_path / "app").mkdir()
+    ctx = Context(tmp_path, {"source": "app", "tests": "tests"}, python_profile, "origin/main", {"app/x.py"}, tmp_path)
+    windows = SimpleNamespace(returncode=1, stdout="app\\x.py:3:1: E501 Line too long\n", stderr="")
+    monkeypatch.setattr(python_profile, "run", lambda cmd, **kw: windows)
+    monkeypatch.setattr(Context, "is_new_line", lambda self, path, line: path == "app/x.py" and line == "3")
+    status, detail = python_profile.gate_lint(ctx)
+    assert status == "FALHOU"
+    assert detail == ["app\\x.py:3:1: E501 Line too long"]
+
+
+def test_unused_reads_the_backslash_paths_that_vulture_prints_on_windows(tmp_path, monkeypatch):
+    (tmp_path / "app").mkdir()
+    config = {"source": "app", "tests": "tests", "entry_points": [], "ignore_decorators": ["@*.get"]}
+    ctx = Context(tmp_path, config, python_profile, "origin/main", {"app/x.py"}, tmp_path)
+    windows = SimpleNamespace(returncode=3, stdout="app\\x.py:3: unused function 'orfao' (60% confidence)\n", stderr="")
+    monkeypatch.setattr(python_profile, "run", lambda cmd, **kw: windows)
+    monkeypatch.setattr(Context, "is_new_line", lambda self, path, line: path == "app/x.py" and line == "3")
+    status, detail = python_profile.gate_unused(ctx)
+    assert status == "FALHOU"
+    assert detail == ["app/x.py:3: function 'orfao' sem uso"]
+
+
+# --- O gate nao suja a arvore com o `.coverage` -------------------------------------------------
+
+def test_gates_keep_the_coverage_data_file_out_of_the_project(tmp_path, monkeypatch):
+    monkeypatch.delenv("COVERAGE_FILE", raising=False)
+    # sem `.coverage` no .gitignore: se o arquivo nascesse na raiz, o git o veria
+    files = {**PROJECT, ".gitignore": PROJECT[".gitignore"].replace(".coverage\n", "")}
+    repo = make_repo(tmp_path, files)
+    clean_change(repo)
+    code, statuses, output = run_gates(repo)
+    assert code == 0, output
+    assert statuses["testes"] == "PASSOU", output
+    assert not (repo / ".coverage").exists()
+
+
+def test_a_coverage_file_declared_in_the_environment_is_respected(tmp_path, monkeypatch):
+    monkeypatch.delenv("COVERAGE_FILE", raising=False)
+    mine = tmp_path / "meus-dados.coverage"
+    repo = make_repo(tmp_path, PROJECT)
+    clean_change(repo)
+    code, _, output = run_gates(repo, env={"COVERAGE_FILE": str(mine)})
+    assert code == 0, output
+    assert mine.is_file()
+    assert not (repo / ".coverage").exists()
+
+
+# --- Arquivos lidos como UTF-8 qualquer que seja o idioma da maquina (o padrao do Windows e cp1252) ---
+
+# Sem UTF-8 por padrao e com a localidade "C": `read_text()` sem `encoding` le como ASCII e quebra no acento.
+NOT_UTF8 = {"PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0", "LC_ALL": "C", "LANG": "C", "PYTHONIOENCODING": "utf-8"}
+
+
+def test_gates_read_the_project_files_as_utf8_whatever_the_machine_locale(tmp_path):
+    files = {**PROJECT,
+             "quality-gates.toml": '# configuração do projeto\nprofile = "python"\n',
+             "pyproject.toml": PROJECT["pyproject.toml"].replace(
+                 'version = "0.1.0"', 'version = "0.1.0"\ndescription = "Serviço de pedidos"'),
+             "requirements.txt": "# dependências do serviço\ntenacity>=8\n"}
+    repo = make_repo(tmp_path, files)
+    clean_change(repo)
+    code, statuses, output = run_gates(repo, env=NOT_UTF8)
+    assert code == 0, output
+    assert statuses["dependencias"] == "PASSOU", output  # o manifesto nao mudou: sem falso aviso
+    assert set(statuses.values()) - {"DESLIGADO"} == {"PASSOU"}, output
+

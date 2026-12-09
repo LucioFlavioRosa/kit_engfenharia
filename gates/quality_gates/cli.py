@@ -51,7 +51,7 @@ def load_config(root: Path) -> tuple[dict, ModuleType | None]:
         raise ConfigurationError(f"{CONFIG_FILE} nao encontrado na raiz do repositorio. "
                          "Modelo em examples/ no kit.")
     try:
-        data = tomllib.loads(path.read_text())
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as exc:
         raise ConfigurationError(f"{CONFIG_FILE} invalido: {exc}") from exc
     name = data.get("profile", "")
@@ -78,12 +78,12 @@ def publish(report: Report) -> None:
         lines += ["Alterações na política dos gates requerem revisão dos responsáveis.", ""]
     markdown = "\n".join(lines)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
             fh.write(markdown + "\n")
     if os.environ.get("TF_BUILD"):
         # fora do diretorio temporario do script: o agente do Azure le o arquivo depois
         summary = Path(os.environ.get("AGENT_TEMPDIRECTORY", tempfile.gettempdir())) / "gates.md"
-        summary.write_text(markdown)
+        summary.write_text(markdown, encoding="utf-8")
         print(f"##vso[task.uploadsummary]{summary}")
     for result in report.checks.values():
         if result["status"] == "FALHOU":

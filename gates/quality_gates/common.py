@@ -174,7 +174,7 @@ def added_lines(merge_base: str, path: str) -> set[int]:
     """Numeros das linhas do arquivo que a branch adicionou ou alterou em relacao a base."""
     if run(["git", "ls-files", "--error-unmatch", path]).returncode != 0:
         try:  # arquivo novo ainda nao rastreado: todas as linhas sao novas
-            return set(range(1, len(Path(path).read_text(errors="replace").splitlines()) + 1))
+            return set(range(1, len(Path(path).read_text(encoding="utf-8", errors="replace").splitlines()) + 1))
         except OSError:
             return set()
     lines: set[int] = set()

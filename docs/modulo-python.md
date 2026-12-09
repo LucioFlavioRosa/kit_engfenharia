@@ -40,6 +40,11 @@ O gate de duplicação usa o formato `python` do jscpd.
   `@*.get`, `@*.post`, `@*.put`, `@*.patch`, `@*.delete`, `@*.websocket`, `@*.on_event`,
   `@*.exception_handler`, `@*.middleware`, `@*.task`, `@*.command`, `@*.listens_for`,
   `@field_validator`, `@model_validator`, `@validator`, `@root_validator`.
+- **Alcance:** o ruff roda em `source` e em `tests`, com o mínimo do kit. Os arquivos `.py`
+  que o PR altera fora dessas pastas (`scripts/`, `docs/`, a raiz) também passam pelo gate,
+  só com a configuração do projeto e respeitando o `exclude` dela. O que o PR não tocou
+  continua fora: o código antigo não vira bloqueio. Assim, o que o CI do projeto pega ao rodar
+  o ruff no repositório todo, o gate pega antes.
 - **Como corrigir:** corrija o apontamento (vários têm correção automática,
   `ruff check --fix`); código sem uso se apaga; não silencie a regra com `noqa`.
 

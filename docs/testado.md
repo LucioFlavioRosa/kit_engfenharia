@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (174 cenários, em `gates/tests/`):
+A suíte de regressão (230 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -78,6 +78,23 @@ Fora da suíte:
   `examples/historico.md`; o teste da regra "nunca registrar histórico" falha quando a frase é
   trocada. Não rodou em projeto real nem com agente de verdade: não se mediu se o agente passa a
   seguir a estrutura nem se o `docs/historico.md` é preenchido.
+- **Lote do piloto do portal de TI** (0.7.10): quatro correções vindas das fricções de um piloto
+  em projeto real (back e front em um mesmo Claude Code, Windows). Cada uma tem cenário que falha sem
+  ela: o `.coverage` deixa de nascer na raiz (`COVERAGE_FILE` na pasta temporária, e o valor do
+  ambiente continua valendo); o lint alcança os `.py` que o PR altera fora de `source` e `tests`, com
+  a configuração do projeto e o `exclude` dela (sem `--force-exclude` o cenário do `exclude` falha); os
+  arquivos que o gate lê (TOML, manifestos, relatórios, código) passam a ser lidos como UTF-8 (a 0.7.3
+  tratou só a saída dos subprocessos), com um cenário que roda os gates com a localidade "C" e sem
+  modo UTF-8, e falha sem a correção por quebrar no acento do `quality-gates.toml`; e os gates de
+  lint e de sem-uso leem o caminho com barra invertida que o ruff e o vulture escrevem no Windows
+  (o gate de sem-uso, sem essa normalização, ignorava tudo em silêncio, como o lint). **Não rodou
+  num Windows de verdade:** os cenários da barra invertida alimentam o gate com a saída no formato
+  do Windows, e o da codificação simula o padrão do Windows em Linux. Não se verificou o formato do
+  caminho que o biome e o knip imprimem no Windows (`typescript.py`), que seguem o mesmo padrão. Três linhas longas (E501) em arquivos de `app/`,
+  que é `source`, passaram no gate local do piloto (Windows) e reprovaram no gate do CI (Linux): o
+  alcance do lint não explica esse caso. A causa mais provável é a barra invertida do ruff no Windows
+  (o caminho não batia com o de `changed` e o apontamento era descartado), mas não foi confirmada.
+  Validação que falta: rodar o gate no Windows do piloto, nesse mesmo commit, e ver se acusa os três.
 - **Gate de duplicação: fração mínima de linhas do PR no bloco** (0.7.8, `duplication_min_new_share`,
   opcional e desligada): coberto por cenários que falham sem a mudança (bloco antigo que cresce uma
   linha bloqueia por padrão e passa com `0.5`; função copiada de verdade continua bloqueando com `0.5`;
