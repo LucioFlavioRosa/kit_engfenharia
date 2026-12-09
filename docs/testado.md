@@ -88,10 +88,11 @@ Fora da suíte:
   modo UTF-8, e falha sem a correção por quebrar no acento do `quality-gates.toml`; e o gate de lint
   lê o caminho com barra invertida que o ruff escreve no Windows. **Não rodou num Windows de
   verdade:** o cenário da barra invertida alimenta o gate com a saída no formato do Windows, e o da
-  codificação simula o padrão do Windows em Linux. Não se confirmou que a barra invertida foi a causa
-  de linhas longas (E501) terem passado no gate local do piloto; o motivo mais provável, o alcance do
-  lint, está coberto. Validação que falta: rodar o gate no Windows do piloto, em uma branch com um
-  erro de lint conhecido.
+  codificação simula o padrão do Windows em Linux. Três linhas longas (E501) em arquivos de `app/`,
+  que é `source`, passaram no gate local do piloto (Windows) e reprovaram no gate do CI (Linux): o
+  alcance do lint não explica esse caso. A causa mais provável é a barra invertida do ruff no Windows
+  (o caminho não batia com o de `changed` e o apontamento era descartado), mas não foi confirmada.
+  Validação que falta: rodar o gate no Windows do piloto, nesse mesmo commit, e ver se acusa os três.
 - **Gate de duplicação: fração mínima de linhas do PR no bloco** (0.7.8, `duplication_min_new_share`,
   opcional e desligada): coberto por cenários que falham sem a mudança (bloco antigo que cresce uma
   linha bloqueia por padrão e passa com `0.5`; função copiada de verdade continua bloqueando com `0.5`;
