@@ -168,7 +168,8 @@ texto da skill antes de descartar a ideia.
 
 Para o esclarecimento e a conferência, a linha do piloto traz também as perguntas feitas e
 adiadas, as assunções que a pessoa corrigiu, o que a *Conferência* apontou, o que só apareceu
-depois do "Aprovar" e os minutos até o "Aprovar". Duas medidas retrospectivas, com o pacote
+depois do "Aprovar" e os minutos até o "Aprovar", como campos `chave=valor` que o
+[`piloto-resumo.py`](#rastro-do-piloto) soma. Duas medidas retrospectivas, com o pacote
 inicial do piloto (commit `ea3479d` do back):
 
 1. **Varredura.** Rodar só a varredura, com um agente sem o contexto do piloto, e casar a lista com
@@ -181,3 +182,61 @@ inicial do piloto (commit `ea3479d` do back):
 
 Sem base de comparação (o log antigo não guarda esses números), comece a registrá-los nas
 próximas duas entregas e compare com as duas seguintes.
+
+## Rastro do piloto
+
+A linha de `.git/piloto-skills.md` é escrita pelo agente no fim, de memória: se a sessão cai, ou ele
+esquece, não há linha, e ele pode errar o que usou. Por isso a linha agora termina em campos
+`chave=valor` fixos (passo 8 da `entrega`), e um hook opcional grava, sem depender do agente, o que
+de fato rodou. O `entrega/piloto-resumo.py` junta os dois.
+
+**O que o rastro grava.** Uma linha JSON em `.git/piloto-trace.jsonl` por skill chamada (pelo
+agente ou digitada como `/entrega`), por rodada de perguntas ao usuário e por chamada de codegraph
+ou jscpd: tipo, nome, hora, sessão e, nas perguntas, quantas foram. Nunca grava o texto do pedido,
+da pergunta, da resposta nem os argumentos da ferramenta. O arquivo fica em `.git`, fora de
+qualquer commit, e para de crescer em 5 MB. Numa worktree ele vai para a `.git` principal do
+repositório. As linhas do piloto não: o `git rev-parse --git-path` leva para
+`.git/worktrees/<nome>/`, pasta que o git apaga junto com a worktree, então copie a linha antes de
+removê-la; o `resumo` lê essas pastas também.
+
+**Instalar (por projeto, uma vez).** No `.claude/settings.local.json` do projeto, que fica fora do
+git, junte esta chave às que já existem:
+
+```json
+{
+  "hooks": {
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/skills/entrega/piloto-resumo.py\" registrar || true" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Skill|AskUserQuestion|mcp__codegraph__.*|mcp__jscpd__.*)$",
+        "hooks": [
+          { "type": "command", "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/skills/entrega/piloto-resumo.py\" registrar || true" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+São duas entradas porque um `/entrega` digitado expande a skill sem chamar a ferramenta `Skill`
+(evento `UserPromptExpansion`), enquanto uma skill escolhida pelo agente passa pela ferramenta. O
+`|| true` vale para o `bash`, o padrão do Claude Code no Windows quando o Git Bash está instalado;
+em PowerShell, tire-o. O `python` precisa estar no PATH desse shell (teste `python --version` nele).
+O comando sai sempre com 0 e não escreve nada, para nunca atrapalhar a sessão. Pasta de worktree
+não tem `.claude` (está no `.gitignore`): nelas o rastro não é gravado.
+
+**Ler.** `python .claude/skills/entrega/piloto-resumo.py resumo <pasta do front> <pasta do back>`
+imprime, por repositório e no total: linhas do piloto (novas e antigas), skills, codegraph,
+perguntas e eventos por dia, a soma e a média dos campos fixos e as **divergências**, onde a linha
+declara uma skill ou o codegraph que o rastro do mesmo dia não mostra (ou o contrário no codegraph).
+Linha antiga, sem campos fixos, só é contada. O que não foi verificado: o script foi testado com
+JSON no formato da documentação, não dentro de uma sessão real do Claude Code. Depois de instalar,
+rode o `resumo` uma vez: se o rastro continuar vazio depois de uma sessão, o hook não rodou. O
+Codex não tem esse hook: o que ele fez na revisão cruzada continua registrado pelo relato do
+agente.

@@ -7,6 +7,7 @@ existem. Teste de texto nao prova que o agente segue a skill; prova que ela diz 
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -21,6 +22,9 @@ RODADA = KIT / "rodada"
 spec = importlib.util.spec_from_file_location("entrega_criterios", ENTREGA / "criterios.py")
 criterios = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(criterios)
+spec_piloto = importlib.util.spec_from_file_location("entrega_piloto_resumo", ENTREGA / "piloto-resumo.py")
+piloto = importlib.util.module_from_spec(spec_piloto)
+spec_piloto.loader.exec_module(piloto)
 
 
 def ler(caminho: Path) -> str:
@@ -325,7 +329,7 @@ def test_the_options_the_check_documents_are_the_ones_the_script_accepts():
 
 def test_the_pilot_lines_carry_the_numbers_the_study_asked_for():
     entrega = passo(ler(ENTREGA / "SKILL.md"), 8)
-    for trecho in ("Parcial ou Ausente", "perguntas feitas e adiadas", "assunções que a pessoa corrigiu",
+    for trecho in ("Parcial ou Ausente", "`perguntas=N`", "`adiadas=N`", "assunções que a pessoa corrigiu",
                    "*Conferência*", "depois do \"Aprovar\"", "minutos entre o pedido e o \"Aprovar\""):
         assert trecho in entrega, trecho
     rodada = passo(ler(RODADA / "SKILL.md"), 8)
@@ -366,8 +370,59 @@ def test_every_relative_link_resolves(arquivo):
 
 def test_the_readme_lists_the_new_files_and_credits_the_source_of_the_ideas():
     texto = ler(KIT / "README.md")
-    for arquivo in ("esclarecimento.md", "conferencia.md", "criterios.py"):
+    for arquivo in ("esclarecimento.md", "conferencia.md", "criterios.py", "piloto-resumo.py"):
         assert f"entrega/{arquivo}" in texto, arquivo
         assert (ENTREGA / arquivo).is_file()
     assert "https://github.com/github/spec-kit" in texto
     assert "Ainda não rodou numa entrega real" in texto
+
+
+# --- o rastro e a linha do piloto ---------------------------------------------------------------
+
+
+def chaves_do_texto(texto: str) -> set[str]:
+    """As chaves `chave=` que o texto da skill manda escrever na linha do piloto."""
+    return set(re.findall(r"`([a-z][a-z0-9_]*)=", texto)) - {"chave"}  # `chave=valor` e o modelo, nao um campo
+
+
+def test_step_8_of_the_delivery_asks_for_exactly_the_fields_the_summary_knows():
+    texto = passo(ler(ENTREGA / "SKILL.md"), 8)
+    assert chaves_do_texto(texto) == set(piloto.CHAVES) - {"decisao_antes"}
+    assert "tipo=entrega" in texto and "piloto-resumo.py" in texto and "piloto-trace.jsonl" in texto
+    assert "sem `|` no valor" in lido(ENTREGA / "SKILL.md")
+
+
+def test_step_8_of_the_round_names_its_fields_and_points_to_the_delivery_for_the_rest():
+    texto = passo(ler(RODADA / "SKILL.md"), 8)
+    assert {"tipo", "perguntas", "decisao_antes", "skills", "codegraph", "pulou"} <= chaves_do_texto(texto)
+    assert chaves_do_texto(texto) <= set(piloto.CHAVES)
+    assert "tipo=rodada" in texto
+    assert (RODADA / "../entrega/SKILL.md").resolve().is_file()
+
+
+def test_the_readme_hook_is_valid_json_and_matches_what_the_script_records():
+    secao = ler(KIT / "README.md").split("## Rastro do piloto")[1]
+    bloco = re.search(r"```json\n(.*?)```", secao, re.DOTALL)
+    assert bloco, "o README precisa trazer o trecho do hook"
+    hooks = json.loads(bloco.group(1))["hooks"]
+    assert set(hooks) == {"UserPromptExpansion", "PostToolUse"}
+    comandos = [h["command"] for grupos in hooks.values() for grupo in grupos for h in grupo["hooks"]]
+    assert len(comandos) == 2
+    for comando in comandos:
+        assert '/.claude/skills/entrega/piloto-resumo.py" registrar || true' in comando
+    matcher = hooks["PostToolUse"][0]["matcher"]
+    for nome, entrada in (("Skill", {"skill": "tdd"}), ("AskUserQuestion", {}),
+                          ("mcp__codegraph__codegraph_search", {}), ("mcp__jscpd__check_duplication", {})):
+        assert re.search(matcher, nome), nome
+        assert piloto.evento_de({"tool_name": nome, "tool_input": entrada}), nome
+    for nome in ("Bash", "Skills", "XAskUserQuestion", "mcp__outro__ferramenta"):
+        assert not re.search(matcher, nome), nome
+        assert piloto.evento_de({"tool_name": nome, "tool_input": {"skill": "x"}}) is None, nome
+
+
+def test_the_readme_says_what_the_trace_records_what_it_does_not_and_what_was_not_verified():
+    secao = " ".join(ler(KIT / "README.md").split("## Rastro do piloto")[1].split())
+    for frase in ("Nunca grava o texto do pedido", "settings.local.json", "UserPromptExpansion",
+                  "para de crescer em 5 MB", "worktree", "não dentro de uma sessão real do Claude Code",
+                  "Codex não tem esse hook"):
+        assert frase in secao, frase

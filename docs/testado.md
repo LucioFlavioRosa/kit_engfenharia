@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (370 cenários, em `gates/tests/`):
+A suíte de regressão (412 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -167,6 +167,22 @@ Fora da suíte:
   O experimento de medida está em `skills/kit/README.md`, em "Critério do piloto". O `criterios.py` só
   procura a string do critério: não vê teste que o cobre sem citar o número, e citar não prova que o
   teste o confere.
+- **Rastro e resumo do piloto** (`entrega/piloto-resumo.py`, 38 cenários em `test_piloto_resumo.py` e 4 de
+  texto em `test_entrega_skill.py`). `registrar` roda como hook e foi testado como tal: skill do agente e
+  skill digitada como `/nome` (dois eventos diferentes), rodada de perguntas, codegraph e jscpd; o que não
+  interessa (Bash, outro MCP, `mcp_prompt`) não grava; **o texto do pedido, da pergunta, da resposta e os
+  argumentos nunca chegam ao arquivo**; entrada estragada, pasta fora de repositório e erro qualquer saem
+  com 0 e em silêncio; o arquivo para de crescer no limite; o stdin é lido em UTF-8 mesmo com o console em
+  cp1252 e o caminho acentuado; a worktree grava na `.git` comum e o rastro sobrevive a `git worktree
+  remove`. `resumo` soma os campos `chave=valor`, conta as linhas antigas sem campos, ignora campo
+  numérico com texto, aponta onde a linha declara codegraph ou skill que o rastro do mesmo dia não mostra,
+  lê o `piloto-skills.md` que ficou em `.git/worktrees/*/` sem contar duas vezes e funciona com saída
+  ASCII. Os testes de texto amarram o passo 8 da `entrega` e da `rodada` às chaves que o script conhece e
+  o trecho de `settings.local.json` do README ao que o script grava (o JSON é válido, o `matcher` casa as
+  quatro ferramentas e só elas). Seis mutações no código, todas derrubadas por algum teste. Rodou sobre os
+  `piloto-skills.md` reais do front (6 linhas) e do back (8), todas antigas. **Não foi exercitado dentro de
+  uma sessão real do Claude Code**: o JSON do hook segue a documentação, e não se confirmou que `python`
+  está no PATH do shell dos hooks no Windows.
 - **Lint do projeto e hook de pre-push** (0.7.11): o check opcional `project_lint` roda o comando de lint
   do projeto na árvore inteira (cenários: comando que acusa bloqueia só o `project_lint`; comando limpo
   passa; o nome `lint` continua fora dos checks, para não colidir com o gate do módulo Python). O
