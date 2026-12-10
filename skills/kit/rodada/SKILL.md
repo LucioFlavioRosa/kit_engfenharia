@@ -5,7 +5,7 @@ description: "Use quando o pedido tem várias fases dependentes entre si ou deve
 
 Leva um plano de várias fases a uma fila de PRs em rascunho, sem a pessoa por perto. Onde a `entrega` leva um pedido a um PR, a `rodada` cuida do que muda quando são vários: o **estado fica em arquivo** (`rodada.toml`), então a rodada sobrevive a contexto perdido, a troca de sessão e a troca de agente (Claude Code e Codex leem o mesmo arquivo), e o que foi decidido sem a pessoa fica registrado para ela ver no fim.
 
-A pessoa é consultada uma vez, na **aprovação da rodada** (passo 3), e lê o **relatório** no fim (passo 8). Da aprovação ao relatório, siga sem parar, exceto nas paradas do passo 7. Cada tarefa usa da `entrega` os passos 4 (implementar), 5 (revisar) e 7 (abrir o PR); o passo 6 dela, parar, é o passo 7 daqui, que para a tarefa e não a rodada.
+A pessoa é consultada uma vez, no passo 3 (as **perguntas** da varredura e a **aprovação da rodada**), e lê o **relatório** no fim (passo 8). Da aprovação ao relatório, siga sem parar, exceto nas paradas do passo 7. Cada tarefa usa da `entrega` os passos 4 (implementar), 5 (revisar) e 7 (abrir o PR); o passo 6 dela, parar, é o passo 7 daqui, que para a tarefa e não a rodada.
 
 ## Limites
 
@@ -25,7 +25,7 @@ Se já existe um `rodada.toml` deste trabalho (procure em `docs/rodadas/`), leia
 
 Leia o plano de entrega (ou o documento que o substitui), a especificação, os contratos, as referências executáveis, o `AGENTS.md` ou `CLAUDE.md` e o estado do repositório: branch principal, remoto (GitHub ou Azure DevOps), e se o CI do projeto roda em PR que não aponta para a principal (isso decide se uma tarefa empilhada tem CI, passo 4).
 
-Divida em tarefas verticais, cada uma com o que entrega, de quais outras depende e com quais referências será conferida. Cada tarefa cabe num PR que alguém revisa. Pronto quando nenhuma depende de uma decisão que só a pessoa tem; as que dependem viram pendência com o padrão adotado (passo 6).
+Divida em tarefas verticais, cada uma com o que entrega, de quais outras depende e com quais referências será conferida. Cada tarefa cabe num PR que alguém revisa. Se a especificação numera critérios de aceite, confira com o item (a) de [conferencia.md](../entrega/conferencia.md) que cada um cai em alguma tarefa; o que nenhuma cobre vira pendência `decisao`. Pronto quando nenhuma depende de uma decisão que só a pessoa tem; as que dependem viram pendência com o padrão adotado (passo 6).
 
 ## 2. Abrir o estado
 
@@ -41,9 +41,9 @@ Prepare o ambiente uma vez: `quality-gates` instalado e, se o kit for 0.7.11 ou 
 
 ## 3. Aprovação, uma vez
 
-**Pessoa presente:** mostre numa tela o objetivo, as tarefas com dependências, a regra de decisão e o que fica de fora, e peça um único "Aprovar" com `AskUserQuestion`. A aprovação autoriza branches, commits, push, PRs em rascunho e branches empilhadas, e nada além dos limites.
+**Pessoa presente:** antes do "Aprovar", faça a varredura de [esclarecimento.md](../entrega/esclarecimento.md) sobre a especificação inteira, não tarefa a tarefa, e pergunte as de maior impacto × incerteza numa rodada de `AskUserQuestion` com até quatro perguntas, como no passo 2 da `entrega`. As demais entram no `rodada.toml` como pendência `decisao`, com o padrão adotado e a pergunta (passo 6). Depois mostre numa tela o objetivo, as tarefas com dependências, a regra de decisão e o que fica de fora, e peça um único "Aprovar" com `AskUserQuestion`. A aprovação autoriza branches, commits, push, PRs em rascunho e branches empilhadas, e nada além dos limites.
 
-**Pessoa ausente** (pediu para seguir sozinho, foi dormir, ou uma pergunta ficou sem resposta): adote a leitura mais razoável do pedido, escreva essa leitura em `objetivo` e numa pendência, e siga.
+**Pessoa ausente** (pediu para seguir sozinho, foi dormir, ou uma pergunta ficou sem resposta): adote a leitura mais razoável do pedido, escreva essa leitura em `objetivo` e numa pendência, e siga. Faça a varredura mesmo assim e registre cada lacuna como pendência `decisao` antes da primeira tarefa, em vez de descobri-las uma a uma no meio de uma.
 
 ## 4. Entregar cada tarefa
 
@@ -93,4 +93,4 @@ python <pasta desta skill>/validar.py docs/rodadas/<nome>/rodada.toml --final
 
 `--final` recusa tarefa `pendente` ou `em-andamento`, decisão aberta sem `pergunta` e relatório que esquece um id. Faça o commit do estado e do relatório na última branch e publique.
 
-Em poucas linhas, diga à pessoa o que a rodada entregou, a ordem de merge, o que parou e o que ela precisa responder, com a URL de cada PR. Depois, acrescente a `$(git rev-parse --git-path piloto-skills.md)` uma linha com: data, rodada, tarefas por estado, interações com a pessoa, pendências por tipo e o que a rodada teria feito diferente com o estado em arquivo.
+Em poucas linhas, diga à pessoa o que a rodada entregou, a ordem de merge, o que parou e o que ela precisa responder, com a URL de cada PR. Depois, acrescente a `$(git rev-parse --git-path piloto-skills.md)` uma linha com: data, rodada, tarefas por estado, interações com a pessoa, pendências por tipo, quantas pendências `decisao` já estavam registradas antes da primeira tarefa e quantas perguntas foram feitas no passo 3, e o que a rodada teria feito diferente com o estado em arquivo.

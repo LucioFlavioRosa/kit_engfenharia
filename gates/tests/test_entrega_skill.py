@@ -1,0 +1,333 @@
+"""A skill `entrega`: o esclarecimento do plano, a conferencia e o `criterios.py`.
+
+O `criterios.py` e codigo e tem cenarios de comportamento. O resto e texto da skill, testado como
+texto: cada regra que o piloto pediu esta escrita no passo certo, e os arquivos que a skill cita
+existem. Teste de texto nao prova que o agente segue a skill; prova que ela diz o que deve dizer.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+KIT = Path(__file__).resolve().parents[2] / "skills" / "kit"
+ENTREGA = KIT / "entrega"
+RODADA = KIT / "rodada"
+spec = importlib.util.spec_from_file_location("entrega_criterios", ENTREGA / "criterios.py")
+criterios = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(criterios)
+
+
+def ler(caminho: Path) -> str:
+    return caminho.read_text(encoding="utf-8")
+
+
+def lido(caminho: Path) -> str:
+    """O arquivo com as quebras de linha viradas em espaco: as frases do texto cabem em varias linhas."""
+    return re.sub(r"\s+", " ", ler(caminho))
+
+
+def passo(texto: str, numero: int) -> str:
+    """O texto de um passo numerado (`## 3. ...`) ate o proximo titulo de nivel 2."""
+    partes = re.split(rf"^## {numero}\. ", texto, maxsplit=1, flags=re.MULTILINE)
+    assert len(partes) == 2, f"passo {numero} nao encontrado"
+    return partes[1].split("\n## ")[0]
+
+
+# --- o criterios.py ----------------------------------------------------------------------------
+
+
+def montar(tmp_path: Path, espec: str, testes: dict[str, str | bytes]) -> tuple[Path, Path]:
+    arquivo = tmp_path / "docs" / "aceite.md"
+    arquivo.parent.mkdir(parents=True)
+    arquivo.write_text(espec, encoding="utf-8")
+    pasta = tmp_path / "tests"
+    pasta.mkdir()
+    for nome, conteudo in testes.items():
+        alvo = pasta / nome
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_bytes(conteudo if isinstance(conteudo, bytes) else conteudo.encode("utf-8"))
+    return arquivo, pasta
+
+
+def listar(capsys, *args: str | Path) -> tuple[int, str, str]:
+    codigo = criterios.main([str(a) for a in args])
+    saida = capsys.readouterr()
+    return codigo, saida.out, saida.err
+
+
+def test_it_lists_the_criteria_no_test_cites_in_natural_order(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "| CA-1 | a |\n| CA-2 | b |\n| CA-10 | c |\n",
+                           {"test_a.py": "def test_x():\n    # CA-1\n    assert True\n"})
+    codigo, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert codigo == 0
+    assert "Criterios na especificacao: 3" in saida
+    assert "Citados nos testes: 1" in saida
+    assert "Sem citacao (2): CA-2, CA-10" in saida
+
+
+def test_a_citation_in_a_nested_file_or_a_comment_counts(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-3 e CA-4",
+                           {"unit/deep/x.test.ts": "it('CA-3: filtra', () => {})", "y.py": "# cobre o CA-4\n"})
+    _, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert "Todos citados." in saida
+
+
+def test_a_longer_id_is_not_a_citation_of_a_shorter_one(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-1 CA-12", {"t.py": "# CA-12 e CA-123\n"})
+    _, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert "Sem citacao (1): CA-1" in saida
+    assert "CA-12," not in saida
+
+
+def test_an_id_glued_to_other_letters_is_not_a_citation(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-5", {"t.py": "# XCA-5 e CA-5x\n"})
+    _, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert "Sem citacao (1): CA-5" in saida
+
+
+def test_an_id_only_the_tests_cite_is_ignored(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-1", {"t.py": "# CA-99\n"})
+    _, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert "Citados nos testes: 0" in saida and "Sem citacao (1): CA-1" in saida
+
+
+def test_several_spec_files_count_each_criterion_once(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-1 CA-2", {"t.py": "# CA-1\n"})
+    outra = tmp_path / "docs" / "mais.md"
+    outra.write_text("CA-2 CA-3 CA-2", encoding="utf-8")
+    _, saida, _ = listar(capsys, espec, outra, "--testes", testes)
+    assert "Criterios na especificacao: 3" in saida
+    assert "Sem citacao (2): CA-2, CA-3" in saida
+
+
+def test_tests_in_two_folders_are_both_searched(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-1 CA-2", {"t.py": "# CA-1\n"})
+    front = tmp_path / "frontend" / "src"
+    front.mkdir(parents=True)
+    (front / "a.test.ts").write_text("// CA-2", encoding="utf-8")
+    _, saida, _ = listar(capsys, espec, "--testes", testes, front)
+    assert "Todos citados." in saida
+
+
+def test_a_custom_pattern_finds_other_numbering(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "RF-1 RF-2 CA-7", {"t.py": "# RF-2\n"})
+    _, saida, _ = listar(capsys, espec, "--testes", testes, "--padrao", r"\bRF-\d+\b")
+    assert "Criterios na especificacao: 2" in saida
+    assert "Sem citacao (1): RF-1" in saida
+
+
+def test_a_spec_without_criteria_is_an_error_not_a_clean_bill(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "nada numerado aqui", {"t.py": "# CA-1\n"})
+    codigo, saida, erro = listar(capsys, espec, "--testes", testes)
+    assert codigo == 2 and saida == ""
+    assert "--padrao" in erro
+
+
+def test_a_missing_path_is_an_error(tmp_path, capsys):
+    espec, _ = montar(tmp_path, "CA-1", {})
+    codigo, _, erro = listar(capsys, espec, "--testes", tmp_path / "nao-existe")
+    assert codigo == 2 and "nao-existe" in erro
+
+
+def test_an_invalid_pattern_is_an_error(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-1", {})
+    codigo, _, erro = listar(capsys, espec, "--testes", testes, "--padrao", "(")
+    assert codigo == 2 and "--padrao invalido" in erro
+
+
+def test_the_listing_does_not_fail_the_run_when_criteria_are_missing(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-1", {})
+    codigo, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert codigo == 0 and "Sem citacao (1): CA-1" in saida
+
+
+@pytest.mark.parametrize("pasta", ["node_modules", ".git", "__pycache__", "dist"])
+def test_dependency_and_cache_folders_do_not_count(tmp_path, capsys, pasta):
+    espec, testes = montar(tmp_path, "CA-1", {f"{pasta}/x.js": "// CA-1\n"})
+    _, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert "Sem citacao (1): CA-1" in saida
+
+
+def test_binary_and_oversized_files_are_skipped(tmp_path, capsys, monkeypatch):
+    espec, testes = montar(tmp_path, "CA-1 CA-2", {"blob.bin": b"CA-1\0\1\2", "grande.txt": "CA-2 " + "x" * 50})
+    monkeypatch.setattr(criterios, "LIMITE_BYTES", 20)
+    _, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert "Sem citacao (2): CA-1, CA-2" in saida
+
+
+def test_a_file_that_is_not_utf8_does_not_stop_the_search(tmp_path, capsys):
+    espec, testes = montar(tmp_path, "CA-1", {"latin.py": b"# CA-1 \xe9\xe7\n"})
+    _, saida, _ = listar(capsys, espec, "--testes", testes)
+    assert "Todos citados." in saida
+
+
+def test_the_command_line_runs_with_the_c_locale_and_accents_in_the_paths(tmp_path):
+    espec, testes = montar(tmp_path, "CA-1 CA-2", {"t.py": "# CA-1\n"})
+    pasta = tmp_path / "critérios"
+    pasta.mkdir()
+    (pasta / "t.py").write_text("# CA-2\n", encoding="utf-8")
+    ambiente = {**os.environ, "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0", "LC_ALL": "C", "LANG": "C",
+                "PYTHONIOENCODING": "ascii"}
+    feito = subprocess.run([sys.executable, str(ENTREGA / "criterios.py"), str(espec), "--testes", str(testes),
+                            str(pasta)], capture_output=True, text=True, encoding="utf-8", env=ambiente, check=False)
+    assert feito.returncode == 0, feito.stderr
+    assert "Todos citados." in feito.stdout
+
+
+# --- o texto: varredura e escolha das perguntas ------------------------------------------------
+
+
+def test_step_2_sends_the_agent_to_the_scan_before_classifying_the_doubts():
+    texto = passo(ler(ENTREGA / "SKILL.md"), 2)
+    assert "[esclarecimento.md](esclarecimento.md)" in texto
+    assert "\n\nAntes de classificar, faça a **varredura**" in texto
+    assert texto.index("varredura") < texto.index("Classifique cada dúvida")
+    assert "Claro, Parcial ou Ausente" in texto
+    assert "Pule a varredura quando a mudança não toca contrato, dado nem tela" in texto
+
+
+def test_the_scan_has_eight_categories_and_the_skill_says_how_many():
+    categorias = re.findall(r"^\d\. \*\*(.+?)\.\*\*", ler(ENTREGA / "esclarecimento.md"), flags=re.MULTILINE)
+    assert categorias == ["Escopo", "Dados", "Telas e fluxos", "Não funcionais", "Integrações", "Bordas", "Termos",
+                          "Critérios de aceite"]
+    assert "as oito categorias" in passo(ler(ENTREGA / "SKILL.md"), 2)
+
+
+def test_a_clear_in_the_risky_categories_needs_the_file_or_passage_that_backs_it():
+    texto = lido(ENTREGA / "esclarecimento.md")
+    assert "só vale Claro com o arquivo ou o trecho da especificação" in texto
+    assert "sem isso, é Parcial" in texto
+
+
+def test_the_question_limit_is_four_everywhere_it_is_stated():
+    assert "até quatro" in passo(ler(ENTREGA / "SKILL.md"), 2)
+    assert "no máximo quatro" in lido(ENTREGA / "esclarecimento.md")
+    assert "até quatro perguntas" in passo(ler(RODADA / "SKILL.md"), 3)
+
+
+def test_the_extra_doubts_become_deferred_items_with_the_default_and_the_reason():
+    passo_2 = passo(ler(ENTREGA / "SKILL.md"), 2)
+    assert "impacto × incerteza" in passo_2 and "*Adiadas*" in passo_2
+    assert "padrão adotado e o motivo" in passo_2
+    texto = lido(ENTREGA / "esclarecimento.md")
+    assert "impacto × incerteza" in texto
+    assert "Adiada" in texto and "o motivo de não ter perguntado" in texto
+
+
+def test_a_question_is_self_contained_says_why_it_matters_and_leads_with_the_recommendation():
+    texto = lido(ENTREGA / "esclarecimento.md").split("## Forma da pergunta")[1].split("## Registrar")[0]
+    assert "Entende-se sozinha" in texto
+    assert "por que importa" in texto
+    assert "recomendada primeiro" in texto and "razão" in texto
+
+
+def test_the_scan_writes_a_one_line_summary_into_the_plan():
+    assert "linha de resumo" in lido(ENTREGA / "esclarecimento.md")
+    assert "linha de resumo da varredura" in passo(ler(ENTREGA / "SKILL.md"), 2)
+
+
+# --- o texto: registro, conferencia e relatorio ------------------------------------------------
+
+
+def test_the_plan_screen_carries_the_clarifications_and_the_check_before_the_approval():
+    texto = passo(ler(ENTREGA / "SKILL.md"), 3)
+    assert "[conferencia.md](conferencia.md)" in texto
+    assert texto.index("conferência") < texto.index('Peça um único "Aprovar"')
+    for secao in ("*Assunções*", "*Esclarecimentos*", "*Adiadas*", "*Conferência*"):
+        assert secao in texto, secao
+    assert "bloqueia o \"Aprovar\"" in texto
+
+
+def test_the_pr_body_and_the_report_carry_the_new_sections():
+    skill = ler(ENTREGA / "SKILL.md")
+    corpo = passo(skill, 7).split("O corpo em português")[1]
+    for secao in ("*Assunções*", "*Esclarecimentos*", "*Adiadas*"):
+        assert secao in corpo, secao
+    assert "Depois da última revisão" in passo(skill, 7)
+
+
+def test_the_deferred_items_go_to_the_project_pendency_file_when_there_is_one():
+    texto = lido(ENTREGA / "esclarecimento.md").split("## Registrar")[1].split("## Na rodada")[0]
+    assert "arquivo de pendências" in texto and "*Pendências*" in texto
+    assert "corpo do PR" in texto
+
+
+def test_the_check_has_four_items_a_blocking_rule_and_a_warning_rule():
+    texto = lido(ENTREGA / "conferencia.md")
+    for item in ("(a) Critérios", "(b) Decisões", "(c) Convenções", "(d) Termos"):
+        assert f"**{item}.**" in texto, item
+    assert "**bloqueia** o \"Aprovar\"" in texto and "**aviso**" in texto
+    assert "regra obrigatória" in texto and "decisão tomada" in texto
+    assert "não se aplica" in texto
+
+
+def test_the_after_review_check_names_the_three_outcomes_and_the_rodada_equivalent():
+    texto = lido(ENTREGA / "conferencia.md").split("## Depois da última revisão")[1]
+    for resultado in ("**feito**", "**feito diferente**", "**não feito**"):
+        assert resultado in texto, resultado
+    assert "Convergência" in texto
+
+
+def test_the_options_the_check_documents_are_the_ones_the_script_accepts():
+    texto = lido(ENTREGA / "conferencia.md")
+    ajuda = subprocess.run([sys.executable, str(ENTREGA / "criterios.py"), "--help"], capture_output=True,
+                           text=True, encoding="utf-8", check=False).stdout
+    for opcao in ("--testes", "--padrao"):
+        assert opcao in texto and opcao in ajuda, opcao
+    assert "criterios.py" in texto
+
+
+def test_the_pilot_lines_carry_the_numbers_the_study_asked_for():
+    entrega = passo(ler(ENTREGA / "SKILL.md"), 8)
+    for trecho in ("Parcial ou Ausente", "perguntas feitas e adiadas", "assunções que a pessoa corrigiu",
+                   "*Conferência*", "depois do \"Aprovar\"", "minutos entre o pedido e o \"Aprovar\""):
+        assert trecho in entrega, trecho
+    rodada = passo(ler(RODADA / "SKILL.md"), 8)
+    assert "antes da primeira tarefa" in rodada and "perguntas foram feitas no passo 3" in rodada
+
+
+# --- o texto: a rodada -------------------------------------------------------------------------
+
+
+def test_the_round_scans_the_whole_spec_and_asks_before_the_approval_when_the_person_is_present():
+    texto = passo(ler(RODADA / "SKILL.md"), 3)
+    presente, ausente = texto.split("**Pessoa ausente**")
+    assert "[esclarecimento.md](../entrega/esclarecimento.md)" in presente
+    assert "especificação inteira, não tarefa a tarefa" in presente
+    assert presente.index("pergunte") < presente.index('peça um único "Aprovar"')
+    assert "pendência `decisao`" in presente
+    assert "varredura" in ausente and "antes da primeira tarefa" in ausente
+
+
+def test_the_round_checks_that_every_numbered_criterion_lands_in_a_task():
+    texto = passo(ler(RODADA / "SKILL.md"), 1)
+    assert "[conferencia.md](../entrega/conferencia.md)" in texto
+    assert "cada um cai em alguma tarefa" in texto
+
+
+# --- o texto: os arquivos e os links -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("arquivo", [ENTREGA / "SKILL.md", ENTREGA / "esclarecimento.md",
+                                     ENTREGA / "conferencia.md", RODADA / "SKILL.md", KIT / "README.md"])
+def test_every_relative_link_resolves(arquivo):
+    links = re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", ler(arquivo))
+    assert links or arquivo.name not in ("SKILL.md", "README.md")
+    for alvo in links:
+        if not alvo.startswith("http"):
+            assert (arquivo.parent / alvo).resolve().exists(), f"{arquivo.name}: {alvo}"
+
+
+def test_the_readme_lists_the_new_files_and_credits_the_source_of_the_ideas():
+    texto = ler(KIT / "README.md")
+    for arquivo in ("esclarecimento.md", "conferencia.md", "criterios.py"):
+        assert f"entrega/{arquivo}" in texto, arquivo
+        assert (ENTREGA / arquivo).is_file()
+    assert "https://github.com/github/spec-kit" in texto
+    assert "Ainda não rodou numa entrega real" in texto

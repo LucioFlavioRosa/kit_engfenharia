@@ -39,13 +39,45 @@ explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito 
 | Momento | O que acontece | A pessoa participa? |
 |---|---|---|
 | 1. Ler | CodeGraph e leitura do `AGENTS.md`, dos testes e da especificação | Não |
-| 2. Dúvidas | Cada dúvida é resolvida lendo, adotada como assunção ou perguntada. Pergunta só o que muda o resultado, numa rodada, até quatro | Só se houver pergunta |
-| 3. Plano | Uma tela, uma aprovação, que autoriza branch, commits, push e PR em rascunho | Sim, uma vez |
+| 2. Dúvidas | Varredura por categorias ([`esclarecimento.md`](entrega/esclarecimento.md)); cada dúvida é resolvida lendo, adotada como assunção ou perguntada. Pergunta só o que muda o resultado, numa rodada, até quatro; o que sobra fica como *Adiada* | Só se houver pergunta |
+| 3. Plano | Conferência do plano só de leitura ([`conferencia.md`](entrega/conferencia.md)); uma tela, uma aprovação, que autoriza branch, commits, push e PR em rascunho | Sim, uma vez |
 | 4. Implementar | `tdd`, gates ao fim de cada fatia e diagnóstico de falhas inesperadas, com limite de duas hipóteses sem avanço | Não |
 | 5. Revisar | `code-review` com o plano como spec, revisão cruzada e triagem dos achados com evidência. Mudança sensível segue [`revisao-defensiva.md`](entrega/revisao-defensiva.md) | Quando o achado exige decisão |
 | 6. Parar | Duas hipóteses sem explicar a falha, gate que falha por causa da mudança fora do plano, acesso ou decisão de escopo faltando, ação irreversível. Não param: falha que a base já tem e check que só o CI executa (viram pendência) | Só nesses casos |
-| 7. Verificar e abrir PR | Conferir a evidência dos checks no commit final, ler o `quality-gates.json` do CI quando existir ([`evidencia-ci.md`](entrega/evidencia-ci.md)), publicar a branch e confirmar a URL do rascunho | Não |
+| 7. Verificar e abrir PR | Conferir a evidência dos checks no commit final e o resultado contra o plano, ler o `quality-gates.json` do CI quando existir ([`evidencia-ci.md`](entrega/evidencia-ci.md)), publicar a branch e confirmar a URL do rascunho | Não |
 | 8. Relatório | Resultados locais, estado do CI e do PR, assunções, pendências e uma linha do piloto em `.git/piloto-skills.md` | Lê |
+
+### Esclarecer e conferir
+
+Uma dúvida que ninguém levantou custa mais que um erro de código. No piloto do Inventário de IA, o
+pacote inicial ia até a pendência IA-P14 e, no fim da rodada, até a IA-P35. Pelo título, as 17 de
+IA-P19 a IA-P35 eram casos de borda, estados vazios, ciclo de vida, termos ambíguos ou segurança
+(classificação do autor, de um projeto só). Por isso o passo 2 ganhou uma lista de onde procurar, e
+o passo 3 ganhou uma conferência.
+
+| O que | Como | Onde |
+|---|---|---|
+| Varredura | Oito categorias (escopo, dados, telas, não funcionais, integrações, bordas, termos, critérios de aceite), cada uma Claro, Parcial ou Ausente; só Parcial e Ausente viram dúvida. Pulada quando a mudança não toca contrato, dado nem tela | [`esclarecimento.md`](entrega/esclarecimento.md) |
+| Escolha das perguntas | Até quatro, as de maior impacto × incerteza, cada uma com "por que importa" e a recomendada com a razão. O resto vira *Adiada*, com o padrão adotado | [`esclarecimento.md`](entrega/esclarecimento.md) |
+| Registro | *Esclarecimentos* e *Adiadas* no plano e no corpo do PR; as *Adiadas* também no arquivo de pendências do projeto | [`esclarecimento.md`](entrega/esclarecimento.md) |
+| Conferência antes do "Aprovar" | Só leitura: critérios de aceite com verificação, plano contra decisões já tomadas, contra o `AGENTS.md` e o `CLAUDE.md`, e termos repetidos. Conflito com decisão ou regra obrigatória bloqueia; o resto é aviso | [`conferencia.md`](entrega/conferencia.md) |
+| Critérios sem citação | [`criterios.py`](entrega/criterios.py) lista os critérios numerados da especificação que nenhum teste cita. Só procura a string | [`conferencia.md`](entrega/conferencia.md) |
+| Depois da revisão | Cada item do plano e cada critério citado: feito, feito diferente ou não feito. Na `rodada`, é a Convergência | [`conferencia.md`](entrega/conferencia.md) |
+
+Na `rodada`, com a pessoa presente, a varredura cobre a especificação inteira e as perguntas vêm
+antes do "Aprovar"; sem ela, as lacunas viram pendência `decisao` antes da primeira tarefa.
+
+**Ainda não rodou numa entrega real.** O texto e o `criterios.py` foram testados; não se mediu se a
+varredura acha o que o piloto só achou depois, nem se pergunta demais. O experimento de medida está
+em [Critério do piloto](#critério-do-piloto).
+
+**De onde vêm as ideias.** A varredura por categorias com Claro, Parcial ou Ausente, a fila por
+impacto × incerteza e a lista de adiadas vêm do comando `clarify` do
+[Spec Kit](https://github.com/github/spec-kit); a conferência só de leitura, com gravidade e
+cobertura de requisitos, do `analyze`. Foram lidos os modelos de comando do repositório (versão 1.5.0),
+e o texto aqui é próprio. Não foram adotados: o pipeline de arquivos por feature, a pergunta uma de
+cada vez (a rodada única de até quatro fica), a constituição em arquivo próprio (o `AGENTS.md` e o
+`CLAUDE.md` já são isso) e a CLI.
 
 ### Exemplos do Kit
 
@@ -132,3 +164,19 @@ Compare com o fluxo manual: **interações com a pessoa por PR** (a linha que a 
 `.git/piloto-skills.md` já traz o número) e os achados da revisão que os gates não pegariam.
 Se as interações não caírem, ou se o PR em rascunho sair pior que o do fluxo manual, ajuste o
 texto da skill antes de descartar a ideia.
+
+Para o esclarecimento e a conferência, a linha do piloto traz também as perguntas feitas e
+adiadas, as assunções que a pessoa corrigiu, o que a *Conferência* apontou, o que só apareceu
+depois do "Aprovar" e os minutos até o "Aprovar". Duas medidas retrospectivas, com o pacote
+inicial do piloto (commit `ea3479d` do back):
+
+1. **Varredura.** Rodar só a varredura, com um agente sem o contexto do piloto, e casar a lista com
+   as pendências IA-P15 a IA-P35 e as divergências IA-V11 a IA-V19. Quem casa não deve ser quem as
+   classificou. Fixe o limiar de sucesso antes de ver o resultado; uma sugestão, sem base, é achar um
+   terço delas com no máximo 15 perguntas. Espere recall abaixo de 100%: umas aparecem só com o
+   código aberto. Se o recall for baixo, a varredura não paga o custo e o ganho está na conferência.
+2. **Conferência.** Rodar a conferência (a) a (d) nos planos `.git/entrega-plano-F*.md` e ver se ela
+   acha as divergências IA-V11 a IA-V19 e os seis critérios sem citação (de 29).
+
+Sem base de comparação (o log antigo não guarda esses números), comece a registrá-los nas
+próximas duas entregas e compare com as duas seguintes.
