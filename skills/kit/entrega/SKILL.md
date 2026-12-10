@@ -25,19 +25,23 @@ Pronto quando você diz em uma frase onde a mudança entra e como será testada.
 
 ## 2. Dúvidas: perguntar só o que muda o resultado
 
+Antes de classificar, faça a **varredura** de [esclarecimento.md](esclarecimento.md): percorra as oito categorias contra o pedido, a especificação e o que leu no passo 1, e marque cada uma como Claro, Parcial ou Ausente. Só os pontos Parcial e Ausente viram dúvida. Pule a varredura quando a mudança não toca contrato, dado nem tela, e escreva o motivo no plano.
+
 Classifique cada dúvida:
 
 - **O código ou os documentos respondem**: resolva lendo.
 - **Há um padrão razoável** (nome, local, texto provisório, formato): adote e escreva em *Assunções* do plano.
 - **Só a pessoa decide** (o que o usuário final vê, contrato com outro sistema, dado ou segurança, escopo que o pedido deixa aberto): pergunte.
 
-Junte as perguntas numa única rodada de `AskUserQuestion`, até quatro, com a opção recomendada primeiro. Sem dúvida do terceiro grupo, a rodada não existe.
+Junte as perguntas numa única rodada de `AskUserQuestion`, até quatro, com a opção recomendada primeiro. Se sobrarem mais de quatro, pergunte as de maior impacto × incerteza, de categorias diferentes quando der, e escreva as demais no plano como *Adiadas*, com o padrão adotado e o motivo. Cada pergunta se entende sozinha, traz uma frase de "por que importa" e a razão da opção recomendada. Sem dúvida do terceiro grupo, a rodada não existe.
 
-Pronto quando toda dúvida está num dos três grupos.
+Pronto quando toda dúvida está num dos três grupos e o plano tem a linha de resumo da varredura.
 
 ## 3. Plano de uma tela, uma aprovação
 
-Mostre: o que muda (arquivos), a base da branch, os testes a escrever, as *Assunções*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto").
+Antes de pedir o "Aprovar", faça a **conferência** de [conferencia.md](conferencia.md): releia o plano, só lendo, contra os critérios de aceite, as decisões já tomadas, o `AGENTS.md` ou `CLAUDE.md` e os termos usados, e escreva o resultado na seção *Conferência* do plano. Conflito com decisão tomada ou com regra obrigatória bloqueia o "Aprovar" até ser resolvido; o resto é aviso e vai para a tela.
+
+Mostre: o que muda (arquivos), a base da branch, os *Critérios de aceite* (os do pedido ou da especificação e, se faltarem, de três a cinco que você escreve, numerados `CA-1`, `CA-2`..., como em [esclarecimento.md](esclarecimento.md)), os testes a escrever, as *Assunções*, os *Esclarecimentos* e as *Adiadas* (formato em [esclarecimento.md](esclarecimento.md)), o resultado da *Conferência*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto").
 
 Inclua no plano a interface pública usada para observar cada comportamento relevante, como
 o comando do CLI, o contrato da API ou o artefato produzido. Consulte `codebase-design` se a
@@ -58,7 +62,7 @@ quando a publicação dos tickets fizer parte do pedido.
 
 ## 4. Implementar
 
-Chame a skill `tdd` e siga o plano: uma fatia vertical por vez, teste vermelho pelo motivo certo, depois verde. Siga as regras do `AGENTS.md` sobre buscar antes de escrever (`codegraph_search`) e conferir depois (`check_duplication`). Ao fim de cada fatia, rode os gates do projeto e faça um commit pequeno, com mensagem no padrão do repositório.
+Chame a skill `tdd` e siga o plano: uma fatia vertical por vez, teste vermelho pelo motivo certo, depois verde. Cite o id do critério (`CA-1`) no nome ou num comentário de cada teste que o verifica, para o `criterios.py` achá-lo. Siga as regras do `AGENTS.md` sobre buscar antes de escrever (`codegraph_search`) e conferir depois (`check_duplication`). Ao fim de cada fatia, rode os gates do projeto e faça um commit pequeno, com mensagem no padrão do repositório.
 
 Quando um teste, gate ou comando falhar de forma inesperada, leia o erro e reproduza com o menor comando que preserve o problema. Confira o que mudou e, se houver dúvida sobre regressão, compare com a base sob as mesmas condições. Teste uma hipótese por vez antes de editar código ou repetir a suíte. Corrija a causa dentro do escopo e rode primeiro a verificação que falhou, depois os checks exigidos que a mudança afeta.
 
@@ -93,18 +97,18 @@ Não param: falha que a base também tem (vira pendência) e check que o ambient
 
 ## 7. Verificar e abrir o PR
 
-Depois da última revisão, confira o plano e o diff final. Para cada verificação local exigida, registre o comando, o resultado observado e o SHA ao qual a evidência se aplica. Reaproveite uma execução anterior se ela cobriu o mesmo conteúdo e as condições relevantes continuarem iguais. Se o conteúdo ou o ambiente mudar, rode novamente os checks afetados. Check local que falhou por causa da mudança: corrija (passo 4). Check que o ambiente impede de rodar aqui e que o CI do projeto executa: registre como pendente do CI e siga. Check bloqueado que o CI também não executa, ou falha sem explicação: passo 6.
+Depois da última revisão, confira o plano e o diff final e compare o resultado com o plano aprovado, como em *Depois da última revisão* de [conferencia.md](conferencia.md): o que ficou diferente ou não feito vai para o relatório. Para cada verificação local exigida, registre o comando, o resultado observado e o SHA ao qual a evidência se aplica. Reaproveite uma execução anterior se ela cobriu o mesmo conteúdo e as condições relevantes continuarem iguais. Se o conteúdo ou o ambiente mudar, rode novamente os checks afetados. Check local que falhou por causa da mudança: corrija (passo 4). Check que o ambiente impede de rodar aqui e que o CI do projeto executa: registre como pendente do CI e siga. Check bloqueado que o CI também não executa, ou falha sem explicação: passo 6.
 
 Registre como pendente o que ainda depende do CI remoto. Se o CI do projeto publica o `quality-gates.json`, leia-o conforme [evidencia-ci.md](evidencia-ci.md). Para mudanças em ferramentas compartilhadas, identifique de qual repositório veio a evidência do CI e registre separadamente a validação nos consumidores, quando ela fizer parte do plano.
 
 Com `git status` limpo, envie a branch (`git push -u origin <branch>`) e abra o PR **em rascunho** no remoto detectado. Use `gh pr create --draft` no GitHub e o MCP `ado` ou `az repos pr create --draft` no Azure DevOps. Confirme o resultado do push e a URL retornada pelo provedor na criação do PR. Se o push ou a criação falhar, registre a operação que falhou e preserve o estado confirmado. Sem ferramenta que abra o PR, entregue título, corpo e o comando pronto.
 
-O corpo em português traz o que mudou e por quê, como testar, *Assunções*, o destino dos achados de revisão, *Pendências* e *Observações*.
+O corpo em português traz o que mudou e por quê, como testar, *Assunções*, *Esclarecimentos* e *Adiadas* do plano, o destino dos achados de revisão, *Pendências* e *Observações*.
 
 ## 8. Relatório final
 
 Em poucas linhas, informe o que mudou, o resultado local, o estado do CI remoto e a URL do PR confirmado ou o motivo de ele estar pendente. Inclua o resultado do `code-review` e da revisão cruzada, com os totais por revisor e por destino (aplicado, registrado, perguntado ou descartado). Indique o que ficou sem revisor independente, as *Assunções* e as pendências.
 
-Depois, acrescente ao fim de `$(git rev-parse --git-path piloto-skills.md)` (dentro de `.git`, só local) uma linha com: data, pedido, interações com a pessoa (perguntas + aprovação + paradas), achados da revisão que os gates não pegariam, achados que só a revisão cruzada trouxe, alertas falsos.
+Depois, acrescente ao fim de `$(git rev-parse --git-path piloto-skills.md)` (dentro de `.git`, só local) uma linha com: data, pedido, interações com a pessoa (perguntas + aprovação + paradas), achados da revisão que os gates não pegariam, achados que só a revisão cruzada trouxe, alertas falsos. Acrescente os números do esclarecimento: se a varredura rodou e quantos pontos Parcial ou Ausente achou, perguntas feitas e adiadas, assunções que a pessoa corrigiu, o que a *Conferência* apontou, pendências ou divergências que só apareceram depois do "Aprovar" e os minutos entre o pedido e o "Aprovar" (anote as duas horas com `date`).
 
 Falha recorrente com critério observável: registre no `retro` o teste ou check que a teria detectado, dentro do escopo aprovado ou como pendência. No relatório e no PR, use só evidência sanitizada.
