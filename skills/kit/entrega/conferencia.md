@@ -8,10 +8,10 @@ Duas conferências, as duas só de leitura: uma **antes do "Aprovar"** (passo 3 
 Releia o plano e confira os itens abaixo. Escreva o resultado numa seção **Conferência** do plano,
 uma linha por item, com "sem conflito" quando não achar nada.
 
-- **(a) Critérios.** Cada critério de aceite ou requisito citado tem, no plano, um teste ou outra
-  verificação. O que só se verifica com dado real, no CI ou pela pessoa fica marcado assim, com
-  quem verifica. Se a especificação numera os critérios (`CA-01`, `RF-3`), rode `criterios.py`,
-  abaixo.
+- **(a) Critérios.** Cada critério de aceite tem, no plano, um teste ou outra verificação. Os
+  critérios são os da especificação ou, quando ela não os traz, os que o próprio plano escreveu
+  (passo 3). O que só se verifica com dado real, no CI ou pela pessoa fica marcado assim, com quem
+  verifica. Se a especificação numera os critérios (`CA-01`, `RF-3`), rode `criterios.py`, abaixo.
 - **(b) Decisões.** Nada no plano contradiz uma decisão já tomada (pendência respondida, registro de
   decisão, texto do pedido) nem a especificação. Quando dois documentos discordam, o plano diz qual
   vale e por quê.
@@ -21,8 +21,8 @@ uma linha por item, com "sem conflito" quando não achar nada.
 - **(d) Termos.** O mesmo conceito não aparece com dois nomes no plano, no código ou na API, nem dois
   conceitos com o mesmo nome (esquema ou tipo com nome repetido, por exemplo).
 
-Sem critérios numerados nem decisões registradas, escreva "não se aplica" em (a) e (b) e confira só
-(c) e (d).
+Sem decisões registradas nem especificação, escreva "não se aplica" em (b). O item (a) vale sempre,
+porque o plano escreve os critérios que o pedido não traz.
 
 **Gravidade.** O que conflita com decisão tomada ou com regra obrigatória do `AGENTS.md` ou
 `CLAUDE.md` (as que dizem "sempre", "nunca" ou "obrigatório") **bloqueia** o "Aprovar": corrija o
@@ -48,3 +48,9 @@ Antes do relatório, compare o resultado com o plano aprovado: cada item do plan
 citado fica **feito**, **feito diferente** (com o motivo) ou **não feito**. O que ficou diferente ou
 não feito vai para o relatório e, se muda a regra aprovada, para o passo 6. Na `rodada`, quem faz
 isto é a Convergência (passo 5), contra as referências da tarefa: não repita.
+
+Quando os critérios são os do plano, use o plano como especificação para ver quais nenhum teste cita:
+
+```
+python <pasta desta skill>/criterios.py "$(git rev-parse --git-path entrega-plano.md)" --testes <pasta>...
+```

@@ -22,12 +22,21 @@ arquivo ou o trecho da especificação que o sustenta; sem isso, é Parcial.
 5. **Integrações.** Formatos de entrada e saída, falha do outro lado.
 6. **Bordas.** Entrada inválida, a mesma ação repetida, duas ações ao mesmo tempo.
 7. **Termos.** A mesma coisa com dois nomes, ou o mesmo nome para duas coisas.
-8. **Critérios de aceite.** Cada um diz como será verificado?
+8. **Critérios de aceite.** Cada um diz como será verificado, sem adjetivo solto ("rápido",
+   "simples", "intuitivo") no lugar de um número ou de um comportamento?
 
 Cada ponto Parcial ou Ausente vira uma dúvida e segue para a classificação do passo 2: o código ou
 os documentos respondem, há um padrão razoável, ou só a pessoa decide. Escreva no plano uma linha
 de resumo: quantos pontos ficaram Parcial ou Ausente, e quantos acabaram resolvidos lendo, adotados
 como *Assunções*, perguntados ou adiados.
+
+## Pedido sem critérios de aceite
+
+Se o pedido e a especificação não trazem critérios de aceite, o plano os escreve: de três a cinco,
+numerados (`CA-1`, `CA-2`...), cada um verificável por um teste ou por uma verificação que você nomeia
+(o CI, dado real, a pessoa). A pessoa os aprova junto com o plano. Quando o número ou o limite de um
+critério só a pessoa sabe (quantos segundos, quantos itens por página), a pergunta entra no terceiro
+grupo do passo 2.
 
 ## Escolher o que perguntar
 

@@ -41,7 +41,7 @@ Pronto quando toda dúvida está num dos três grupos e o plano tem a linha de r
 
 Antes de pedir o "Aprovar", faça a **conferência** de [conferencia.md](conferencia.md): releia o plano, só lendo, contra os critérios de aceite, as decisões já tomadas, o `AGENTS.md` ou `CLAUDE.md` e os termos usados, e escreva o resultado na seção *Conferência* do plano. Conflito com decisão tomada ou com regra obrigatória bloqueia o "Aprovar" até ser resolvido; o resto é aviso e vai para a tela.
 
-Mostre: o que muda (arquivos), a base da branch, os testes a escrever, as *Assunções*, os *Esclarecimentos* e as *Adiadas* (formato em [esclarecimento.md](esclarecimento.md)), o resultado da *Conferência*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto").
+Mostre: o que muda (arquivos), a base da branch, os *Critérios de aceite* (os do pedido ou da especificação e, se faltarem, de três a cinco que você escreve, numerados `CA-1`, `CA-2`..., como em [esclarecimento.md](esclarecimento.md)), os testes a escrever, as *Assunções*, os *Esclarecimentos* e as *Adiadas* (formato em [esclarecimento.md](esclarecimento.md)), o resultado da *Conferência*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto").
 
 Inclua no plano a interface pública usada para observar cada comportamento relevante, como
 o comando do CLI, o contrato da API ou o artefato produzido. Consulte `codebase-design` se a
@@ -62,7 +62,7 @@ quando a publicação dos tickets fizer parte do pedido.
 
 ## 4. Implementar
 
-Chame a skill `tdd` e siga o plano: uma fatia vertical por vez, teste vermelho pelo motivo certo, depois verde. Siga as regras do `AGENTS.md` sobre buscar antes de escrever (`codegraph_search`) e conferir depois (`check_duplication`). Ao fim de cada fatia, rode os gates do projeto e faça um commit pequeno, com mensagem no padrão do repositório.
+Chame a skill `tdd` e siga o plano: uma fatia vertical por vez, teste vermelho pelo motivo certo, depois verde. Cite o id do critério (`CA-1`) no nome ou num comentário de cada teste que o verifica, para o `criterios.py` achá-lo. Siga as regras do `AGENTS.md` sobre buscar antes de escrever (`codegraph_search`) e conferir depois (`check_duplication`). Ao fim de cada fatia, rode os gates do projeto e faça um commit pequeno, com mensagem no padrão do repositório.
 
 Quando um teste, gate ou comando falhar de forma inesperada, leia o erro e reproduza com o menor comando que preserve o problema. Confira o que mudou e, se houver dúvida sobre regressão, compare com a base sob as mesmas condições. Teste uma hipótese por vez antes de editar código ou repetir a suíte. Corrija a causa dentro do escopo e rode primeiro a verificação que falhou, depois os checks exigidos que a mudança afeta.
 

@@ -57,11 +57,12 @@ o passo 3 ganhou uma conferência.
 
 | O que | Como | Onde |
 |---|---|---|
-| Varredura | Oito categorias (escopo, dados, telas, não funcionais, integrações, bordas, termos, critérios de aceite), cada uma Claro, Parcial ou Ausente; só Parcial e Ausente viram dúvida. Pulada quando a mudança não toca contrato, dado nem tela | [`esclarecimento.md`](entrega/esclarecimento.md) |
+| Varredura | Oito categorias (escopo, dados, telas, não funcionais, integrações, bordas, termos, critérios de aceite), cada uma Claro, Parcial ou Ausente; só Parcial e Ausente viram dúvida. Adjetivo sem medida ("rápido", "simples") conta como lacuna. Pulada quando a mudança não toca contrato, dado nem tela | [`esclarecimento.md`](entrega/esclarecimento.md) |
+| Critérios de aceite | O pedido de uma feature é a especificação. Se ele e a especificação não trazem critérios, o plano escreve de três a cinco, numerados (`CA-1`...), e os testes citam o id | [`esclarecimento.md`](entrega/esclarecimento.md) |
 | Escolha das perguntas | Até quatro, as de maior impacto × incerteza, cada uma com "por que importa" e a recomendada com a razão. O resto vira *Adiada*, com o padrão adotado | [`esclarecimento.md`](entrega/esclarecimento.md) |
 | Registro | *Esclarecimentos* e *Adiadas* no plano e no corpo do PR; as *Adiadas* também no arquivo de pendências do projeto | [`esclarecimento.md`](entrega/esclarecimento.md) |
 | Conferência antes do "Aprovar" | Só leitura: critérios de aceite com verificação, plano contra decisões já tomadas, contra o `AGENTS.md` e o `CLAUDE.md`, e termos repetidos. Conflito com decisão ou regra obrigatória bloqueia; o resto é aviso | [`conferencia.md`](entrega/conferencia.md) |
-| Critérios sem citação | [`criterios.py`](entrega/criterios.py) lista os critérios numerados da especificação que nenhum teste cita. Só procura a string | [`conferencia.md`](entrega/conferencia.md) |
+| Critérios sem citação | [`criterios.py`](entrega/criterios.py) lista os critérios numerados da especificação ou do plano que nenhum teste cita. Só procura a string | [`conferencia.md`](entrega/conferencia.md) |
 | Depois da revisão | Cada item do plano e cada critério citado: feito, feito diferente ou não feito. Na `rodada`, é a Convergência | [`conferencia.md`](entrega/conferencia.md) |
 
 Na `rodada`, com a pessoa presente, a varredura cobre a especificação inteira e as perguntas vêm

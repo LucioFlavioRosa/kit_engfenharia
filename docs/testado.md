@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (365 cenários, em `gates/tests/`):
+A suíte de regressão (370 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -151,13 +151,15 @@ Fora da suíte:
   apagada ele falhava, e só ele (reproduzido com a variável apontando para uma branch que não existe).
   O teste agora ignora as variáveis de base do CI, como o auxiliar `run_gates` já fazia.
 - **Skill `entrega`: esclarecimento e conferência do plano** (`esclarecimento.md`, `conferencia.md` e
-  `criterios.py`, 41 cenários em `test_entrega_skill.py`). O `criterios.py` é código e foi testado como
+  `criterios.py`, 46 cenários em `test_entrega_skill.py`). O `criterios.py` é código e foi testado como
   tal: ordem natural dos ids, id colado a outras letras, id que só os testes citam, vários arquivos de
   especificação e de teste, padrão trocado, pastas de dependência e de cache ignoradas, arquivo binário,
   grande ou fora de UTF-8, especificação sem nenhum critério (erro, não "tudo citado"), caminho que não
-  existe, padrão inválido e a localidade "C". O resto é texto da skill, testado como texto: cada regra
-  (as oito categorias, o teto de quatro perguntas, as *Adiadas*, a conferência antes do "Aprovar" e a regra
-  que bloqueia, o corpo do PR, os números da linha do piloto, o passo 3 da `rodada`) está no passo certo e
+  existe, padrão inválido, o plano dentro de `.git` como especificação e a localidade "C". O resto é texto da
+  skill, testado como texto: cada regra (as oito categorias e o adjetivo sem medida, o teto de quatro
+  perguntas, as *Adiadas*, os três a cinco critérios que o plano escreve quando o pedido não traz nenhum, a
+  conferência antes do "Aprovar" e a regra que bloqueia, o corpo do PR, os números da linha do piloto, o
+  passo 3 da `rodada`) está no passo certo e
   todo link relativo existe. Cada regra foi derrubada de propósito e um teste falhou; uma mutação escapou
   (trocar "Antes de classificar" por "Depois de classificar" no passo 2: o teste só olhava a posição) e o
   teste foi corrigido. **Teste de texto não prova que o agente segue a skill.** Não rodou numa

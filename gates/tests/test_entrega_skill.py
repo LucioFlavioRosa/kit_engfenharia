@@ -97,6 +97,17 @@ def test_an_id_only_the_tests_cite_is_ignored(tmp_path, capsys):
     assert "Citados nos testes: 0" in saida and "Sem citacao (1): CA-1" in saida
 
 
+def test_the_plan_inside_dot_git_works_as_the_specification(tmp_path, capsys):
+    plano = tmp_path / ".git" / "entrega-plano.md"
+    plano.parent.mkdir()
+    plano.write_text("CA-1 filtra\nCA-2 pagina\n", encoding="utf-8")
+    testes = tmp_path / "tests"
+    testes.mkdir()
+    (testes / "test_a.py").write_text("def test_ca_1():\n    # CA-1\n", encoding="utf-8")
+    _, saida, _ = listar(capsys, plano, "--testes", testes)
+    assert "Criterios na especificacao: 2" in saida and "Sem citacao (1): CA-2" in saida
+
+
 def test_several_spec_files_count_each_criterion_once(tmp_path, capsys):
     espec, testes = montar(tmp_path, "CA-1 CA-2", {"t.py": "# CA-1\n"})
     outra = tmp_path / "docs" / "mais.md"
@@ -232,6 +243,22 @@ def test_the_scan_writes_a_one_line_summary_into_the_plan():
     assert "linha de resumo da varredura" in passo(ler(ENTREGA / "SKILL.md"), 2)
 
 
+def test_a_vague_adjective_counts_as_a_gap_in_the_acceptance_criteria():
+    texto = lido(ENTREGA / "esclarecimento.md")
+    assert 'sem adjetivo solto ("rápido", "simples", "intuitivo")' in texto
+    assert "no lugar de um número ou de um comportamento" in texto
+
+
+def test_a_request_without_criteria_gets_three_to_five_numbered_ones_in_the_plan():
+    texto = lido(ENTREGA / "esclarecimento.md").split("## Pedido sem critérios de aceite")[1].split("## Escolher")[0]
+    assert "de três a cinco" in texto and "`CA-1`" in texto
+    assert "A pessoa os aprova junto com o plano" in texto
+    assert "terceiro grupo do passo 2" in texto
+    skill = ler(ENTREGA / "SKILL.md")
+    assert "de três a cinco que você escreve, numerados `CA-1`" in passo(skill, 3)
+    assert "Cite o id do critério (`CA-1`)" in passo(skill, 4)
+
+
 # --- o texto: registro, conferencia e relatorio ------------------------------------------------
 
 
@@ -239,7 +266,7 @@ def test_the_plan_screen_carries_the_clarifications_and_the_check_before_the_app
     texto = passo(ler(ENTREGA / "SKILL.md"), 3)
     assert "[conferencia.md](conferencia.md)" in texto
     assert texto.index("conferência") < texto.index('Peça um único "Aprovar"')
-    for secao in ("*Assunções*", "*Esclarecimentos*", "*Adiadas*", "*Conferência*"):
+    for secao in ("*Critérios de aceite*", "*Assunções*", "*Esclarecimentos*", "*Adiadas*", "*Conferência*"):
         assert secao in texto, secao
     assert "bloqueia o \"Aprovar\"" in texto
 
@@ -272,6 +299,19 @@ def test_the_after_review_check_names_the_three_outcomes_and_the_rodada_equivale
     for resultado in ("**feito**", "**feito diferente**", "**não feito**"):
         assert resultado in texto, resultado
     assert "Convergência" in texto
+
+
+def test_the_criteria_check_always_applies_because_the_plan_writes_the_missing_criteria():
+    texto = lido(ENTREGA / "conferencia.md")
+    assert "ou, quando ela não os traz, os que o próprio plano escreveu" in texto
+    assert "O item (a) vale sempre" in texto
+    assert 'escreva "não se aplica" em (b)' in texto
+    assert "em (a) e (b)" not in texto
+
+
+def test_after_the_review_the_script_runs_against_the_plan_when_the_criteria_are_the_plans():
+    texto = lido(ENTREGA / "conferencia.md").split("## Depois da última revisão")[1]
+    assert "criterios.py" in texto and "entrega-plano.md" in texto and "--testes" in texto
 
 
 def test_the_options_the_check_documents_are_the_ones_the_script_accepts():
