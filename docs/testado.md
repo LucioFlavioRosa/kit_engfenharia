@@ -189,6 +189,14 @@ Fora da suíte:
   `action.yml` e `azure-steps.yml`, e os outros textos não repetem o nome; a `entrega` não manda ver o README
   do kit, trata a `rodada` como opcional e diz no passo 4 que as fronteiras de teste do plano aprovado contam
   como confirmadas. Os dois derrubam a versão anterior dos textos. Testam o texto, não o que o agente faz.
+- **Console do Windows que não escreve todo caractere** (0.7.14): no front do Portal TI (Windows,
+  Python 3.14) o `quality-gates` quebrava com `UnicodeEncodeError` (cp1252) ao mostrar a saída do
+  comando de teste, e o traceback escondia o resultado. O CLI agora troca por `?` o caractere que o
+  console não escreve. Um cenário em `test_core_only.py` roda os gates com a saída em cp1252 e bytes
+  inválidos na saída do teste; ele derruba a 0.7.13. Medido também no front com o kit em venv: sem
+  `PYTHONUTF8=1`, a 0.7.13 quebra e a 0.7.14 mostra o resultado. Fica de fora: no Windows, comando de
+  teste que não existe no PATH (o `pnpm`, por exemplo) sai com 1 pelo `cmd /c`, igual a teste que
+  falhou, e o gate ainda mostra `FALHOU` com a dica de teste.
 - **Fluxo do kit no `AGENTS.md`** (0.7.13, vindo do `/doctor prompt-audit` no front): o bloco do
   `anti-duplicacao` abre com a seção *Fluxo do kit*: o kit orquestra todo pedido que altera código,
   outra skill ou plugin só roda quando um passo do kit a chama ou quando a pessoa a pede pelo nome, e
