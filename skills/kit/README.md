@@ -27,8 +27,10 @@ para usá-la ao receber um pedido que altere código, antes de editar arquivo. P
 explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito no comportamento
 (texto, nome, comentário) segue o **caminho curto**, sem plano nem PR.
 
-- **Skill instalada depois de a sessão abrir não conta.** O agente só lista as skills no início
-  da sessão: depois de instalar ou atualizar, abra uma sessão nova.
+- **Skill instalada ou atualizada com a sessão aberta.** A documentação do Claude Code diz que
+  as skills de `.claude/skills/` recarregam na hora, mas isso não foi testado com o kit. Se a
+  skill nova não aparecer, ou o agente seguir o texto antigo, abra uma sessão nova. No Codex
+  não há essa garantia: abra uma sessão nova depois de instalar ou atualizar.
 - **O disparo é decisão do agente**, então pode falhar. Se numa sessão ele editar código sem
   seguir o fluxo, chame `/entrega` uma vez e registre no piloto. Falhando mais de uma vez,
   o passo seguinte é uma regra de uma linha no bloco do `AGENTS.md` que o `anti-duplicacao`
