@@ -122,8 +122,18 @@ o agente vê ao escrever é o que o CI vai ver no PR.
 
 ### `AGENTS.md`
 
-O comando escreve (ou acrescenta ao fim do arquivo que já existe) um bloco com duas
+O comando escreve (ou acrescenta ao fim do arquivo que já existe) um bloco com três
 partes:
+
+**Fluxo do kit**
+
+Se o projeto tiver a skill `entrega`, o kit orquestra todo pedido que altera código: a
+`entrega` (ou a `rodada`, quando há várias fases) conduz o passo a passo e chama cada skill no
+passo em que ela serve. Outra skill ou plugin, como o superpowers, só roda quando um passo do kit
+a chama ou quando a pessoa a pede pelo nome; a pessoa também pode pedir, com todas as letras,
+para não usar o kit naquele pedido. Pergunta, explicação e leitura não abrem fluxo. Fica no
+`AGENTS.md`, e não na `entrega`, porque a escolha da skill acontece antes de qualquer skill
+carregar: só o texto sempre carregado decide essa disputa.
 
 **Ao escrever código**
 

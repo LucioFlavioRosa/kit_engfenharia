@@ -341,6 +341,24 @@ def test_agents_block_forbids_history_in_docstrings_and_points_to_the_history_fi
     assert "nenhum histórico ou decisão" in " ".join(review.split())
 
 
+def test_agents_block_puts_the_kit_flow_ahead_of_any_other_flow(tmp_path):
+    project = python_project(tmp_path)
+    run(project, "--sem-indice")
+    agents = (project / "AGENTS.md").read_text(encoding="utf-8")
+    rule = agents.split("## Ao escrever código")[0]
+    flat = " ".join(rule.split())
+    # vem antes das regras de escrita: a escolha do fluxo acontece antes de escrever
+    assert "## Fluxo do kit" in rule
+    # condicional: o bloco vai para projetos que nao instalaram as skills do kit
+    assert "Se o projeto tiver a skill `entrega`, o kit orquestra todo pedido que altera código" in flat
+    assert "`rodada`" in flat and "chama cada skill no passo em que ela serve" in flat
+    # skill ou plugin de fora so roda chamada pelo kit ou pedida pelo nome
+    assert ("Outra skill ou plugin (como o `brainstorming` do superpowers) só roda quando um passo "
+            "do kit a chama ou quando a pessoa pede essa skill pelo nome") in flat
+    # e a pessoa pode dispensar o kit, pedindo com todas as letras
+    assert "pedir, com todas as letras, para não usar o kit" in flat
+
+
 def test_the_history_template_follows_the_format_the_block_asks_for():
     template = (Path(__file__).resolve().parents[2] / "examples" / "historico.md").read_text(encoding="utf-8")
     assert "AAAA-MM-DD | área | o que mudou | por quê | PR ou commit" in template

@@ -1,4 +1,4 @@
-# Kit de engenharia: gates de qualidade (v0.7.12)
+# Kit de engenharia: gates de qualidade (v0.7.13)
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito
 por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório só, no GitHub,

@@ -31,10 +31,12 @@ explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito 
   as skills de `.claude/skills/` recarregam na hora, mas isso não foi testado com o kit. Se a
   skill nova não aparecer, ou o agente seguir o texto antigo, abra uma sessão nova. No Codex
   não há essa garantia: abra uma sessão nova depois de instalar ou atualizar.
-- **O disparo é decisão do agente**, então pode falhar. Se numa sessão ele editar código sem
-  seguir o fluxo, chame `/entrega` uma vez e registre no piloto. Falhando mais de uma vez,
-  o passo seguinte é uma regra de uma linha no bloco do `AGENTS.md` que o `anti-duplicacao`
-  escreve, apontando para a skill.
+- **O disparo é decisão do agente**, então pode falhar. Por isso o bloco que o `anti-duplicacao`
+  escreve no `AGENTS.md` abre com a seção *Fluxo do kit*: o kit orquestra todo pedido que
+  altera código, e outra skill ou plugin (como o superpowers) só roda quando um passo do kit a
+  chama ou quando a pessoa a pede pelo nome. Só a pessoa, pedindo com todas as letras, dispensa
+  o kit. Se mesmo assim o agente editar
+  código sem seguir o fluxo, chame `/entrega` e registre no piloto.
 
 ## Como funciona
 
