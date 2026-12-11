@@ -62,7 +62,7 @@ quando a publicação dos tickets fizer parte do pedido.
 
 ## 4. Implementar
 
-Chame a skill `tdd` e siga o plano: uma fatia vertical por vez, teste vermelho pelo motivo certo, depois verde. Cite o id do critério (`CA-1`) no nome ou num comentário de cada teste que o verifica, para o `criterios.py` achá-lo. Siga as regras do `AGENTS.md` sobre buscar antes de escrever (`codegraph_search`) e conferir depois (`check_duplication`). Ao fim de cada fatia, rode os gates do projeto e faça um commit pequeno, com mensagem no padrão do repositório.
+Chame a skill `tdd` e siga o plano: uma fatia vertical por vez, teste vermelho pelo motivo certo, depois verde. Cite o id do critério (`CA-1`) no nome ou num comentário de cada teste que o verifica, para o `criterios.py` achá-lo. As fronteiras de teste que o plano aprovado já traz contam como confirmadas: a `tdd` não precisa perguntar de novo, e só se reabre uma que saia do que foi aprovado. Siga as regras do `AGENTS.md` sobre buscar antes de escrever (`codegraph_search`) e conferir depois (`check_duplication`). Ao fim de cada fatia, rode os gates do projeto e faça um commit pequeno, com mensagem no padrão do repositório.
 
 Quando um teste, gate ou comando falhar de forma inesperada, leia o erro e reproduza com o menor comando que preserve o problema. Confira o que mudou e, se houver dúvida sobre regressão, compare com a base sob as mesmas condições. Teste uma hipótese por vez antes de editar código ou repetir a suíte. Corrija a causa dentro do escopo e rode primeiro a verificação que falhou, depois os checks exigidos que a mudança afeta.
 
