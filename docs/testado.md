@@ -2,7 +2,7 @@
 
 ## Testado localmente
 
-A suíte de regressão (412 cenários, em `gates/tests/`):
+A suíte de regressão (414 cenários, em `gates/tests/`):
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.
@@ -183,6 +183,12 @@ Fora da suíte:
   `piloto-skills.md` reais do front (6 linhas) e do back (8), todas antigas. **Não foi exercitado dentro de
   uma sessão real do Claude Code**: o JSON do hook segue a documentação, e não se confirmou que `python`
   está no PATH do shell dos hooks no Windows.
+- **Texto das skills contra o que o projeto instalado tem** (2 cenários em `test_entrega_skill.py`, vindos do
+  `/doctor prompt-audit`): o nome do relatório dos gates na `evidencia-ci.md` acompanha o que o GitHub
+  (`quality-gates.json`) e o Azure DevOps (`quality-gates-<JobId>.json`) publicam de fato, lido de
+  `action.yml` e `azure-steps.yml`, e os outros textos não repetem o nome; a `entrega` não manda ver o README
+  do kit, trata a `rodada` como opcional e diz no passo 4 que as fronteiras de teste do plano aprovado contam
+  como confirmadas. Os dois derrubam a versão anterior dos textos. Testam o texto, não o que o agente faz.
 - **Lint do projeto e hook de pre-push** (0.7.11): o check opcional `project_lint` roda o comando de lint
   do projeto na árvore inteira (cenários: comando que acusa bloqueia só o `project_lint`; comando limpo
   passa; o nome `lint` continua fora dos checks, para não colidir com o gate do módulo Python). O
