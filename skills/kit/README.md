@@ -44,7 +44,7 @@ explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito 
 | 4. Implementar | `tdd`, gates ao fim de cada fatia e diagnóstico de falhas inesperadas, com limite de duas hipóteses sem avanço | Não |
 | 5. Revisar | `code-review` com o plano como spec, revisão cruzada e triagem dos achados com evidência. Mudança sensível segue [`revisao-defensiva.md`](entrega/revisao-defensiva.md) | Quando o achado exige decisão |
 | 6. Parar | Duas hipóteses sem explicar a falha, gate que falha por causa da mudança fora do plano, acesso ou decisão de escopo faltando, ação irreversível. Não param: falha que a base já tem e check que só o CI executa (viram pendência) | Só nesses casos |
-| 7. Verificar e abrir PR | Conferir a evidência dos checks no commit final e o resultado contra o plano, ler o `quality-gates.json` do CI quando existir ([`evidencia-ci.md`](entrega/evidencia-ci.md)), publicar a branch e confirmar a URL do rascunho | Não |
+| 7. Verificar e abrir PR | Conferir a evidência dos checks no commit final e o resultado contra o plano, ler o relatório dos gates do CI (GitHub ou Azure DevOps) quando existir ([`evidencia-ci.md`](entrega/evidencia-ci.md)), publicar a branch e confirmar a URL do rascunho | Não |
 | 8. Relatório | Resultados locais, estado do CI e do PR, assunções, pendências e uma linha do piloto em `.git/piloto-skills.md` | Lê |
 
 ### Esclarecer e conferir
