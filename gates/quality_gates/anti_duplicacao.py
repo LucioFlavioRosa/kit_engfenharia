@@ -54,6 +54,15 @@ NOT_PRODUCTION = {"tests", "test", "__tests__", "docs", "doc", "scripts", "examp
 MARKER_END = "<!-- /anti-duplicacao -->"
 
 AGENTS_BLOCK = f"""{MARKER}
+## Fluxo do kit
+
+Se o projeto tiver a skill `entrega`, o kit orquestra todo pedido que altera código: a
+`entrega`, ou a `rodada` quando o pedido tem várias fases, conduz o passo a passo e chama cada
+skill no passo em que ela serve (`tdd`, `code-review`). Outra skill ou plugin (como o
+`brainstorming` do superpowers) só roda quando um passo do kit a chama ou quando a pessoa pede
+essa skill pelo nome; a pessoa também pode pedir, com todas as letras, para não usar o kit
+naquele pedido. Pergunta, explicação e leitura não abrem fluxo.
+
 ## Ao escrever código
 
 1. Procure o que já existe com `codegraph_search`, pondo **3 palavras** do negócio na mesma

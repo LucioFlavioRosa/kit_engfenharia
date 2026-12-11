@@ -189,6 +189,14 @@ Fora da suíte:
   `action.yml` e `azure-steps.yml`, e os outros textos não repetem o nome; a `entrega` não manda ver o README
   do kit, trata a `rodada` como opcional e diz no passo 4 que as fronteiras de teste do plano aprovado contam
   como confirmadas. Os dois derrubam a versão anterior dos textos. Testam o texto, não o que o agente faz.
+- **Fluxo do kit no `AGENTS.md`** (0.7.13, vindo do `/doctor prompt-audit` no front): o bloco do
+  `anti-duplicacao` abre com a seção *Fluxo do kit*: o kit orquestra todo pedido que altera código,
+  outra skill ou plugin só roda quando um passo do kit a chama ou quando a pessoa a pede pelo nome, e
+  só a pessoa, pedindo com todas as letras, dispensa o kit. Um cenário em `test_anti_duplicacao.py`
+  confere a seção antes de *Ao escrever código*, a condição (`entrega` instalada) e as duas saídas; ele
+  derruba o bloco da 0.7.12. A suíte inteira, neste Windows (Python 3.14, Node 25), dá as mesmas 27
+  falhas com e sem a mudança, a maioria do módulo TypeScript; o CI do kit decide. Testa o texto, não o que
+  o agente faz: **não foi medido** se, com o superpowers instalado, o agente passa a escolher a `entrega`.
 - **Lint do projeto e hook de pre-push** (0.7.11): o check opcional `project_lint` roda o comando de lint
   do projeto na árvore inteira (cenários: comando que acusa bloqueia só o `project_lint`; comando limpo
   passa; o nome `lint` continua fora dos checks, para não colidir com o gate do módulo Python). O
