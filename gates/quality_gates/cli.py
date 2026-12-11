@@ -188,7 +188,20 @@ def manage_hook(args: argparse.Namespace) -> int:
     return 0
 
 
+def tolerate_console() -> None:
+    """Escreve '?' no lugar do caractere que o console nao suporta (cp1252, acento, saida do terminal).
+
+    O console do Windows escreve em cp1252, que nao tem, por exemplo, o caractere de
+    substituicao da saida de teste lida com `errors="replace"`: sem isto o print quebra e
+    esconde o resultado dos gates.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
+
 def main() -> int:
+    tolerate_console()
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--base", help="ref da branch de destino (padrao: detecta no CI, senao origin/main)")
     parser.add_argument("--report-json", type=Path, metavar="ARQUIVO", help="grava os resultados em JSON")
