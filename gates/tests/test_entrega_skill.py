@@ -426,3 +426,26 @@ def test_the_readme_says_what_the_trace_records_what_it_does_not_and_what_was_no
                   "para de crescer em 5 MB", "worktree", "não dentro de uma sessão real do Claude Code",
                   "Codex não tem esse hook"):
         assert frase in secao, frase
+
+
+def test_the_ci_evidence_names_the_report_the_way_each_pipeline_publishes_it():
+    """O relatório do GitHub e o do Azure têm nomes diferentes: o texto da skill acompanha os pipelines."""
+    texto = lido(ENTREGA / "evidencia-ci.md")
+    gates = Path(__file__).resolve().parents[1]
+    assert 'report="$directory/quality-gates.json"' in ler(gates / "action.yml")
+    assert "`quality-gates.json`" in texto
+    assert "ArtifactName: quality-gates-$(System.JobId)" in ler(gates / "azure-steps.yml")
+    assert "quality-gates-$(System.JobId).json" in ler(gates / "azure-steps.yml")
+    assert "`quality-gates-<JobId>`" in texto
+    assert "`quality-gates-<JobId>.json`" in texto
+    for outro in (ENTREGA / "SKILL.md", RODADA / "SKILL.md", KIT / "README.md"):
+        assert "`quality-gates.json`" not in lido(outro), outro.name
+
+
+def test_the_delivery_does_not_depend_on_files_the_installed_project_lacks():
+    """Só `entrega/` vai para o projeto: a skill não manda ver o README do kit e trata a `rodada` como opcional."""
+    texto = lido(ENTREGA / "SKILL.md")
+    assert "ver o README" not in texto
+    assert "se estiver instalada" in texto
+    assert "tratando cada fase como uma fatia do plano" in texto
+    assert "contam como confirmadas" in passo(ler(ENTREGA / "SKILL.md"), 4)

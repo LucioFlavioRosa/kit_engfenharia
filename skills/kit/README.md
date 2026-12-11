@@ -27,8 +27,10 @@ para usá-la ao receber um pedido que altere código, antes de editar arquivo. P
 explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito no comportamento
 (texto, nome, comentário) segue o **caminho curto**, sem plano nem PR.
 
-- **Skill instalada depois de a sessão abrir não conta.** O agente só lista as skills no início
-  da sessão: depois de instalar ou atualizar, abra uma sessão nova.
+- **Skill instalada ou atualizada com a sessão aberta.** A documentação do Claude Code diz que
+  as skills de `.claude/skills/` recarregam na hora, mas isso não foi testado com o kit. Se a
+  skill nova não aparecer, ou o agente seguir o texto antigo, abra uma sessão nova. No Codex
+  não há essa garantia: abra uma sessão nova depois de instalar ou atualizar.
 - **O disparo é decisão do agente**, então pode falhar. Se numa sessão ele editar código sem
   seguir o fluxo, chame `/entrega` uma vez e registre no piloto. Falhando mais de uma vez,
   o passo seguinte é uma regra de uma linha no bloco do `AGENTS.md` que o `anti-duplicacao`
@@ -44,7 +46,7 @@ explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito 
 | 4. Implementar | `tdd`, gates ao fim de cada fatia e diagnóstico de falhas inesperadas, com limite de duas hipóteses sem avanço | Não |
 | 5. Revisar | `code-review` com o plano como spec, revisão cruzada e triagem dos achados com evidência. Mudança sensível segue [`revisao-defensiva.md`](entrega/revisao-defensiva.md) | Quando o achado exige decisão |
 | 6. Parar | Duas hipóteses sem explicar a falha, gate que falha por causa da mudança fora do plano, acesso ou decisão de escopo faltando, ação irreversível. Não param: falha que a base já tem e check que só o CI executa (viram pendência) | Só nesses casos |
-| 7. Verificar e abrir PR | Conferir a evidência dos checks no commit final e o resultado contra o plano, ler o `quality-gates.json` do CI quando existir ([`evidencia-ci.md`](entrega/evidencia-ci.md)), publicar a branch e confirmar a URL do rascunho | Não |
+| 7. Verificar e abrir PR | Conferir a evidência dos checks no commit final e o resultado contra o plano, ler o relatório dos gates do CI (GitHub ou Azure DevOps) quando existir ([`evidencia-ci.md`](entrega/evidencia-ci.md)), publicar a branch e confirmar a URL do rascunho | Não |
 | 8. Relatório | Resultados locais, estado do CI e do PR, assunções, pendências e uma linha do piloto em `.git/piloto-skills.md` | Lê |
 
 ### Esclarecer e conferir
