@@ -124,6 +124,19 @@ def test_test_output_that_is_not_valid_in_the_default_encoding_is_still_reported
     assert "testes falharam" in output
 
 
+def test_test_output_is_reported_on_a_console_that_cannot_print_every_character(tmp_path):
+    # O console do Windows escreve em cp1252, que nao tem o caractere de substituicao que a
+    # leitura dos bytes invalidos produz: o print quebrava e escondia o resultado dos gates.
+    command = "import sys; sys.stdout.buffer.write(bytes([255, 254])); sys.exit(1)"
+    config = f'source = "src"\ntest_command = "{{python}} -c \\"{command}\\""\ncoverage_report = "lcov.info"\n'
+    repo = make_repo(tmp_path, {**PROJECT, "quality-gates.toml": config})
+    code, statuses, output = run_gates(repo, env={"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+    assert "Traceback" not in output
+    assert code == 1
+    assert failed(statuses) == {"testes"}, output
+    assert "testes falharam" in output
+
+
 def test_manifest_paths_use_forward_slashes_like_git_does():
     # No Windows o glob devolve frontend\\package.json; `git show ref:frontend\\package.json`
     # nao acha o arquivo, e o gate de dependencias tratava a base como vazia.
