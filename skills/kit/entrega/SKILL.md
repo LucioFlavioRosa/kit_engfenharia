@@ -1,9 +1,11 @@
 ---
 name: entrega
-description: "Use ao receber qualquer pedido que altere código (funcionalidade, correção ou ajuste), antes de editar arquivo. Leva o pedido até o PR em rascunho: lê o código, pergunta só o que ele não responde, pede uma aprovação do plano, implementa com tdd e revisa com code-review."
+description: "Use ao receber qualquer pedido que altere código (funcionalidade, correção ou ajuste), antes de editar arquivo. Leva o pedido até o PR em rascunho: lê o código, pergunta só o que ele não responde, pede uma aprovação do plano, implementa com tdd e revisa na medida do risco."
 ---
 
 Entrega o pedido (dito na conversa ou em `/entrega <pedido>`) até o PR em rascunho. A pessoa é consultada em três momentos: uma rodada de **perguntas**, uma **aprovação do plano** e o **relatório final**. Do plano aprovado ao PR, siga sem parar, exceto nas paradas do passo 6.
+
+**Tudo o que você diz à pessoa segue [conversa.md](conversa.md):** linguagem de negócio, uma fase por vez, curto, e o detalhe técnico num arquivo que só se abre se ela pedir. Os passos abaixo dizem *o que* trabalhar; o que vai para a conversa é o que `conversa.md` define.
 
 ## Várias fases
 
@@ -33,7 +35,7 @@ Classifique cada dúvida:
 - **Há um padrão razoável** (nome, local, texto provisório, formato): adote e escreva em *Assunções* do plano.
 - **Só a pessoa decide** (o que o usuário final vê, contrato com outro sistema, dado ou segurança, escopo que o pedido deixa aberto): pergunte.
 
-Junte as perguntas numa única rodada de `AskUserQuestion`, até quatro, com a opção recomendada primeiro. Se sobrarem mais de quatro, pergunte as de maior impacto × incerteza, de categorias diferentes quando der, e escreva as demais no plano como *Adiadas*, com o padrão adotado e o motivo. Cada pergunta se entende sozinha, traz uma frase de "por que importa" e a razão da opção recomendada. Sem dúvida do terceiro grupo, a rodada não existe.
+Antes das perguntas, diga à pessoa em 3 a 5 linhas o que você entendeu (*Entendi assim*, em [conversa.md](conversa.md)). Junte as perguntas numa única rodada de `AskUserQuestion`, até três, com a opção recomendada primeiro. Se sobrarem mais de três, pergunte as de maior impacto × incerteza, de categorias diferentes quando der, e escreva as demais no plano como *Adiadas*, com o padrão adotado e o motivo. Cada pergunta cabe em duas linhas, se entende sozinha, diz em português simples o que cada opção muda na prática e traz a razão da recomendada. Sem dúvida do terceiro grupo, a rodada não existe.
 
 Pronto quando toda dúvida está num dos três grupos e o plano tem a linha de resumo da varredura.
 
@@ -41,7 +43,9 @@ Pronto quando toda dúvida está num dos três grupos e o plano tem a linha de r
 
 Antes de pedir o "Aprovar", faça a **conferência** de [conferencia.md](conferencia.md): releia o plano, só lendo, contra os critérios de aceite, as decisões já tomadas, o `AGENTS.md` ou `CLAUDE.md` e os termos usados, e escreva o resultado na seção *Conferência* do plano. Conflito com decisão tomada ou com regra obrigatória bloqueia o "Aprovar" até ser resolvido; o resto é aviso e vai para a tela.
 
-Mostre: o que muda (arquivos), a base da branch, os *Critérios de aceite* (os do pedido ou da especificação e, se faltarem, de três a cinco que você escreve, numerados `CA-1`, `CA-2`..., como em [esclarecimento.md](esclarecimento.md)), os testes a escrever, as *Assunções*, os *Esclarecimentos* e as *Adiadas* (formato em [esclarecimento.md](esclarecimento.md)), o resultado da *Conferência*, o que fica fora e o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. Peça um único "Aprovar" com `AskUserQuestion`. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto").
+Escreva o plano completo em `entrega-plano.md` (ver abaixo): o que muda (arquivos), a base da branch, os *Critérios de aceite* (os do pedido ou da especificação e, se faltarem, de três a cinco que você escreve, numerados `CA-1`, `CA-2`..., como em [esclarecimento.md](esclarecimento.md)), os testes a escrever, as *Assunções*, os *Esclarecimentos* e as *Adiadas* (formato em [esclarecimento.md](esclarecimento.md)), o resultado da *Conferência*, o *Nível de risco* com o motivo ([nivel-de-risco.md](nivel-de-risco.md)) e o que fica fora.
+
+**À pessoa, mostre só o resumo em três blocos** ([conversa.md](conversa.md)): *O que muda para quem usa*, *Etapas* e *O que preciso de você*, com o nível de risco em uma linha. Diga que o detalhe técnico está no plano e mostre-o se ela pedir. Peça um único "Aprovar" com `AskUserQuestion`, dizendo em palavras simples o que a aprovação autoriza: **branch, commits, push e PR em rascunho**. A aprovação é o que autoriza push e PR: a tela só é dispensada quando o pedido autoriza os dois por escrito (por exemplo, "pode abrir o PR direto"). Conflito da *Conferência* que bloqueia o "Aprovar" é dito à pessoa como problema de negócio, sem o id do item.
 
 Inclua no plano a interface pública usada para observar cada comportamento relevante, como
 o comando do CLI, o contrato da API ou o artefato produzido. Consulte `codebase-design` se a
@@ -72,22 +76,26 @@ Registre nas *Observações* a causa comprovada ou que a falha ficou sem explica
 
 Pronto quando todos os testes do plano existem e passam e os gates estão verdes.
 
-## 5. Revisar e corrigir
+## 5. Revisar na medida do risco
 
-Chame `code-review` sobre a diferença desde o ponto de partida da branch, com `entrega-plano.md` como spec (mais a especificação do projeto, se houver). Antes de agir sobre um achado, confira-o no código, na especificação ou com uma reprodução. Registre a evidência junto com o destino.
+Os gates já rodaram a cada fatia. A revisão que vem depois tem a medida do **nível de risco** que o plano escreveu (leve, normal ou crítico; a tabela e as regras estão em [nivel-de-risco.md](nivel-de-risco.md)). Na dúvida entre dois níveis, vale o mais alto.
 
-- **Aplicar**: dentro do escopo aprovado e sem mudar a regra aprovada (teste fraco, texto impreciso, nome, duplicação, padrão do repositório).
-- **Registrar**: muda a regra, amplia o escopo ou toca outra tela ou módulo. Vai para o arquivo de pendências do projeto; sem esse arquivo, para a seção *Pendências* do corpo do PR. Não crie uma lista de pendências nova.
-- **Perguntar**: o achado mostra que uma premissa do plano estava errada, ou pede para fazer menos ou diferente do que o plano aprovado citava. Tirar o que o plano pedia é desvio do plano, mesmo quando parece sobra.
-- **Descartar** quando a evidência contradiz o achado. Se a verificação ficar inconclusiva, registre a pendência e o que falta verificar.
+- **Leve:** sem revisão própria nem cruzada. Vale a conferência do passo 7.
+- **Normal:** **uma** passada do `code-review` sobre a diferença desde o ponto de partida da branch, com `entrega-plano.md` como spec (mais a especificação do projeto, se houver). Ao chamá-lo, peça **um único sub-agente** com os dois briefs (padrões e especificação), em vez de dois em paralelo, e a gravidade em cada achado; a skill `code-review` em si não muda. Revisão cruzada só se a passada achar algo grave.
+- **Crítico:** a passada, mais **uma** [revisão cruzada](revisao-cruzada.md): o outro agente lê a mudança, só leitura (Claude Code chama o Codex; Codex chama o Claude Code). Se o diff tocar autorização, isolamento de dados, segredos, dependências sensíveis ou execução de comandos, siga também [revisao-defensiva.md](revisao-defensiva.md).
 
-Rode os gates de novo. Se alguma correção alterou código de produção (inclusive tipo ou remoção de linha), revise outra vez, uma só. Não pule por ser pequena: é nela que a afirmação "não muda nada" precisa de um segundo olhar.
+Todo achado chega com gravidade (grave, médio ou baixo, definidas em [nivel-de-risco.md](nivel-de-risco.md)). Antes de agir sobre um achado, confira-o no código, na especificação ou com uma reprodução, e registre a evidência junto com o destino:
 
-Em seguida, peça a **revisão cruzada**: o outro agente lê a mudança, só leitura (Claude Code chama o Codex; Codex chama o Claude Code). Comandos e prompt em [revisao-cruzada.md](revisao-cruzada.md). Os achados dele passam pela mesma triagem acima. Sem o outro agente disponível, ou se ele não rodou de verdade (a seção *Conferir se rodou e usar o resultado* de [revisao-cruzada.md](revisao-cruzada.md) diz como reconhecer, e *Quando não rodar* diz o que registrar), escreva "revisão cruzada não rodou" e o motivo no relatório e nas *Observações* do PR, e siga.
+- **Grave, aplicar**: dentro do escopo aprovado e sem mudar a regra aprovada (teste que não prova a regra, bug, falha de acesso ou de dado).
+- **Grave, perguntar**: o achado mostra que uma premissa do plano estava errada, muda a regra, amplia o escopo, ou pede para fazer menos ou diferente do que o plano aprovado citava. Tirar o que o plano pedia é desvio do plano, mesmo quando parece sobra.
+- **Médio, registrar**: vai para o arquivo de pendências do projeto; sem esse arquivo, para a seção *Pendências* do corpo do PR. Não crie uma lista de pendências nova. Só se aplica quando a correção é trivial e o trecho já está sendo editado.
+- **Baixo, descartar**, sem registrar. Também se descarta o achado que a evidência contradiz; se a verificação ficar inconclusiva, registre a pendência e o que falta verificar.
 
-Quando o diff tocar autorização, isolamento de dados, segredos, dependências sensíveis ou execução de comandos, siga também [revisao-defensiva.md](revisao-defensiva.md).
+Só o achado **grave** bloqueia o PR. Depois de corrigir, rode os gates e os testes do trecho; **não abra nova rodada de revisão**, a menos que a correção crie regra nova ou mude comportamento que o plano aprovado não citava (nesse caso, uma passada só, sobre a correção). Revisão cruzada roda uma vez por entrega, mesmo que a correção mude código de produção.
 
-Pronto quando cada achado, dos dois revisores, tem um destino cumprido e o relatório lista o que ficou sem revisor independente (revisão pulada ou revisão cruzada que não rodou).
+Sem o outro agente disponível, ou se ele não rodou de verdade (a seção *Conferir se rodou e usar o resultado* de [revisao-cruzada.md](revisao-cruzada.md) diz como reconhecer, e *Quando não rodar* diz o que registrar), escreva "revisão cruzada não rodou" e o motivo no relatório e nas *Observações* do PR, e siga.
+
+Pronto quando cada achado grave tem um destino cumprido, os médios estão registrados e o relatório lista o que ficou sem revisor independente (revisão dispensada pelo nível, ou revisão cruzada que não rodou).
 
 ## 6. Parar de verdade
 
@@ -107,7 +115,7 @@ O corpo em português traz o que mudou e por quê, como testar, *Assunções*, *
 
 ## 8. Relatório final
 
-Em poucas linhas, informe o que mudou, o resultado local, o estado do CI remoto e a URL do PR confirmado ou o motivo de ele estar pendente. Inclua o resultado do `code-review` e da revisão cruzada, com os totais por revisor e por destino (aplicado, registrado, perguntado ou descartado). Indique o que ficou sem revisor independente, as *Assunções* e as pendências.
+À pessoa, até cinco linhas ([conversa.md](conversa.md)): o que ficou pronto, o que muda para quem usa, o que falta dela e o link do PR (ou o motivo de ele estar pendente). O resto vai para o corpo do PR e para o `entrega-plano.md`: resultado local, estado do CI remoto, o resultado de cada revisão com os totais por destino (aplicado, registrado, perguntado ou descartado), o que ficou sem revisor independente, as *Assunções* e as pendências. Se a pessoa pedir o detalhe, mostre-o.
 
 Depois, acrescente ao fim de `$(git rev-parse --git-path piloto-skills.md)` (dentro de `.git`, só local) uma linha com: data, pedido, interações com a pessoa (perguntas + aprovação + paradas), achados da revisão que os gates não pegariam, achados que só a revisão cruzada trouxe, alertas falsos. Termine a linha com campos `chave=valor`, cada um separado por ` | ` e sem `|` no valor, sempre com estas chaves, para o `piloto-resumo.py` somar: `tipo=entrega`, `varredura=rodou` (ou `pulada`), `parcial_ausente=N` (pontos Parcial ou Ausente que a varredura achou), `perguntas=N`, `adiadas=N`, `corrigidas=N` (assunções que a pessoa corrigiu), `conferencia=N` (o que a *Conferência* apontou), `apos_aprovar=N` (pendências ou divergências que só apareceram depois do "Aprovar"), `min_ate_aprovar=N` (minutos entre o pedido e o "Aprovar"; anote as duas horas com `date`), `skills=a,b,c` (as que foram chamadas), `codegraph=sim` ou `nao`, e `pulou=` com o passo pulado e o motivo em poucas palavras (sem esse campo quando nada foi pulado). Se existir o rastro (`.git/piloto-trace.jsonl`, que só existe com o hook instalado), rode `python <pasta desta skill>/piloto-resumo.py resumo .` e copie de lá, da linha do dia, as skills e o uso do codegraph, em vez de lembrar de cabeça.
 

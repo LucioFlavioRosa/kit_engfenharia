@@ -220,10 +220,54 @@ def test_a_clear_in_the_risky_categories_needs_the_file_or_passage_that_backs_it
     assert "sem isso, é Parcial" in texto
 
 
-def test_the_question_limit_is_four_everywhere_it_is_stated():
-    assert "até quatro" in passo(ler(ENTREGA / "SKILL.md"), 2)
-    assert "no máximo quatro" in lido(ENTREGA / "esclarecimento.md")
-    assert "até quatro perguntas" in passo(ler(RODADA / "SKILL.md"), 3)
+def test_the_question_limit_is_three_everywhere_it_is_stated():
+    assert "até três" in passo(ler(ENTREGA / "SKILL.md"), 2)
+    assert "no máximo três" in lido(ENTREGA / "esclarecimento.md")
+    assert "até três perguntas" in passo(ler(RODADA / "SKILL.md"), 3)
+
+
+def test_the_conversation_rules_are_one_file_that_every_person_facing_step_points_to():
+    conversa = lido(ENTREGA / "conversa.md")
+    for fase in ("Entendi assim", "Perguntas", "Plano", "Andamento", "Relatório final"):
+        assert fase in conversa
+    assert "linguagem de negócio" in conversa.lower()
+    assert "até cinco linhas" in conversa.lower()
+    assert "(conversa.md)" in ler(ENTREGA / "SKILL.md")
+    assert "conversa.md" in passo(ler(ENTREGA / "SKILL.md"), 2)
+    assert "conversa.md" in passo(ler(ENTREGA / "SKILL.md"), 3)
+    assert "conversa.md" in passo(ler(ENTREGA / "SKILL.md"), 8)
+    assert "conversa.md" in lido(ENTREGA / "esclarecimento.md")
+    assert "conversa.md" in lido(RODADA / "SKILL.md")
+
+
+def test_the_person_sees_a_three_block_summary_and_the_detail_stays_in_the_plan_file():
+    passo_3 = passo(ler(ENTREGA / "SKILL.md"), 3)
+    for bloco in ("O que muda para quem usa", "Etapas", "O que preciso de você"):
+        assert bloco in passo_3
+    assert "entrega-plano.md" in passo_3 and "se ela pedir" in passo_3
+
+
+def test_the_review_depth_follows_the_risk_level_and_only_grave_findings_block():
+    passo_5 = passo(ler(ENTREGA / "SKILL.md"), 5)
+    for nivel in ("**Leve:**", "**Normal:**", "**Crítico:**"):
+        assert nivel in passo_5
+    assert "nivel-de-risco.md" in passo_5
+    assert "Só o achado **grave** bloqueia" in passo_5
+    assert "não abra nova rodada de revisão" in passo_5
+    assert "uma vez por entrega" in passo_5
+    assert "Revisão cruzada só se a passada achar algo grave" in passo_5
+    risco = lido(ENTREGA / "nivel-de-risco.md")
+    for palavra in ("Leve", "Normal", "Crítico", "Grave", "Médio", "Baixo", "Na dúvida entre dois níveis"):
+        assert palavra in risco
+    assert "Os gates rodam sempre" in risco
+
+
+def test_the_cross_review_runs_once_and_asks_only_for_grave_or_medium_findings():
+    cruzada = lido(ENTREGA / "revisao-cruzada.md")
+    assert "uma vez por entrega" in cruzada
+    assert "grave, médio, baixo" in cruzada
+    assert "Não rode uma segunda rodada cruzada" in cruzada
+    assert "revisão cruzada única" in lido(RODADA / "SKILL.md").lower() or "Revisão cruzada única" in lido(RODADA / "SKILL.md")
 
 
 def test_the_extra_doubts_become_deferred_items_with_the_default_and_the_reason():
