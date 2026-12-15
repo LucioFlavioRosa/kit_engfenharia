@@ -43,13 +43,32 @@ explicação e leitura não ativam o fluxo, e mudança de um arquivo sem efeito 
 | Momento | O que acontece | A pessoa participa? |
 |---|---|---|
 | 1. Ler | CodeGraph e leitura do `AGENTS.md`, dos testes e da especificação | Não |
-| 2. Dúvidas | Varredura por categorias ([`esclarecimento.md`](entrega/esclarecimento.md)); cada dúvida é resolvida lendo, adotada como assunção ou perguntada. Pergunta só o que muda o resultado, numa rodada, até quatro; o que sobra fica como *Adiada* | Só se houver pergunta |
-| 3. Plano | Conferência do plano só de leitura ([`conferencia.md`](entrega/conferencia.md)); uma tela, uma aprovação, que autoriza branch, commits, push e PR em rascunho | Sim, uma vez |
+| 2. Dúvidas | Varredura por categorias ([`esclarecimento.md`](entrega/esclarecimento.md)); cada dúvida é resolvida lendo, adotada como assunção ou perguntada. Pergunta só o que muda o resultado, numa rodada, até três, em até duas linhas cada e em linguagem de negócio; o que sobra fica como *Adiada* | Só se houver pergunta |
+| 3. Plano | Conferência do plano só de leitura ([`conferencia.md`](entrega/conferencia.md)); a pessoa vê um resumo em três blocos (o que muda para quem usa, etapas, o que preciso de você), o detalhe técnico fica no arquivo do plano; uma aprovação, que autoriza branch, commits, push e PR em rascunho | Sim, uma vez |
 | 4. Implementar | `tdd`, gates ao fim de cada fatia e diagnóstico de falhas inesperadas, com limite de duas hipóteses sem avanço | Não |
-| 5. Revisar | `code-review` com o plano como spec, revisão cruzada e triagem dos achados com evidência. Mudança sensível segue [`revisao-defensiva.md`](entrega/revisao-defensiva.md) | Quando o achado exige decisão |
+| 5. Revisar | Na medida do risco ([`nivel-de-risco.md`](entrega/nivel-de-risco.md)): leve só com os gates; normal com uma passada do `code-review`; crítico com a passada, uma revisão cruzada e, se o diff tocar acesso ou dado sensível, a [`revisao-defensiva.md`](entrega/revisao-defensiva.md). Só achado grave bloqueia; médio vira pendência; baixo se descarta | Quando o achado grave exige decisão |
 | 6. Parar | Duas hipóteses sem explicar a falha, gate que falha por causa da mudança fora do plano, acesso ou decisão de escopo faltando, ação irreversível. Não param: falha que a base já tem e check que só o CI executa (viram pendência) | Só nesses casos |
 | 7. Verificar e abrir PR | Conferir a evidência dos checks no commit final e o resultado contra o plano, ler o relatório dos gates do CI (GitHub ou Azure DevOps) quando existir ([`evidencia-ci.md`](entrega/evidencia-ci.md)), publicar a branch e confirmar a URL do rascunho | Não |
-| 8. Relatório | Resultados locais, estado do CI e do PR, assunções, pendências e uma linha do piloto em `.git/piloto-skills.md` | Lê |
+| 8. Relatório | Até cinco linhas à pessoa (o que ficou pronto, o que muda para quem usa, o que falta dela, o link do PR); o resto vai para o corpo do PR. Mais uma linha do piloto em `.git/piloto-skills.md` | Lê |
+
+### Falar com a pessoa
+
+[`entrega/conversa.md`](entrega/conversa.md) fixa como o agente fala: linguagem de negócio, uma fase
+por vez (*Entendi assim*, perguntas, plano, andamento, relatório), cada mensagem curta e o detalhe
+técnico (arquivos, critérios com id, testes, assunções) no arquivo do plano e no corpo do PR, só
+mostrado se a pessoa pedir. Perguntas: no máximo três, de até duas linhas.
+
+### Revisar na medida do risco
+
+Os gates rodam sempre. A revisão depois deles depende do nível que o plano escreve
+([`entrega/nivel-de-risco.md`](entrega/nivel-de-risco.md)): **leve** (texto, estilo, teste sem regra
+nova) só tem gates; **normal** (regra de negócio, tela com dado) tem uma passada do `code-review`;
+**crítico** (dado, acesso, segredo, contrato, concorrência) tem a passada e uma revisão cruzada, uma
+vez por entrega. Só achado grave bloqueia; o médio vira pendência e o baixo se descarta; corrigir não
+abre nova rodada de revisão, a menos que a correção crie regra nova. Na `rodada`, a revisão cruzada
+roda nas tarefas críticas e uma vez só, no fim, sobre a pilha. A medida de onde isto vem está no
+piloto do próprio kit: a revisão cruzada trouxe achados únicos de dado, acesso e concorrência e
+quase nenhum em ajuste de tela.
 
 ### Esclarecer e conferir
 
@@ -131,7 +150,7 @@ descrições de terceiros, o repositório e o código não foram examinados). Ne
 
 ## Revisão cruzada
 
-Antes do PR, o outro agente revisa a mudança em modo somente leitura: no Claude Code, quem
+Nas mudanças de nível crítico (ou quando a passada própria achou algo grave), o outro agente revisa a mudança, uma vez, antes do PR, em modo somente leitura: no Claude Code, quem
 revisa é o Codex; no Codex, é o Claude Code. Um revisor de outro modelo não herda as
 suposições de quem escreveu o código. Os comandos e o prompt estão em
 [`entrega/revisao-cruzada.md`](entrega/revisao-cruzada.md).

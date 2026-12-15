@@ -40,7 +40,7 @@ grupo do passo 2.
 
 ## Escolher o que perguntar
 
-Do terceiro grupo, pergunte no máximo quatro, que é o limite do `AskUserQuestion`. Escolha as de
+Do terceiro grupo, pergunte no máximo três. Escolha as de
 maior **impacto × incerteza**:
 
 - **Impacto:** o que quebra, ou quanto código se refaz, se a resposta for outra.
@@ -55,7 +55,8 @@ Não pergunte o que o código responde, preferência de estilo nem método de im
 ## Forma da pergunta
 
 - **Entende-se sozinha.** Quem lê só a pergunta sabe do que se trata, sem abrir o plano.
-- **Uma frase de "por que importa":** o que quebra ou muda se a resposta for outra.
+- **Até duas linhas**, em linguagem de negócio ([conversa.md](conversa.md)): sem arquivo, sigla nem id.
+- **O que cada opção muda na prática**, em português simples. Isso faz o papel do "por que importa".
 - **De duas a quatro opções**, a recomendada primeiro, com a razão em uma frase.
 
 ## Registrar
@@ -65,7 +66,7 @@ O plano ganha duas seções:
 - **Esclarecimentos:** uma linha por resposta, com a pergunta, a resposta e onde ela afeta o plano.
 - **Adiadas:** uma linha por dúvida não perguntada, com o padrão adotado e o motivo.
 
-Copie as duas para o corpo do PR. Se o projeto mantém um arquivo de pendências, registre as
+Copie as duas para o corpo do PR. À pessoa, elas aparecem só no resumo do plano ([conversa.md](conversa.md)); o texto completo fica no arquivo do plano. Se o projeto mantém um arquivo de pendências, registre as
 *Adiadas* nele, como o passo 5 faz com os achados da revisão. Sem esse arquivo, elas ficam na seção
 *Pendências* do PR.
 

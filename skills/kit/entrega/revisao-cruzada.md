@@ -2,7 +2,7 @@
 
 Leitura independente da mudança pelo **outro** agente: quem roda no Claude Code chama o Codex; quem roda no Codex chama o Claude Code. O revisor de outro modelo não herda as suposições de quem escreveu o código, e é por isso que ele vale. Só leitura: nenhuma edição, nenhum commit.
 
-Roda uma vez, depois que o `code-review` próprio e as correções dele terminaram e antes do PR.
+Roda **uma vez por entrega**, depois que o `code-review` próprio e as correções dele terminaram e antes do PR, e só quando o nível de risco é crítico ou quando a passada própria achou algo grave ([nivel-de-risco.md](nivel-de-risco.md)). Na `rodada`, as tarefas críticas têm a sua; as demais entram numa revisão cruzada única no fim, sobre a pilha inteira.
 
 **O revisor não executa nada.** Ele recebe tudo pela entrada padrão, num único pacote. No piloto, no Windows, o sandbox somente leitura do Codex recusou qualquer comando, até ler um arquivo ou rodar `git status`, e um pedido do tipo "leia o arquivo e rode o `git diff`" nunca funciona ali. Com o pacote inteiro na entrada, o revisor não precisa de comando nenhum, o sandbox continua somente leitura e o resultado não depende de como cada máquina o configura. Vale nos dois sentidos.
 
@@ -24,11 +24,11 @@ Você é revisor independente, só leitura: não edite arquivo, não faça commi
 Revise a mudança das seções "Commits", "Diferença" e "Arquivos alterados".
 Spec: seção "Plano aprovado".
 Padrões: seção "Padrões do repositório".
-Relate por arquivo e trecho, cada achado com gravidade (alta, média, baixa):
+Relate por arquivo e trecho, cada achado com gravidade (grave, médio, baixo):
 1. requisito da spec ausente, parcial ou implementado errado, ou item que o plano citava e a mudança deixou de fazer;
 2. violação de padrão documentado;
 3. bug, caso de borda sem teste ou risco de segurança.
-Até 400 palavras. Sem achado, diga "nenhum achado" e o que você conferiu.
+Relate só o que for grave (perde ou expõe dado, dá ou nega acesso indevido, quebra regra aprovada ou contrato, ou teste que passaria com a regra errada) ou médio; ignore nome, texto, estilo e o que um gate já confere. Até 300 palavras. Sem achado, diga "nenhum achado" e o que você conferiu.
 ```
 
 Não inclua os achados do `code-review` próprio: a independência é o que se está comprando. Se o pacote ficar grande demais (o `claude -p` recusa entrada acima de 10 MB; o Codex tem o limite de contexto do modelo), tire os arquivos inteiros e deixe o diff com mais contexto (`git diff -U20`).
@@ -63,7 +63,7 @@ Os dois precisam estar instalados e autenticados na máquina (`codex --version`,
 
 **Não rodou de verdade** quando a resposta pede para colar conteúdo ou arquivo, cita comando ou sandbox bloqueado, vem vazia ou não segue o formato. Chame de novo **uma vez**, com o mesmo pacote. Isso repete a revisão que não aconteceu e não conta como segunda rodada. Se a segunda resposta também for inválida, siga o passo 4.
 
-Com resposta válida, os achados entram na mesma triagem do passo 5 da `entrega` (aplicar, registrar, perguntar), junto com os do `code-review`. Achado que os dois revisores apontam sobe de importância. Achado que pede para refazer o que o plano aprovado citava e a implementação tirou é do grupo *Perguntar*. Não rode uma segunda rodada cruzada depois de uma resposta válida.
+Com resposta válida, os achados entram na mesma triagem do passo 5 da `entrega` (grave aplica ou pergunta, médio registra, baixo descarta), junto com os do `code-review`. Achado que os dois revisores apontam sobe de importância. Achado que pede para refazer o que o plano aprovado citava e a implementação tirou é grave e vai para *perguntar*. Não rode uma segunda rodada cruzada depois de uma resposta válida.
 
 ## 4. Quando não rodar
 
