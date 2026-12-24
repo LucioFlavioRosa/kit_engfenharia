@@ -110,7 +110,10 @@ código e o comando de teste.
 
 ## Status
 
-O CI do próprio Kit executa a suíte de regressão. Para esta versão, o caminho pelo wheel e
-os três cenários do consumidor de teste foram verificados localmente. Antes de tornar o
-check obrigatório, valide o workflow reutilizável e a publicação dos artefatos em um PR
-real de cada plataforma. Detalhes em [o que foi testado](docs/testado.md).
+A [execução 86 do CI do kit](https://github.com/LucioFlavioRosa/kit_engfenharia/actions/runs/49535789777) passou no GitHub Actions.
+Ela validou a suíte de regressão, a instalação do wheel, a sintaxe dos workflows do GitHub
+e a Action local em um consumidor de teste com três cenários.
+
+Ainda falta confirmar o workflow reutilizável em outro repositório GitHub e o template
+do Azure Pipelines em PRs reais. Antes de exigir o check, valide também a publicação e
+o download do relatório em cada plataforma. Veja [o que foi testado](docs/testado.md).
