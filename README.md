@@ -37,7 +37,8 @@ os resultados e mudanças na política. O GitHub Actions e o Azure Pipelines pub
 o relatório como artefato. Veja [adoção no CI](docs/adocao.md#relatório-do-ci-para-revisão).
 
 O relatório também aceita [achados de IA](docs/achados-ia.md) pela API Python.
-O CLI continua executando somente os gates configurados.
+A [revisão de lógica](docs/revisao-logica.md) é opcional e gera uma cópia com os pareceres.
+O comando `quality-gates` continua executando somente os gates configurados.
 
 ## Os gates
 
