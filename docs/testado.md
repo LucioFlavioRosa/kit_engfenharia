@@ -49,12 +49,23 @@ Fora da suíte:
 - O índice real do CodeGraph no código de um projeto FastAPI (149 arquivos), e os dois
   servidores MCP (jscpd e CodeGraph) respondendo a um cliente de teste.
 
-## Não testado, porque depende das plataformas reais
+## CI do kit e validação em projetos consumidores
 
-- Nenhum YAML foi executado com sucesso no GitHub nem no Azure DevOps.
-- O acesso entre repositórios privados e a service connection do Azure.
-- O nome exato do status check no GitHub e o formato do filtro de caminhos do revisor
-  obrigatório no Azure Repos.
+A [execução 86 do GitHub Actions](https://github.com/LucioFlavioRosa/kit_engfenharia/actions/runs/49535789777) passou no push
+de `8c132438` para a `main`. O [workflow dessa revisão](https://github.com/LucioFlavioRosa/kit_engfenharia/blob/8c132438e11e17de0cae454545bda171dcddf125/.github/workflows/kit-ci.yml)
+cobre os dois primeiros cenários da tabela.
+
+| Cenário | Resultado | Escopo |
+|---|---|---|
+| GitHub Actions no próprio kit | Passou | Suíte de regressão, construção e instalação do wheel em Python 3.11 e 3.12, comandos instalados fora do checkout e análise dos YAMLs do GitHub com `actionlint`. |
+| Consumidor de teste no mesmo workflow | Passou | A Action local (`./gates`) produziu o resultado e o relatório JSON esperados para sucesso, violação e configuração inválida. O teste lê o arquivo no runner. |
+| PR real em outro repositório GitHub | Pendente de confirmação | Chamada ao workflow reutilizável, acesso entre repositórios privados e nome do check para a proteção da branch. |
+| PR real com Azure Pipelines | Pendente de confirmação | Conexão de serviço, execução do template e filtro de caminhos do revisor obrigatório no Azure Repos. |
+
+Antes de exigir o check, siga o [guia de adoção](adocao.md) em cada plataforma.
+Abra PRs com os três cenários da tabela. Em cada caso, confira a conclusão do check,
+baixe o artefato publicado e verifique se o JSON corresponde à revisão avaliada.
+Registre o link do PR e da execução, a versão do kit e o resultado observado.
 
 ## Testado em projeto real, só localmente
 
