@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from . import VERSION
+from .ai_review import AIReview
 from .redaction import sanitize
 
 LOCATION = re.compile(r"^(?P<file>.+?):(?P<line>[1-9]\d*)(?::(?P<column>[1-9]\d*|\?))?(?:: | )(?P<text>.+)$")
@@ -41,6 +42,7 @@ class Report:
     error: dict | None = None
     active_gate: str | None = None
     skipped: list[str] = field(default_factory=list)
+    ai_review: AIReview | None = None
 
     def record(self, gate: str, status: str, detail: list[str], hint: str | None = None) -> dict:
         detail = sanitize("\n".join(detail)).splitlines()
@@ -69,6 +71,8 @@ class Report:
                           *(["--skip", ",".join(self.skipped)] if self.skipped else [])] if self.base else None,
             "gates": list(self.checks.values()), "error": self.error,
         }
+        if self.ai_review is not None:
+            data["ai_review"] = self.ai_review.to_dict()
         temporary = None
         try:
             with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
