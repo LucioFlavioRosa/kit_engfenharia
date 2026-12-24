@@ -36,6 +36,9 @@ Para revisão automatizada, `quality-gates --report-json <arquivo>` registra a r
 os resultados e mudanças na política. O GitHub Actions e o Azure Pipelines publicam
 o relatório como artefato. Veja [adoção no CI](docs/adocao.md#relatório-do-ci-para-revisão).
 
+O relatório também aceita [achados de IA](docs/achados-ia.md) pela API Python.
+O CLI continua executando somente os gates configurados.
+
 ## Os gates
 
 | Gate | Onde | O que pega | Resultado |

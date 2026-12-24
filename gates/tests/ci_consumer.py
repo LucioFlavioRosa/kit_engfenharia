@@ -41,6 +41,7 @@ def verify(path: Path, scenario: str, outcome: str) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     expected = SCENARIOS[scenario]
     assert data["schema_version"] == 1, data
+    assert "ai_review" not in data, data
     assert data["exit_code"] == expected, data
     assert outcome == ("failure" if expected else "success"), outcome
     assert data["head_sha"], data
