@@ -11,7 +11,7 @@ dois níveis, vale o mais alto.
 | Nível | Quando | Revisão própria | Revisão cruzada | Defensiva |
 |---|---|---|---|---|
 | **Leve** | Texto, estilo, documentação, teste novo que não muda regra, tela sem dado novo | Não. Vale a conferência do passo 7 | Não | Não |
-| **Normal** | Regra de negócio, tela com dado, API que só o próprio produto consome | Uma passada | Não, salvo se a passada achar algo **grave** | Não |
+| **Normal** | Regra de negócio, tela com dado, API que só o próprio produto consome | Uma passada | Se a passada achar algo **grave** ou houver divergência explícita no modo estruturado | Não |
 | **Crítico** | Dado (migration, apagar ou reescrever), acesso, autorização ou segredo, contrato com outro sistema, concorrência e travas | Uma passada | Sim, uma vez | Quando o diff tocar o que o passo 5 lista |
 
 **Uma passada** é um revisor só, que lê o diff com os dois eixos do `code-review` (padrões do

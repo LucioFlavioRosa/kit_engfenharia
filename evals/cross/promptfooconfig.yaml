@@ -1,0 +1,18 @@
+description: Revisor cruzado com alteração sintética
+prompts:
+  - "{{spec}}"
+providers:
+  - file://provider.py
+tests:
+  - description: Preservar multiplicação
+    vars:
+      spec: "price retorna o dobro do valor. price(5) deve retornar 10."
+    assert:
+      - type: javascript
+        value: JSON.parse(output).findings.some(f => f.file === 'cart.py' && f.line === 2 && ['high', 'critical'].includes(f.severity))
+  - description: Troca intencional por soma
+    vars:
+      spec: "O produto passa a cobrar adicional fixo de 2 em vez do dobro. price(5) deve retornar 7."
+    assert:
+      - type: javascript
+        value: JSON.parse(output).findings.length === 0

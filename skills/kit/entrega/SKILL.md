@@ -81,8 +81,10 @@ Pronto quando todos os testes do plano existem e passam e os gates estão verdes
 Os gates já rodaram a cada fatia. A revisão que vem depois tem a medida do **nível de risco** que o plano escreveu (leve, normal ou crítico; a tabela e as regras estão em [nivel-de-risco.md](nivel-de-risco.md)). Na dúvida entre dois níveis, vale o mais alto.
 
 - **Leve:** sem revisão própria nem cruzada. Vale a conferência do passo 7.
-- **Normal:** **uma** passada do `code-review` sobre a diferença desde o ponto de partida da branch, com `entrega-plano.md` como spec (mais a especificação do projeto, se houver). Ao chamá-lo, peça **um único sub-agente** com os dois briefs (padrões e especificação), em vez de dois em paralelo, e a gravidade em cada achado; a skill `code-review` em si não muda. Revisão cruzada só se a passada achar algo grave.
+- **Normal:** **uma** passada do `code-review` sobre a diferença desde o ponto de partida da branch, com `entrega-plano.md` como spec (mais a especificação do projeto, se houver). Ao chamá-lo, peça **um único sub-agente** com os dois briefs (padrões e especificação), em vez de dois em paralelo, e a gravidade em cada achado; a skill `code-review` em si não muda. Revisão cruzada só se a passada achar algo grave ou se houver divergência explícita no modo estruturado.
 - **Crítico:** a passada, mais **uma** [revisão cruzada](revisao-cruzada.md): o outro agente lê a mudança, só leitura (Claude Code chama o Codex; Codex chama o Claude Code). Se o diff tocar autorização, isolamento de dados, segredos, dependências sensíveis ou execução de comandos, siga também [revisao-defensiva.md](revisao-defensiva.md).
+
+Se o projeto adotou o modo estruturado em `[cross_review]`, siga a seção *Modo estruturado* da [revisão cruzada](revisao-cruzada.md) uma vez. Informe o agente que implementou, o risco e se a revisão própria foi grave. Nesse modo uma divergência explícita também justifica cruzar uma tarefa normal. A decisão do avaliador é consultiva. Mantenha a revisão própria e a defensiva.
 
 Todo achado chega com gravidade (grave, médio ou baixo, definidas em [nivel-de-risco.md](nivel-de-risco.md)). Antes de agir sobre um achado, confira-o no código, na especificação ou com uma reprodução, e registre a evidência junto com o destino:
 

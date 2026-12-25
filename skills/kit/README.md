@@ -150,6 +150,8 @@ descrições de terceiros, o repositório e o código não foram examinados). Ne
 
 ## Revisão cruzada
 
+Nos projetos que adotam a tabela `[cross_review]`, o [modo estruturado](entrega/revisao-cruzada.md) também aceita divergências explícitas em mudanças normais e avalia seletivamente os achados.
+
 Nas mudanças de nível crítico (ou quando a passada própria achou algo grave), o outro agente revisa a mudança, uma vez, antes do PR, em modo somente leitura: no Claude Code, quem
 revisa é o Codex; no Codex, é o Claude Code. Um revisor de outro modelo não herda as
 suposições de quem escreveu o código. Os comandos e o prompt estão em
