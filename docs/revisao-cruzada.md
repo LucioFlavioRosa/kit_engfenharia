@@ -1,0 +1,93 @@
+# Revisão cruzada com Claude Code e Codex
+
+A [entrega](../skills/kit/entrega/revisao-cruzada.md) usa o modo estruturado em projetos
+que adotaram a tabela abaixo. Atualize o pacote Python e a cópia instalada da skill juntos.
+O comando também funciona manualmente. Os gates normais, o CI e o
+[piloto local via Ollama](revisao-logica.md) continuam independentes.
+
+## Preparar o projeto
+
+Use os dois CLIs instalados e autenticados, com suporte às opções de isolamento descritas
+abaixo. Verifique se a política do projeto permite compartilhar o diff, as regras e os
+diagnósticos com os provedores. A sanitização do kit cobre credenciais conhecidas, mas
+não remove todos os dados sensíveis. Só adote a configuração de uma origem confiável.
+
+Em `quality-gates.toml`, use esta configuração mínima. Os modelos seguem os padrões dos
+CLIs. Para fixá-los, acrescente `claude_model` e `codex_model` com nomes aceitos por cada conta.
+
+```toml
+[cross_review]
+judge = true
+timeout = 180
+```
+
+O tempo limite por chamada vai de 1 a 1800 segundos. Com `judge = false` o kit guarda os
+candidatos e registra a dispensa do avaliador. Sem a tabela a skill segue o processo anterior.
+O comando manual aplica os padrões acima mesmo sem a tabela.
+
+## Executar
+
+Na raiz do projeto, depois de fazer commit das alterações, use uma pasta nova e um arquivo
+com o plano, regras e padrões aprovados. Confira os SHAs e a versão do relatório original.
+
+```bash
+pasta=$(mktemp -d)
+quality-gates --base origin/main --report-json "$pasta/gates.json"
+python -m quality_gates.cross_review "$pasta/gates.json" "$pasta/revisao.json" \
+  --author claude --risk critical --spec docs/regra.md
+```
+
+Com `--author claude`, Codex revisa e Claude avalia. Com `--author codex`, Claude revisa e
+Codex avalia. Cada consulta começa em uma pasta temporária, sem reutilizar a conversa.
+O Codex usa sessão efêmera em modo de leitura, sem shell, pesquisa ou subagentes.
+Claude usa modo restrito sem ferramentas e sem persistir a sessão. O pacote segue pela
+entrada padrão. As chamadas usam esforço alto e podem consumir as cotas da conta.
+As versões de CLI usadas na validação foram Codex 0.180.0-alpha.5.1 e Claude Code 2.1.358.
+O caminho autenticado do Claude aguarda validação. Os testes automatizados simulam o protocolo.
+
+| Risco | Quando chama o outro CLI |
+|---|---|
+| `light` | Nunca |
+| `normal` | Com `--grave` ou divergência explícita |
+| `critical` | Sempre que a entrada for válida |
+
+A revisão usa os commits do relatório, com oito linhas de contexto, e localiza candidatos em
+linhas adicionadas. Relatórios com alterações locais pendentes ou erro de execução e diffs
+sem linhas adicionadas exigem outra verificação. Use nomes de saída novos.
+
+## Escolha do avaliador
+
+1. Sem candidatos, nenhuma chamada adicional. Uma divergência explícita em
+   `--dispute src/cart.py:42` tem prioridade na linha correspondente. A opção é repetível.
+   Posições sem candidato ficam em `unmatched_disputes` para revisão humana.
+2. Quando o revisor indica que o gate cobriu o problema, o kit confere arquivo, linha
+   e regra antes de dispensar o Judge. Mantenha a correção exigida pelo gate.
+3. Achados baixos e sugestões ou convenções médias seguem sem Judge. Para defeitos
+   funcionais médios, dúvidas relevantes, acesso, contratos, achados altos e críticos,
+   o avaliador recebe uma hipótese por vez.
+4. Uma confirmação com resultado diferente do esperado dispara uma simulação adicional
+   sem a hipótese. Divergência nessa etapa gera decisão inconclusiva. A simulação é uma
+   previsão do modelo. Confira a evidência antes de corrigir.
+
+## Ler a cópia
+
+O relatório original, os resultados dos gates e o `exit_code` dos gates são preservados.
+A seção `cross_review` contém a política aplicada, os candidatos originais e as decisões.
+`calls` registra papel, provedor, modelo informado ou observado, duração em ms, status e uso
+de tokens por chamada quando disponível. Valor nulo significa informação indisponível.
+`counts` resume os candidatos, as dispensas e os resultados. Não há benchmark nesse fluxo.
+
+| Status | Saída do comando | Interpretação |
+|---|---|---|
+| `completed` | 0 | A cópia inclui os confirmados em `ai_review`. Confira também a auditoria. |
+| `skipped` | 0 | O nível de risco dispensou a revisão cruzada. |
+| `incomplete` | 2 | Uma etapa falhou. Candidatos e decisões já validados ficam na auditoria, sem publicar uma lista parcial em `ai_review`. |
+
+Uma entrada ilegível ou saída já existente encerra o comando sem gravar uma nova cópia.
+CLI ausente, sessão inválida ou tempo esgotado não disparam troca de provedor nem aprovação.
+A revisão é consultiva. A decisão de bloqueio segue a política do projeto.
+
+Para testar o prompt com dados sintéticos no clone do kit, execute
+`promptfoo eval -c evals/cross/promptfooconfig.yaml -j 1 --no-cache`. O revisor padrão é
+Codex. Para testar o Claude autenticado, defina `REVIEW_CLI=claude`. A suíte Pytest dispensa
+modelos e autenticação.

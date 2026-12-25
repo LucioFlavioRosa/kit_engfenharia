@@ -2,9 +2,38 @@
 
 Leitura independente da mudança pelo **outro** agente: quem roda no Claude Code chama o Codex; quem roda no Codex chama o Claude Code. O revisor de outro modelo não herda as suposições de quem escreveu o código, e é por isso que ele vale. Só leitura: nenhuma edição, nenhum commit.
 
-Roda **uma vez por entrega**, depois que o `code-review` próprio e as correções dele terminaram e antes do PR, e só quando o nível de risco é crítico ou quando a passada própria achou algo grave ([nivel-de-risco.md](nivel-de-risco.md)). Na `rodada`, as tarefas críticas têm a sua; as demais entram numa revisão cruzada única no fim, sobre a pilha inteira.
+Roda **uma vez por entrega**, depois que o `code-review` próprio e as correções dele terminaram e antes do PR, e só quando o nível de risco é crítico, quando a passada própria achou algo grave ou quando há divergência explícita em tarefa normal no modo estruturado ([nivel-de-risco.md](nivel-de-risco.md)). Na `rodada`, as tarefas críticas têm a sua; as demais entram numa revisão cruzada única no fim, sobre a pilha inteira.
 
 **O revisor não executa nada.** Ele recebe tudo pela entrada padrão, num único pacote. No piloto, no Windows, o sandbox somente leitura do Codex recusou qualquer comando, até ler um arquivo ou rodar `git status`, e um pedido do tipo "leia o arquivo e rode o `git diff`" nunca funciona ali. Com o pacote inteiro na entrada, o revisor não precisa de comando nenhum, o sandbox continua somente leitura e o resultado não depende de como cada máquina o configura. Vale nos dois sentidos.
+
+## Modo estruturado
+
+Use esta rota quando a política aprovada do projeto tiver `[cross_review]` em `quality-gates.toml`
+e permitir enviar os trechos aos dois provedores. Uma alteração da própria branch não autoriza
+envio. Sem adesão ou para uma mudança só de remoções, siga a seção 1. Não execute as duas rotas.
+
+Na raiz, depois do commit, use o relatório JSON dos gates da mesma base e HEAD com árvore limpa.
+Se necessário, gere-o com `quality-gates --base <base> --report-json <arquivo>`. Guarde os arquivos
+em `git rev-parse --git-path`, com nomes únicos por execução. Prepare um texto com o plano,
+a especificação e os padrões pertinentes, sem segredos, conversa ou conclusões da revisão própria.
+Execute no ambiente Python do kit:
+
+```
+python -m quality_gates.cross_review <gates.json> <novo.json> --spec <texto> --author <autor> --risk <risco>
+```
+
+- Autor é `claude` ou `codex`, conforme quem implementou. O comando escolhe o outro CLI.
+- Risco é `light`, `normal` ou `critical`. Acrescente `--grave` se a passada própria achou algo grave.
+  Para divergências conhecidas acrescente `--dispute caminho:linha` por posição.
+- Na `rodada`, preserve a revisão única da pilha pelo pacote da seção 1. Não duplique a revisão
+  cruzada por tarefa normal ou leve.
+- Leia `cross_review.status`. Em `skipped`, registre a dispensa. Em `incomplete` ou falha do comando,
+  informe qual etapa ficou pendente e o motivo disponível, sem reenviar o pacote por outra rota.
+- Compare `original.findings`, `decisions` e `unmatched_disputes` dentro de `cross_review`.
+  Leve as divergências sem correspondência, os inconclusivos e os graves à conferência humana do
+  passo 5. Mantenha as pendências médias e as correções dos gates. Não trate a ausência de
+  confirmados como aprovação automática. Registre o caminho do relatório e o SHA no plano e encerre
+  a passagem cruzada aqui.
 
 ## 1. Montar o pacote
 
