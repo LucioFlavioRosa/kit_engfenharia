@@ -404,3 +404,27 @@ def test_record_actual_publication_and_feedback(remote, tmp_path, monkeypatch):
     assert values["response"] == values["useful"] == 1 and values["false_positive"] == 0
     assert values["reviews"] == values["responses"] == values["published"] == 1
     assert values["calls"] == 3
+
+
+def test_publish_reproduced_only(remote):
+    from quality_gates.regression import digest
+
+    data = report(ITEM)
+    sync(remote, data, reproduced_only=True)
+    assert not remote.writes
+    data["regression"] = {
+        ITEM["finding_id"]: {
+            "status": "reproduced",
+            "base_sha": BASE,
+            "head_sha": HEAD,
+            "test_sha256": "f" * 64,
+            "finding_id": ITEM["finding_id"],
+            "file": ITEM["file"],
+            "line": ITEM["line"],
+            "evidence_sha256": digest(ITEM["evidence"]),
+            "base": ["pass"] * 3,
+            "head": ["fail:" + "a" * 64] * 3,
+        }
+    }
+    sync(remote, data, reproduced_only=True)
+    assert len(remote.writes) == 1

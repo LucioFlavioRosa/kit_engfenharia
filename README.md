@@ -52,6 +52,10 @@ A revisão cruzada registra [histórico local e calibração](docs/historico.md)
 Execute `quality-history report --days 30` no clone do projeto para conferir
 amostra, feedback, latência e uso por revisor. Para simulações, use `--sample`.
 
+Para [gerar e executar um teste de regressão](docs/regressao.md) de um achado
+confirmado, use `quality-regression`. A execução em Docker compara os dois commits
+e só exporta o teste se a diferença for estável.
+
 ## Os gates
 
 | Gate | Onde | O que pega | Resultado |

@@ -28,7 +28,14 @@ jobs:
       - name: Instalar os gates
         run: pip install ./gates
 
+      - name: Preparar runtimes dos testes de regressao sinteticos
+        run: |
+          docker pull python:3.12-slim
+          docker pull node:22-slim
+
       - name: Suite de regressao
+        env:
+          KIT_DOCKER_TESTS: "1"
         run: pytest gates/tests -q
 
   package:
@@ -52,6 +59,7 @@ jobs:
         run: |
           quality-gates --help
           anti-duplicacao --help
+          quality-regression --help
 
   workflows:
     runs-on: ubuntu-latest
