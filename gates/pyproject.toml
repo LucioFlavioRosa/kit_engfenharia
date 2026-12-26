@@ -21,6 +21,7 @@ dependencies = [
 
 [project.scripts]
 quality-benchmark = "quality_gates.benchmark:main"
+quality-comments = "quality_gates.pr_comments:main"
 quality-gates = "quality_gates.cli:cli"
 anti-duplicacao = "quality_gates.anti_duplicacao:main"
 

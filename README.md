@@ -40,6 +40,8 @@ O relatório também aceita [achados de IA](docs/achados-ia.md) pela API Python.
 A [revisão de lógica](docs/revisao-logica.md) é opcional e gera uma cópia com os pareceres.
 A [revisão cruzada entre Claude Code e Codex](docs/revisao-cruzada.md) escolhe o outro CLI
 e consulta o avaliador uma vez por achado selecionado, preservando as duplicatas na auditoria.
+Com [`quality-comments`](docs/comentarios-pr.md), publique achados confirmados por linha
+e colete respostas individuais no GitHub ou Azure DevOps. A publicação é manual.
 O comando `quality-gates` continua executando somente os gates configurados.
 
 Para conferir a qualidade dos revisores, execute `quality-benchmark run` na raiz do clone do kit.
