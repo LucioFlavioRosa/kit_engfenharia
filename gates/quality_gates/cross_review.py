@@ -27,6 +27,7 @@ from .logic_review import (
 )
 from .redaction import sanitize
 from .review_cli import CLI
+from .review_filters import POLICY_VERSION, duplicates, occurrences
 
 OTHER = {"claude": "codex", "codex": "claude"}
 KINDS = ("functional", "uncertain", "advice", "standard", "security", "contract")
@@ -120,6 +121,8 @@ def _diagnostics(data: dict) -> list[dict]:
 def _route(item: Finding, rule: str, gates: list[dict], disputes: tuple[str, ...]) -> str:
     if f"{item.file}:{item.line}" in disputes:
         return "disputed"
+    if item.severity == "critical" or item.category in ("security", "contract"):
+        return "judge"
     if rule and any((item.file, item.line, rule) == (g["file"], g["line"], g["rule"]) for g in gates):
         return "gate"
     if item.severity == "low":
@@ -141,7 +144,21 @@ def _parse(answer: dict, added: dict, provider: str) -> AIReview:
         fields = {key: row[key] for key in CANDIDATE["properties"]}
         (item,) = _candidates({"findings": [fields]}, added).findings
         items.append(replace(item, reviewer=provider, category=row["kind"]))
-    return AIReview(findings=tuple(items))
+    return occurrences(items)
+
+
+def _routes(original: AIReview, rows: list[dict], gates: list, disputes: tuple[str, ...],
+            repeated: dict[str, str]) -> dict[str, str]:
+    """Uma cópia coberta por gate não dispensa outra que exige avaliação."""
+    routes = {
+        item.finding_id: _route(item, row["gate_rule"], gates, disputes)
+        for item, row in zip(original.findings, rows, strict=True)
+    }
+    for duplicate, kept in repeated.items():
+        if routes[duplicate] in ("judge", "disputed"):
+            routes[kept] = routes[duplicate]
+        routes[duplicate] = "duplicate"
+    return routes
 
 
 def _evaluate(
@@ -156,8 +173,12 @@ def _evaluate(
 ) -> AIReview:
     judge = Tracked(judge_client, audit["calls"], "judge") if judge_client else None
     confirmed = []
-    for item, row in zip(original.findings, answer["findings"], strict=True):
-        route = _route(item, row["gate_rule"], gates, disputes)
+    rows = answer["findings"]
+    repeated = duplicates(original, rows)
+    routes = _routes(original, rows, gates, disputes, repeated)
+    audit["filter_version"] = POLICY_VERSION
+    for item, row in zip(original.findings, rows, strict=True):
+        route = routes[item.finding_id]
         if route in ("judge", "disputed") and judge is not None:
             judge.finding_id = item.finding_id
             vote = _judge(judge, context, item, has_spec)
@@ -168,6 +189,8 @@ def _evaluate(
             reason = "disabled" if route in ("judge", "disputed") else route
             entry = {"finding_id": item.finding_id, "decision": "skipped", "reason": reason}
         entry["route"] = route
+        if route == "duplicate":
+            entry["duplicate_of"] = repeated[item.finding_id]
         if route == "gate":
             entry["gate_rule"] = sanitize(row["gate_rule"])
         audit["decisions"].append(entry)

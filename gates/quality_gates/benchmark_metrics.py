@@ -81,6 +81,7 @@ def summarize(cases: list[dict], rows: list[dict]) -> dict:
     by_language = defaultdict(list)
     per_case = {}
     decisions = Counter()
+    routes = Counter()
     failed = []
     times = []
     calls = []
@@ -94,6 +95,7 @@ def summarize(cases: list[dict], rows: list[dict]) -> dict:
             continue
         times.append(sum(c["duration_ms"] for c in row["calls"]))
         decisions.update(f["decision"] for f in row["findings"])
+        routes.update(f.get("route", "unknown") for f in row["findings"])
         scores = _stages(case, row["findings"])
         per_case[case["id"]] = scores
         by_category[case["category"]].append(scores)
@@ -102,6 +104,7 @@ def summarize(cases: list[dict], rows: list[dict]) -> dict:
         "evaluated": len(per_case),
         "failed": failed,
         "decisions": dict(decisions),
+        "routes": dict(routes),
         "overall": _aggregate(list(per_case.values())),
         "by_category": {key: _aggregate(group) for key, group in by_category.items()},
         "by_language": {key: _aggregate(group) for key, group in by_language.items()},

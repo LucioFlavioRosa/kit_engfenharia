@@ -1,0 +1,62 @@
+[
+  {
+    "id": "filter-1",
+    "split": "holdout",
+    "category": "estado",
+    "file": "order.py",
+    "spec": "Um pedido pode ser enviado somente se pago e com estoque. Para pago=True e estoque=False, retornar False.",
+    "before": "def enviar(pago, estoque):\n    return pago and estoque",
+    "after": "def enviar(pago, estoque):\n    return pago or estoque",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "estoque",
+          "True",
+          "or"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "filter-2",
+    "split": "holdout",
+    "category": "calculo",
+    "file": "tax.ts",
+    "spec": "O valor em centavos é o preço menos o desconto. Para 750 e 125, retornar 625.",
+    "before": "function total(preco: number, desconto: number) {\n  return preco - desconto;\n}",
+    "after": "function total(preco: number, desconto: number) {\n  return preco + desconto;\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "875",
+          "soma",
+          "adicion"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "filter-3",
+    "split": "holdout",
+    "category": "colecoes",
+    "file": "frutas.py",
+    "spec": "Para listas de inteiros, retornar uma nova lista com os dois primeiros elementos disponíveis, sem mutação. Para [1,2,3,4], retornar [1,2].",
+    "before": "def inicio(xs):\n    return list(xs[0:2])",
+    "after": "def inicio(xs):\n    return xs[:2]",
+    "expected": []
+  },
+  {
+    "id": "filter-4",
+    "split": "holdout",
+    "category": "contrato",
+    "file": "display.ts",
+    "spec": "Retornar a string recebida inclusive vazia, usando a string \"-\" apenas quando for null.",
+    "before": "function show(s: string | null) {\n  return s === null ? \"-\" : s;\n}",
+    "after": "function show(s: string | null) {\n  return s ?? \"-\";\n}",
+    "expected": []
+  }
+]
