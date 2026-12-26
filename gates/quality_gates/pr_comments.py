@@ -8,9 +8,11 @@ import json
 import re
 import sys
 from dataclasses import replace
+from datetime import UTC, datetime
 from http.client import HTTPException
 from pathlib import Path
 
+from . import history
 from .ai_review import AIReview, Feedback, read_ai_review
 from .common import SetupError, git
 from .logic_review import _added_lines, _diff
@@ -165,11 +167,31 @@ def sync(data, host, mode, links=None):
         raise ValueError("Modo inválido.")
     review, commits = validated(data, host)
     existing = index(host)
+    items, actions, pending, keys = _prepare_batch(review, existing, links or {}, mode, host, commits[1])
+    result = AIReview(findings=tuple(items)).to_dict()
+    tracked = mode != "plan" and data.get("cross_review", {}).get("run_id")
+    if mode == "publish":
+        _publish(host, commits, pending, keys, tracked)
+    meta = {"mode": mode, "actions": actions}
+    if tracked:
+        meta.update(threads=keys, observed_at=datetime.now(UTC).isoformat())
+    return {**data, "ai_review": result, "pr_comments": meta}
+
+
+def _publish(host, commits, pending, keys, tracked):
+    for key, change in pending:
+        if host.commits() != commits:
+            raise ValueError("O PR mudou durante a publicação.")
+        response = host.request(*change)
+        if tracked and change[0] == "POST":
+            keys[key] = digest(host.created_url(response))
+
+
+def _prepare_batch(review, existing, links, mode, host, head):
     pending = []
     items = []
-    used = set()
+    keys = {}
     actions = {}
-    links = links or {}
     eligible_ids = {item.finding_id for item in review.findings if eligible(item)}
     if not links.keys() <= eligible_ids:
         raise ValueError("Achado ausente no relatório.")
@@ -178,22 +200,16 @@ def sync(data, host, mode, links=None):
             items.append(item)
             continue
         thread = locate(item, existing, links)
-        if thread and thread.url in used:
+        if thread and digest(thread.url) in keys.values():
             raise ValueError("Dois achados apontam para a mesma conversa.")
         if thread:
-            used.add(thread.url)
-        item, status, change = prepare(mode, host, item, thread, commits[1])
+            keys[item.finding_id] = digest(thread.url)
+        item, status, change = prepare(mode, host, item, thread, head)
         items.append(item)
         actions[item.finding_id] = status
         if change:
-            pending.append(change)
-    result = AIReview(findings=tuple(items)).to_dict()
-    if mode == "publish":
-        for change in pending:
-            if host.commits() != commits:
-                raise ValueError("O PR mudou durante a publicação.")
-            host.request(*change)
-    return {**data, "ai_review": result, "pr_comments": {"mode": mode, "actions": actions}}
+            pending.append((item.finding_id, change))
+    return items, actions, pending, keys
 
 
 def cli(argv=None):
@@ -218,6 +234,8 @@ def cli(argv=None):
         if args.output:
             with args.output.open("x", encoding="utf-8") as out:
                 json.dump(result, out, ensure_ascii=False, indent=2)
+        if args.mode != "plan":
+            history.automatic(result)
         print(json.dumps(result["pr_comments"], ensure_ascii=False))
         return 0
     except (OSError, TypeError, KeyError, AttributeError, HTTPException, SetupError, json.JSONDecodeError):

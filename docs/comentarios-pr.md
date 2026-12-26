@@ -89,3 +89,9 @@ achado e confira o mesmo ID remoto e `feedback.useful` na cópia.
 Referências das APIs de [comentários do GitHub](https://docs.github.com/en/rest/pulls/comments),
 [conversas no Azure](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-threads/create?view=azure-devops-rest-7.1)
 e [edição de comentários no Azure](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-thread-comments/update?view=azure-devops-rest-7.1).
+
+## Histórico local
+
+A revisão cruzada, a publicação e a coleta de feedback alimentam o
+[histórico do projeto](historico.md). Use `--sample` na revisão cruzada para
+excluir ensaios ou `QUALITY_HISTORY=off` para desligar a gravação automática.

@@ -103,6 +103,9 @@ class GitHub:
                 replies=tuple(replies.get(key, ())),
             )
 
+    def created_url(self, response):
+        return f"{self.root}/comments/{_number(response['id'])}"
+
     def create(self, item, body, head):
         return f"{self.pr}/comments", {
             "body": body,
@@ -174,6 +177,11 @@ class Azure:
                 body=root.get("content") or "",
                 replies=replies,
             )
+
+    def created_url(self, response):
+        key = _number(response["id"])
+        root = _number(response["comments"][0]["id"])
+        return f"{self.pr}/threads/{key}/comments/{root}?api-version=7.1"
 
     def create(self, item, body, head):
         if self.changes is None:
