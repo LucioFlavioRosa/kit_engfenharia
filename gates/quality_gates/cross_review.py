@@ -11,6 +11,7 @@ import tomllib
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from . import history
 from .ai_review import AIReview, Finding, read_ai_review
 from .common import CONFIG_FILE, SetupError
 from .logic_review import (
@@ -250,10 +251,12 @@ def run(
     grave: bool = False,
     disputes: tuple[str, ...] = (),
     policy: Policy = Policy(),
+    sample: bool = False,
 ) -> int:
     """Registra inclusive dispensa ou falha, sempre em uma cópia nova."""
     data = _load(path, output, author, risk, disputes)
     audit = {
+        **history.stamp(sample),
         "schema_version": 1,
         "author": author,
         "reviewer": OTHER[author],
@@ -280,6 +283,7 @@ def run(
     raw = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     with output.open("x", encoding="utf-8") as dst:
         dst.write(raw)
+    history.automatic(data)
     return 2 if audit["status"] == "incomplete" else 0
 
 
@@ -291,6 +295,7 @@ def main() -> None:
     parser.add_argument("--spec", required=True, type=Path)
     parser.add_argument("--author", choices=OTHER, required=True)
     parser.add_argument("--risk", choices=("light", "normal", "critical"), required=True)
+    parser.add_argument("--sample", action="store_true", help="excluir simulações do histórico")
     parser.add_argument("--grave", action="store_true")
     parser.add_argument("--dispute", action="append", default=[])
     args = parser.parse_args()
@@ -306,6 +311,7 @@ def main() -> None:
             grave=args.grave,
             disputes=tuple(args.dispute),
             policy=policy,
+            sample=args.sample,
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.exit(2, f"Entradas ou destino inválidos ({type(exc).__name__}).\n")

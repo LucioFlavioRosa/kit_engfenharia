@@ -1,0 +1,153 @@
+"""Métricas descritivas. Não infere respostas nem estima recall de PRs reais."""
+
+from __future__ import annotations
+
+import math
+from collections import Counter, defaultdict
+from statistics import median
+
+from .history import STATES
+
+FIELDS = ("useful", "false_positive", "duplicate", "addressed")
+
+
+def price(call, rates):
+    counts = call["tokens"].copy()
+    tariff = rates.get(call["provider"] + "/" + call["model"])
+    if not tariff or not {"input_tokens", "output_tokens"} <= counts.keys():
+        return None
+    if call["provider"] == "codex":
+        counts["input_tokens"] -= counts.get("cached_input_tokens", 0)
+    total = 0
+    for key, count in counts.items():
+        if not count:
+            continue
+        rate = tariff.get(key)
+        if rate is None or count < 0:
+            return None
+        if type(rate) not in (int, float) or not math.isfinite(rate) or rate < 0:
+            raise ValueError("Tarifa inválida.")
+        total += count * rate
+    return total / 1_000_000
+
+
+def usage(calls, rates):
+    costs = [price(c, rates) for c in calls]
+    tokens = Counter()
+    for call in calls:
+        tokens.update(call["tokens"])
+    return {
+        "calls": len(calls),
+        "tokens": dict(tokens),
+        "unpriced": costs.count(None),
+        "usd": sum(costs) if costs and None not in costs else None,
+    }
+
+
+def conversations(rows):
+    # Atribui a conversa à última revisão em que apareceu. A resposta pode ter
+    # sido coletada em outra execução da mesma janela.
+    latest = {}
+    owners = {}
+    for row in rows:
+        for issue in row["issues"]:
+            thread = issue.get("thread")
+            if not thread:
+                continue
+            owners[thread] = issue
+            if issue["flags"] is not None and issue["observed"] >= latest.get(thread, (-1,))[0]:
+                latest[thread] = (issue["observed"], issue["flags"])
+    return {id(issue): latest.get(key, (None, {}))[1] for key, issue in owners.items()}
+
+
+def responses(issues, owners):
+    votes = [owners[id(item)] for item in issues if id(item) in owners]
+    count = sum(bool(v) for v in votes)
+    result = {"published": len(votes), "responses": count, "response": count / len(votes) if votes else None}
+    for field in FIELDS:
+        answers = [v[field] for v in votes if field in v]
+        result[field + "_n"] = len(answers)
+        result[field] = sum(answers) / len(answers) if answers else None
+    return result
+
+
+def metrics(group, owners, rates):
+    rows = [row for row, _ in group]
+    issues = [item for _, items in group for item in items]
+    calls = [c for row in rows for c in row["calls"]]
+    times = [r["ms"] for r in rows if r["status"] == "completed"]
+    decisions = Counter(i["decision"] for i in issues)
+    return {
+        "reviews": len(rows),
+        **{s: sum(row["status"] == s for row in rows) for s in STATES},
+        "median_ms": median(times) if times else None,
+        "candidates": len(issues),
+        "confirmed": decisions["confirmed"],
+        "decisions": dict(decisions),
+        "routes": dict(Counter(i["route"] for i in issues)),
+        **responses(issues, owners),
+        **usage(calls, rates),
+    }
+
+
+def suggestions(categories):
+    messages = []
+    for key, values in categories.items():
+        if values["false_positive_n"] >= 10 and values["false_positive"] >= 0.30:
+            messages.append(f"{key} — inspecionar os falsos positivos e testar evidência mais específica.")
+        if values["duplicate_n"] >= 10 and values["duplicate"] >= 0.30:
+            messages.append(f"{key} — conferir duplicatas antes de propor mudanças no agrupamento.")
+        if values["published"] >= 10 and values["response"] < 0.20:
+            messages.append(f"{key} — recolher mais respostas antes de ajustar os filtros.")
+    return messages
+
+
+def issue_groups(row):
+    grouped = defaultdict(lambda: defaultdict(list))
+    for item in row["issues"]:
+        for field in ("category", "language"):
+            grouped[field][item[field]].append(item)
+        segment = "/".join([row["reviewer"], item["category"], item["language"], row["risk"]])
+        grouped["segment"][segment].append(item)
+    return grouped
+
+
+def _groups(rows):
+    groups = defaultdict(lambda: defaultdict(list))
+    by_role = defaultdict(list)
+    for row in rows:
+        calls = row["calls"]
+        for call in calls:
+            by_role[call["role"] + "/" + call["provider"] + "/" + call["model"]].append(call)
+        model = next((c["model"] for c in calls if c["role"] == "reviewer"), "unknown")
+        keys = {k: row[k] for k in ("reviewer", "author", "risk")}
+        keys["model"] = row["reviewer"] + "/" + model
+        keys["version"] = "/".join(
+            [
+                row["kit"],
+                str(row["filter"]),
+                *(row["prompts"][k][:12] for k in ("reviewer", "judge", "probe")),
+            ]
+        )
+        for name, key in keys.items():
+            groups[name][key].append((row, row["issues"]))
+        for name, by_key in issue_groups(row).items():
+            for key, issues in by_key.items():
+                groups[name][key].append((row, issues))
+    return groups, by_role
+
+
+def summarize(rows, rates):
+    owners = conversations(rows)
+    groups, by_role = _groups(rows)
+    result = {
+        name: {k: metrics(group, owners, rates) for k, group in values.items()}
+        for name, values in groups.items()
+    }
+    result["total"] = metrics([(r, r["issues"]) for r in rows], owners, rates)
+    result["roles"] = {
+        k: {**usage(calls, rates), "median_ms": median(c["ms"] for c in calls)}
+        for k, calls in by_role.items()
+    }
+    result["suggestions"] = suggestions(result.get("category", {}))
+    return result

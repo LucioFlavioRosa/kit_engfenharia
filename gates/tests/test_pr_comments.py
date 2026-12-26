@@ -322,3 +322,85 @@ def test_no_edit_when_sanitized(remote):
     assert "demo123" not in str(remote.writes)
     sync(remote, report(item))
     assert len(remote.writes) == 1
+
+
+def test_conversation_key_survives_repeated_reads(remote):
+    data = report(ITEM) | {"cross_review": {"status": "completed", "run_id": "a" * 32}}
+    published = sync(remote, data)
+    keys = published["pr_comments"]["threads"]
+    assert len(keys[ITEM["finding_id"]]) == 64
+    remote.reply("/kit util=sim")
+    assert sync(remote, data, "feedback")["pr_comments"]["threads"] == keys
+
+
+def test_record_actual_publication_and_feedback(remote, tmp_path, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from quality_gates import history, history_metrics
+    from quality_gates.cross_review import run
+
+    db = tmp_path / "history.sqlite3"
+    monkeypatch.setattr(history, "location", lambda: db)
+    monkeypatch.delenv("QUALITY_HISTORY", raising=False)
+    gates = tmp_path / "gates.json"
+    output = tmp_path / "review.json"
+    gates.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "kit_version": "0.7.14",
+                "gates": [],
+                "base_sha": BASE,
+                "head_sha": HEAD,
+                "worktree_dirty": False,
+                "error": None,
+            }
+        )
+    )
+    diff = "--- a/cart.py\n+++ b/cart.py\n@@ -1,2 +1,2 @@\n def total(a,b):\n-    return a+b\n+    return a-b"
+    monkeypatch.setattr("quality_gates.cross_review._diff", lambda *_: diff)
+    replies = iter(
+        [
+            {
+                "check": "soma",
+                "findings": [
+                    {
+                        "file": "cart.py",
+                        "line": 2,
+                        "kind": "functional",
+                        "gate_rule": "",
+                        "evidence": "subtração",
+                        "severity": "high",
+                    }
+                ],
+            },
+            {"decision": "confirmed", "expected": "3", "actual": "1", "reason": "subtração"},
+            {"actual": "1", "reason": "2-1"},
+        ]
+    )
+    monkeypatch.setattr("quality_gates.review_cli.CLI.__call__", lambda *_: next(replies))
+    assert run(gates, output, "Somar 2 e 1", author="claude", risk="critical") == 0
+    monkeypatch.setattr(pc, "transport", lambda _: remote)
+    args = [
+        str(output),
+        "--pr",
+        "7",
+        "--repo",
+        remote.target,
+        "--provider",
+        "azure" if remote.azure else "github",
+    ]
+    assert pc.cli(["publish", *args]) == 0
+
+    def summary():
+        now = datetime.now(UTC)
+        return history_metrics.summarize(history.load(db, now - timedelta(days=1), now), {})
+
+    assert summary()["total"]["response"] == 0
+    remote.reply("/kit util=sim falso_positivo=nao")
+    for i in range(2):
+        assert pc.cli(["feedback", *args, "--output", str(tmp_path / f"response-{i}.json")]) == 0
+    values = summary()["segment"]["codex/functional/Python/critical"]
+    assert values["response"] == values["useful"] == 1 and values["false_positive"] == 0
+    assert values["reviews"] == values["responses"] == values["published"] == 1
+    assert values["calls"] == 3

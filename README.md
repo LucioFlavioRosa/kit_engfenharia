@@ -48,6 +48,10 @@ Para conferir a qualidade dos revisores, execute `quality-benchmark run` na raiz
 O [benchmark](docs/benchmark.md) reproduz a referência gravada sem consultar modelos.
 A avaliação ao vivo exige `--live` e fica fora dos PRs dos projetos consumidores.
 
+A revisão cruzada registra [histórico local e calibração](docs/historico.md).
+Execute `quality-history report --days 30` no clone do projeto para conferir
+amostra, feedback, latência e uso por revisor. Para simulações, use `--sample`.
+
 ## Os gates
 
 | Gate | Onde | O que pega | Resultado |

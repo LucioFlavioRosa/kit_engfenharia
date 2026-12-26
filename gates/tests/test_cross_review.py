@@ -11,6 +11,12 @@ from quality_gates.cross_review import Policy, run
 from quality_gates.report import Report
 from quality_gates.review_cli import CLI
 
+
+@pytest.fixture(autouse=True)
+def isolate_history(tmp_path,monkeypatch):
+    monkeypatch.setattr("quality_gates.history.location",lambda:tmp_path/"history.sqlite3")
+
+
 DIFF = """--- a/cart.py
 +++ b/cart.py
 @@ -1 +1 @@
@@ -361,3 +367,18 @@ def test_redaction_does_not_merge_different_evidence(inputs, monkeypatch):
     status, data, _ = simulate(inputs, monkeypatch, answer(*rows), *([VOTE, PROBE] * 2))
     assert status == 0 and len(read_ai_review(data).findings) == 2
     assert "demo123" not in str(data) and "demo234" not in str(data)
+
+
+@pytest.mark.parametrize("sample", [True, False])
+def test_cross_history_source(inputs,monkeypatch,tmp_path,sample):
+    from datetime import UTC, datetime
+
+    from quality_gates import history
+    monkeypatch.delenv("QUALITY_HISTORY",raising=False)
+    status,_data,_=simulate(inputs,monkeypatch,answer(BUG),VOTE,PROBE,sample=sample)
+    assert status==0
+    rows=history.load(tmp_path/"history.sqlite3",datetime(2020,1,1,tzinfo=UTC),datetime.now(UTC))
+    assert len(rows)==int(not sample)
+    if not sample:
+        assert rows[0]["issues"][0]["decision"]=="confirmed"
+        assert [c["role"] for c in rows[0]["calls"]]==["reviewer","judge","probe"]

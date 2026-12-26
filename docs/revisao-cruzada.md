@@ -100,3 +100,9 @@ Para testar o prompt com dados sintéticos no clone do kit, execute
 `promptfoo eval -c evals/cross/promptfooconfig.yaml -j 1 --no-cache`. O revisor padrão é
 Codex. Para testar o Claude autenticado, defina `REVIEW_CLI=claude`. A suíte Pytest dispensa
 modelos e autenticação.
+
+## Histórico local
+
+A revisão cruzada, a publicação e a coleta de feedback alimentam o
+[histórico do projeto](historico.md). Use `--sample` na revisão cruzada para
+excluir ensaios ou `QUALITY_HISTORY=off` para desligar a gravação automática.
