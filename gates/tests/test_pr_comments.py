@@ -276,3 +276,49 @@ def test_ignore_invalid_feedback(reply):
 def test_preserve_operators_and_fences():
     message = pc.render(Finding(**(ITEM | {"evidence": "a > 2\n```\nx < 2"})))
     assert "a > 2" in message and "x < 2" in message and "````text" in message
+
+
+@pytest.mark.parametrize(
+    "provider,variable,hostname,scheme",
+    [
+        ("github", "GH_TOKEN", "api.github.com", "Bearer "),
+        ("azure", "AZURE_DEVOPS_EXT_PAT", "dev.azure.com", "Basic "),
+    ],
+)
+def test_http_boundary(monkeypatch, provider, variable, hostname, scheme):
+    from unittest.mock import Mock
+
+    from quality_gates import pr_hosts
+
+    monkeypatch.delenv(variable, raising=False)
+    with pytest.raises(ValueError, match=variable):
+        pr_hosts.transport(provider)
+    client = Mock()
+    monkeypatch.setattr(pr_hosts, "HTTPSConnection", client)
+    monkeypatch.setenv(variable, "synthetic-secret")
+    response = client.return_value.getresponse.return_value
+    response.status = 302
+    response.read.return_value = b'{"id":42}'
+    response.getheader.return_value = None
+    api = pr_hosts.transport(provider)
+    with pytest.raises(ValueError, match="302") as err:
+        api("GET", "/test")
+    assert "synthetic-secret" not in str(err.value)
+    client.assert_called_once_with(hostname, timeout=30)
+    client.return_value.close.assert_called_once()
+    response.status = 200
+    assert api("PATCH", "/test", {"content": "exemplo"}) == {"id": 42}
+    method, path, body, headers = client.return_value.request.call_args.args
+    assert method == "PATCH" and path == "/test" and json.loads(body) == {"content": "exemplo"}
+    assert headers["Authorization"].startswith(scheme)
+    response.getheader.return_value = "more"
+    with pytest.raises(ValueError, match="incompleta"):
+        api("GET", "/test")
+
+
+def test_no_edit_when_sanitized(remote):
+    item = ITEM | {"evidence": "password=demo123"}
+    sync(remote, report(item))
+    assert "demo123" not in str(remote.writes)
+    sync(remote, report(item))
+    assert len(remote.writes) == 1

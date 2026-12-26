@@ -1,8 +1,17 @@
 # O que foi testado e o que não foi
 
+## Comentários por achado
+
+O [PR 47 do kit](https://github.com/LucioFlavioRosa/kit_engfenharia/pull/47) recebeu um
+[comentário sintético na linha 36](https://github.com/LucioFlavioRosa/kit_engfenharia/pull/47#discussion_r5060353113).
+A repetição da publicação retornou `unchanged`. O comando coletou os quatro campos da
+[resposta simulada](https://github.com/LucioFlavioRosa/kit_engfenharia/pull/47#discussion_r5060354165).
+O teste utilizou uma conta de usuário. A integração com comentários do Azure DevOps
+tem [testes simulados](comentarios-pr.md#validação) e aguarda um PR real.
+
 ## Testado localmente
 
-A suíte de regressão (414 cenários, em `gates/tests/`):
+A suíte de regressão fica em `gates/tests/`.
 
 - **Módulo Python:** PR limpo passa; cada violação é acusada pelo gate certo e só por ele;
   problema antigo em arquivo tocado não bloqueia.

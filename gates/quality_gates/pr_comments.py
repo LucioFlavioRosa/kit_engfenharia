@@ -109,6 +109,23 @@ def index(host):
     return result
 
 
+def match_content(item, existing) -> Thread | None:
+    key = signature(item)
+    same_line = [
+        (t, content) for t, content in existing.values() if (t.file, t.line) == (item.file, item.line)
+    ]
+    matches = [t for t, content in same_line if content == key]
+    if len(matches) > 1:
+        raise ValueError("Vínculo ambíguo. Use --link.")
+    if matches:
+        return matches[0]
+    if same_line:
+        raise ValueError("Há outra conversa nessa linha. Use --link NOVO=ANTIGO ou NOVO=+.")
+    if any(content == key and t.file == item.file and t.line is None for t, content in existing.values()):
+        raise ValueError("Conversa desatualizada. Verifique a linha antes de usar NOVO=+.")
+    return None
+
+
 def locate(item, existing, links) -> Thread | None:
     key = digest(item.finding_id)
     if key in existing:
@@ -121,21 +138,7 @@ def locate(item, existing, links) -> Thread | None:
             raise ValueError("Vínculo desconhecido.")
         thread = existing[old][0]
     else:
-        matches = [
-            t
-            for t, content in existing.values()
-            if content == signature(item) and (t.file, t.line) == (item.file, item.line)
-        ]
-        if len(matches) > 1:
-            raise ValueError("Vínculo ambíguo. Use --link.")
-        if not matches and any(
-            content == signature(item) and t.file == item.file and t.line is None
-            for t, content in existing.values()
-        ):
-            raise ValueError("Conversa desatualizada. Verifique a linha antes de usar NOVO=+.")
-        if not matches and any((t.file, t.line) == (item.file, item.line) for t, _ in existing.values()):
-            raise ValueError("Há outra conversa nessa linha. Use --link NOVO=ANTIGO ou NOVO=+.")
-        thread = matches[0] if matches else None
+        thread = match_content(item, existing)
     if thread and (thread.file, thread.line) != (item.file, item.line):
         raise ValueError("A plataforma não acompanha mais a localização do achado.")
     return thread
