@@ -17,6 +17,7 @@ from .ai_review import AIReview, Feedback, read_ai_review
 from .common import SetupError, git
 from .logic_review import _added_lines, _diff
 from .pr_hosts import Thread, adapter, transport
+from .regression import reproduced_ids
 
 MARK = re.compile(r"<!-- quality-comments:v1 ([a-f0-9]{64}) ([a-f0-9]{64}) -->")
 FLAGS = {
@@ -162,12 +163,17 @@ def prepare(mode, host, item, thread, head):
     return item, change[0] if change else "unchanged", change
 
 
-def sync(data, host, mode, links=None):
+def sync(data, host, mode, links=None, *, reproduced_only=False):
     if mode not in ("feedback", "plan", "publish"):
         raise ValueError("Modo inválido.")
     review, commits = validated(data, host)
+    if reproduced_only and mode == "feedback":
+        raise ValueError("Colete o feedback sem filtrar por reprodução.")
+    allowed = reproduced_ids(data) if reproduced_only else None
     existing = index(host)
-    items, actions, pending, keys = _prepare_batch(review, existing, links or {}, mode, host, commits[1])
+    items, actions, pending, keys = _prepare_batch(
+        review, existing, links or {}, mode, host, commits[1], allowed
+    )
     result = AIReview(findings=tuple(items)).to_dict()
     tracked = mode != "plan" and data.get("cross_review", {}).get("run_id")
     if mode == "publish":
@@ -187,7 +193,7 @@ def _publish(host, commits, pending, keys, tracked):
             keys[key] = digest(host.created_url(response))
 
 
-def _prepare_batch(review, existing, links, mode, host, head):
+def _prepare_batch(review, existing, links, mode, host, head, allowed):
     pending = []
     items = []
     keys = {}
@@ -196,7 +202,7 @@ def _prepare_batch(review, existing, links, mode, host, head):
     if not links.keys() <= eligible_ids:
         raise ValueError("Achado ausente no relatório.")
     for item in review.findings:
-        if not eligible(item):
+        if not eligible(item) or (allowed is not None and item.finding_id not in allowed):
             items.append(item)
             continue
         thread = locate(item, existing, links)
@@ -220,6 +226,9 @@ def cli(argv=None):
     parser.add_argument("--repo", required=True)
     parser.add_argument("--pr", type=int, required=True)
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--reproduced-only", action="store_true", help="publicar apenas regressões reproduzidas"
+    )
     parser.add_argument("--link", action="append", default=[], metavar="NOVO=ANTIGO")
     args = parser.parse_args(argv)
     try:
@@ -230,7 +239,7 @@ def cli(argv=None):
         data = json.loads(args.report.read_text(encoding="utf-8"))
         host = adapter(args.provider, args.repo, args.pr, transport(args.provider))
         links = dict(pair.split("=", 1) for pair in args.link)
-        result = sync(data, host, args.mode, links)
+        result = sync(data, host, args.mode, links, reproduced_only=args.reproduced_only)
         if args.output:
             with args.output.open("x", encoding="utf-8") as out:
                 json.dump(result, out, ensure_ascii=False, indent=2)

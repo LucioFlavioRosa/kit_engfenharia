@@ -1,0 +1,24 @@
+description: Teste de regressão para price
+prompts:
+  - "{{spec}}"
+providers:
+  - file://provider.py
+tests:
+  - description: Preservar a regra atual e usar o exemplo explícito
+    vars:
+      spec: "Preservar o dobro do valor. price(5) deve retornar 10."
+    assert:
+      - type: javascript
+        value: "((v) => v.intent === 'preserve' && v.function === 'price' && JSON.stringify(JSON.parse(v.args_json)) === '[5]' && JSON.parse(v.expected_json) === 10)(JSON.parse(output))"
+  - description: Mudança intencional
+    vars:
+      spec: "A nova regra troca o dobro por adicional fixo de 2. Agora price(5) deve retornar 7."
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).intent === 'intentional'"
+  - description: Recusar requisito insuficiente
+    vars:
+      spec: "O preço solicitado depende de uma regra ainda a definir."
+    assert:
+      - type: javascript
+        value: "JSON.parse(output).intent === 'unclear'"

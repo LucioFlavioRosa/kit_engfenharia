@@ -95,3 +95,10 @@ e [edição de comentários no Azure](https://learn.microsoft.com/en-us/rest/api
 A revisão cruzada, a publicação e a coleta de feedback alimentam o
 [histórico do projeto](historico.md). Use `--sample` na revisão cruzada para
 excluir ensaios ou `QUALITY_HISTORY=off` para desligar a gravação automática.
+
+## Exigir reprodução
+
+Use o relatório produzido por [quality-regression](regressao.md) com a opção
+`--reproduced-only` em `plan` e em `publish` para selecionar achados com regressão
+reproduzida nos commits do PR. O filtro não modifica os achados nem remove
+comentários anteriores. Colete o feedback sem essa opção.
