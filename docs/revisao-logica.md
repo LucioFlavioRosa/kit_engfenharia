@@ -36,6 +36,9 @@ contexto, e até 1.024 tokens de resposta. Uma remoção pura ou mudança binár
   O identificador deriva dos campos do achado e muda se a redação mudar.
   `logic_audit.check` registra o exemplo analisado pelo revisor.
   `logic_audit.decisions` associa a cada `finding_id` uma decisão e sua justificativa.
+- Uma repetição tem decisão `skipped` e aponta em `duplicate_of` para a ocorrência
+  mantida. O agrupamento e a comparação de resultados JSON seguem as mesmas
+  [regras da revisão cruzada](revisao-cruzada.md#escolha-do-avaliador).
 - `confirmed` indica uma regressão apontada pelos dois revisores. `rejected` indica que o avaliador
   contestou o achado. `inconclusive` sinaliza que falta evidência para decidir.
 - `judge_decision` e `judge_reason` preservam o parecer sanitizado. A decisão final passa

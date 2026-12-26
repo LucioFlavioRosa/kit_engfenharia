@@ -60,14 +60,21 @@ sem linhas adicionadas exigem outra verificação. Use nomes de saída novos.
 1. Sem candidatos, nenhuma chamada adicional. Uma divergência explícita em
    `--dispute src/cart.py:42` tem prioridade na linha correspondente. A opção é repetível.
    Posições sem candidato ficam em `unmatched_disputes` para revisão humana.
-2. Quando o revisor indica que o gate cobriu o problema, o kit confere arquivo, linha
-   e regra antes de dispensar o Judge. Mantenha a correção exigida pelo gate.
-3. Achados baixos e sugestões ou convenções médias seguem sem Judge. Para defeitos
-   funcionais médios, dúvidas relevantes, acesso, contratos, achados altos e críticos,
-   o avaliador recebe uma hipótese por vez.
+2. O kit agrupa ocorrências com mesmo arquivo, linha, categoria e evidência, ignorando
+   apenas espaços nas extremidades do texto. A comparação precede o mascaramento de dados.
+   Mantém a maior gravidade e, em empate, a primeira ocorrência. Paráfrases, categorias
+   distintas e diferenças internas permanecem separadas.
+3. Críticos e categorias de segurança e contrato seguem para o Judge mesmo com indicação
+   de gate. Nos demais casos, a dispensa por gate exige coincidência de arquivo, linha e
+   regra. Achados baixos e sugestões ou convenções médias também dispensam o Judge.
+   Se uma ocorrência requer avaliação, o grupo inteiro recebe um único parecer.
+   Com o Judge desativado, a seleção fica registrada e nenhum parecer é solicitado.
 4. Uma confirmação com resultado diferente do esperado dispara uma simulação adicional
-   sem a hipótese. Divergência nessa etapa gera decisão inconclusiva. A simulação é uma
-   previsão do modelo. Confira a evidência antes de corrigir.
+   sem a hipótese. Divergência nessa etapa gera decisão inconclusiva. Para resultados JSON
+   válidos sem chaves repetidas, o kit ignora formatação e ordem de chaves de objetos.
+   Preserva a ordem de listas, espaços em strings, tipos e grafia numérica. Outros textos
+   continuam sujeitos à comparação literal após limpeza. A simulação é uma previsão
+   do modelo. Confira a evidência antes de corrigir.
 
 ## Ler a cópia
 
@@ -75,7 +82,9 @@ O relatório original, os resultados dos gates e o `exit_code` dos gates são pr
 A seção `cross_review` contém a política aplicada, os candidatos originais e as decisões.
 `calls` registra papel, provedor, modelo informado ou observado, duração em ms, status e uso
 de tokens por chamada quando disponível. Valor nulo significa informação indisponível.
-`counts` resume os candidatos, as dispensas e os resultados. Não há benchmark nesse fluxo.
+`counts` resume os candidatos, as dispensas e os resultados. Cada ocorrência tem ID próprio.
+A decisão `skipped` com rota `duplicate` aponta para o ID mantido em `duplicate_of`.
+A versão da política fica em `filter_version`. Não há benchmark nesse fluxo.
 
 | Status | Saída do comando | Interpretação |
 |---|---|---|

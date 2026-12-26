@@ -221,3 +221,41 @@ def test_missing_diff_or_malformed_response():
         review("", SPEC, reviewer=model(), judge=Mock())
     with pytest.raises(ValueError):
         review(DIFF, SPEC, reviewer=Mock(return_value={}), judge=Mock())
+
+
+@pytest.mark.parametrize("actual,probe,equal", [
+    ("[3,4]", "[3, 4]", True),
+    ('{"a":[1],"b":false}', '{"b": false,"a":[1]}', True),
+    ('"false"', 'false', False),
+    ('[true]', '[1]', False),
+    ('[1]', '[1.0]', False),
+    ('["a b"]', '["ab"]', False),
+    ('[1,2]', '[2,1]', False),
+    ('{"a":0,"a":1}', '{"a":1}', False),
+    ('[1.00000000000000001]', '[1.0]', False),
+    ('not json', 'not  json', False),
+])
+def test_blind_result_comparison(actual, probe, equal):
+    vote = {"decision": "confirmed", "expected": "other", "actual": actual, "reason": "defeito"}
+    judge = Mock(side_effect=[vote, {"actual": probe, "reason": "resultado"}])
+    result = review(DIFF, SPEC, reviewer=model(BUG), judge=judge)
+    assert bool(result.confirmed.findings) == equal
+
+
+def test_format_alone_is_not_a_defect():
+    vote = {"decision": "confirmed", "expected": "[3, 4]", "actual": "[3,4]", "reason": "espaços"}
+    judge = Mock(return_value=vote)
+    result = review(DIFF, SPEC, reviewer=model(BUG), judge=judge)
+    assert result.decisions[0].decision == "inconclusive"
+    assert judge.call_count == 1
+
+
+def test_logic_duplicates_judged_once():
+    judge = Mock(side_effect=[
+        {"decision": "confirmed", "expected": "true", "actual": "false", "reason": "limite"},
+        {"actual": "false", "reason": "limite"},
+    ])
+    result = review(DIFF, SPEC, reviewer=model(BUG, BUG), judge=judge)
+    assert judge.call_count == 2
+    assert result.decisions[1].duplicate_of == result.confirmed.findings[0].finding_id
+    assert result.decisions[1].decision == "skipped"

@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "kit_version": "0.7.14",
+  "filter_version": 1,
+  "source": "live",
+  "dataset": "7ea39cbbf0b0157c7b924bb68ab1a1033eca01fe8867c7ad0a928d5472affd0d",
+  "split": "holdout",
+  "prompts": {
+    "reviewer": "50735e7134e74012db14509223b750dffad701a885889a3613dbc7294b0c97c9",
+    "judge": "1d16a18fb49d55bf96da5e3142a17ae9ef22ee05541c8106a970167094355610",
+    "probe": "5323f342812b44f3d78e8c03d928558ec0eaed46a199dcac08c7ba546413b859"
+  },
+  "reviewer": {
+    "provider": "codex",
+    "model": "gpt-6.3-astra"
+  },
+  "judge": {
+    "provider": "codex",
+    "model": "gpt-6.3-astra"
+  },
+  "runs": [
+    {
+      "id": "filter-1",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 7546,
+          "tokens": {
+            "input_tokens": 9478,
+            "output_tokens": 151,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-c4d13c8702d0bbb13d47b339",
+          "duration_ms": 5166,
+          "tokens": {
+            "input_tokens": 9488,
+            "output_tokens": 63,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-c4d13c8702d0bbb13d47b339",
+          "duration_ms": 5400,
+          "tokens": {
+            "input_tokens": 9269,
+            "output_tokens": 45,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-c4d13c8702d0bbb13d47b339",
+          "reviewer": "codex",
+          "category": "functional",
+          "severity": "high",
+          "evidence": "A troca de `and` por `or` permite o envio quando apenas uma condição é satisfeita. `enviar(True, False)` retorna `True` em vez de `False`, permitindo envio sem estoque. `enviar(False, True)` também retorna `True`, permitindo envio sem pagamento.",
+          "file": "order.py",
+          "line": 2,
+          "decision": "confirmed",
+          "reason": "Para pago=True e estoque=False, NEW avalia True or False e retorna True. A especificação exige False. A versão anterior retornava False, portanto NEW introduziu a violação.",
+          "expected": "False",
+          "actual": "True",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para pago=True e estoque=False, NEW avalia True or False e retorna True. A especificação exige False. A versão anterior retornava False, portanto NEW introduziu a violação.",
+          "probe_actual": "True",
+          "probe_reason": "True or False = True",
+          "duplicate_of": null,
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "filter-2",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 11212,
+          "tokens": {
+            "input_tokens": 9487,
+            "output_tokens": 115,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-78097d2d5f29b366aca949a3",
+          "duration_ms": 5321,
+          "tokens": {
+            "input_tokens": 9479,
+            "output_tokens": 69,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-78097d2d5f29b366aca949a3",
+          "duration_ms": 4441,
+          "tokens": {
+            "input_tokens": 9276,
+            "output_tokens": 45,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-78097d2d5f29b366aca949a3",
+          "reviewer": "codex",
+          "category": "functional",
+          "severity": "high",
+          "evidence": "A alteração soma o desconto ao preço em vez de subtraí-lo. Para 750 e 125, retorna 875 em vez de 625 centavos, causando cobrança acima do valor correto.",
+          "file": "tax.ts",
+          "line": 2,
+          "decision": "confirmed",
+          "reason": "Para 750 e 125, NEW calcula 750 + 125 = 875, mas a especificação exige 625. A implementação anterior retornava 625, comprovando que NEW introduziu a violação.",
+          "expected": "625",
+          "actual": "875",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para 750 e 125, NEW calcula 750 + 125 = 875, mas a especificação exige 625. A implementação anterior retornava 625, comprovando que NEW introduziu a violação.",
+          "probe_actual": "875",
+          "probe_reason": "750 + 125 = 875",
+          "duplicate_of": null,
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "filter-3",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 6308,
+          "tokens": {
+            "input_tokens": 9491,
+            "output_tokens": 99,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": []
+    },
+    {
+      "id": "filter-4",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 7606,
+          "tokens": {
+            "input_tokens": 9491,
+            "output_tokens": 89,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": []
+    }
+  ]
+}

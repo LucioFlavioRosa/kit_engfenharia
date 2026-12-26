@@ -313,3 +313,51 @@ def test_secret_is_removed_from_review_and_judge_input(inputs, monkeypatch):
     )
     assert status == 0 and "secret-demo" not in json.dumps(data)
     assert "secret-demo" not in str(calls.call_args_list[1].args[2])
+
+
+def test_duplicate_occurrences_preserve_critical_and_audit(inputs, monkeypatch):
+    critical = BUG | {"severity": "critical", "gate_rule": "F401"}
+    rows = [BUG, BUG, critical, BUG | {"evidence": " 100 perdeu o desconto "}]
+    status, data, calls = simulate(inputs, monkeypatch, answer(*rows), VOTE, PROBE)
+    assert status == 0 and calls.call_count == 3
+    audit = data["cross_review"]
+    ids = [f["finding_id"] for f in audit["original"]["findings"]]
+    assert len(set(ids)) == 4
+    assert audit["counts"]["skipped"] == 3
+    assert [d.get("duplicate_of") for d in audit["decisions"]] == [ids[2], ids[2], None, ids[2]]
+    (kept,) = read_ai_review(data).findings
+    assert kept.severity == "critical" and kept.finding_id == ids[2]
+
+
+@pytest.mark.parametrize("kind", ["security", "contract"])
+def test_sensitive_categories_even_when_low(inputs, monkeypatch, kind):
+    row = BUG | {"severity": "low", "kind": kind, "gate_rule": "F401"}
+    status, data, _ = simulate(inputs, monkeypatch, answer(row), VOTE, PROBE)
+    assert status == 0 and read_ai_review(data).findings
+
+
+def test_distinct_issues_on_same_line(inputs, monkeypatch):
+    rows = [BUG, BUG | {"kind": "contract"}, BUG | {"evidence": "100 perdeu  o desconto"}]
+    status, data, _ = simulate(inputs, monkeypatch, answer(*rows), *([VOTE, PROBE] * 3))
+    assert status == 0 and len(read_ai_review(data).findings) == 3
+
+
+def test_disputed_duplicate_keeps_one_judgment(inputs, monkeypatch):
+    low = BUG | {"severity": "low"}
+    status, data, _ = simulate(inputs, monkeypatch, answer(low, low), VOTE, PROBE, disputes=("cart.py:1",))
+    assert status == 0
+    assert [d["route"] for d in data["cross_review"]["decisions"]] == ["disputed", "duplicate"]
+
+
+def test_gate_on_more_severe_copy_keeps_judgment(inputs, monkeypatch):
+    rows = [BUG | {"severity": "medium"}, BUG | {"gate_rule": "F401"}]
+    status, data, calls = simulate(inputs, monkeypatch, answer(*rows), VOTE, PROBE)
+    assert status == 0 and calls.call_count == 3
+    assert read_ai_review(data).findings[0].severity == "high"
+
+
+def test_redaction_does_not_merge_different_evidence(inputs, monkeypatch):
+    rows = [BUG | {"evidence": f"password={value}"} for value in ("demo123", "demo234")]
+    status, data, _ = simulate(inputs, monkeypatch, answer(*rows), *([VOTE, PROBE] * 2))
+    assert status == 0 and len(read_ai_review(data).findings) == 2
+    assert "demo123" not in str(data) and "demo234" not in str(data)

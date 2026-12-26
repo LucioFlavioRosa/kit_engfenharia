@@ -124,6 +124,7 @@ def collect(
     record = {
         "schema_version": 1,
         "kit_version": VERSION,
+        "filter_version": cross_review.POLICY_VERSION,
         "source": "live",
         "dataset": digest(cases),
         "split": cases[0]["split"],
@@ -134,8 +135,8 @@ def collect(
     previous = {}
     if resume:
         saved = replay(resume, cases)
-        if any(saved[key] != value for key, value in record.items()):
-            raise ValueError("A retomada exige os mesmos modelos, kit, prompts e casos.")
+        if any(saved.get(key) != value for key, value in record.items()):
+            raise ValueError("A retomada exige os mesmos modelos, kit, filtros, prompts e casos.")
         summarize(cases, saved["runs"])
         previous = {row["id"]: row for row in saved["runs"]}
     rows = []
@@ -251,6 +252,7 @@ def _display(report: dict) -> None:
             )
             print(f"{category:14} {stage:14} {nums}              {pct}")
     print("Decisões:", json.dumps(summary["decisions"], ensure_ascii=False))
+    print("Rotas:", json.dumps(summary["routes"], ensure_ascii=False))
     print("Mediana (ms):", summary["median_case_ms"])
     for role, usage in summary["usage"].items():
         print(

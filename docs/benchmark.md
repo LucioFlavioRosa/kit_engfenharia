@@ -55,7 +55,7 @@ observado em chamadas que falharam continua contado. Falta de uso informado apar
 
 Para repetir apenas os casos incompletos de uma captura, repita o comando ao vivo com
 `--resume /tmp/candidata.json` e outro caminho em `--output`. A retomada exige a mesma
-versão declarada do kit, os mesmos modelos, prompts e gabarito. Ela mantém as tentativas
+versão declarada do kit e dos filtros, os mesmos modelos, prompts e gabarito. Ela mantém as tentativas
 anteriores em `attempts`. O uso agregado inclui essas tentativas. A mediana considera
 apenas a última tentativa de cada caso concluído.
 
@@ -76,13 +76,47 @@ e quatro mudanças corretas. A coleta repetiu apenas o caso 28 após um timeout 
 No caso 28 a lista esperada era `[2,3,4]`. O Judge identificou o retorno incorreto
 `[3,4]` e a simulação produziu `[3, 4]`. A comparação textual da etapa 3 considerou os
 espaços uma divergência. O resultado final foi inconclusivo e o defeito ficou de fora.
-A captura mantém esse resultado. Antes de mudar o filtro, crie um caso de regressão
-separado e confira que tipos diferentes continuam distintos.
+A captura mantém esse resultado. O teste de regressão abaixo aplica a nova comparação
+sem modificar a captura original.
 
 A amostra pequena, sintética e com um único modelo serve de referência de regressão.
 Todos os candidatos foram encaminhados. O efeito da seleção sobre casos de baixo valor
 precisa de uma amostra mais diversa. Para a próxima avaliação inédita, reserve novos casos
 antes de ajustar prompts ou regras usando os resultados publicados.
+
+## Validação dos filtros da etapa 5
+
+Na raiz do kit com os gates instalados, execute os testes de regressão e consulte
+a captura independente dos quatro casos novos.
+
+```bash
+python -m pytest -q gates/tests/test_review_filters.py
+quality-benchmark run --cases benchmarks/filter_cases.json --replay benchmarks/filter_reference.json
+```
+
+| Avaliação | Acertos finais | Alertas indevidos finais | Críticos detectados |
+|---|---:|---:|---:|
+| Captura original da etapa 4 | 7/8 | 0 | 4/4 |
+| Mesmas respostas reprocessadas pelos filtros | 8/8 | 0 | 4/4 |
+| Reprocessamento com 24 alertas artificiais adicionais | 8/8 | 0 | 4/4 |
+| Nova execução do Codex em quatro casos independentes | 2/2 | 0 | 2/2 |
+
+O teste reconstrói as respostas do revisor, Judge e simulação a partir dos 12 casos
+originais. O caso 28 passa a ser confirmado. A precisão se mantém em 100%, o recall
+passa de 87,5% para 100% e o F1 de 93,3% para 100% nessa amostra já conhecida.
+O comando padrão continua reproduzindo a medição histórica de 7 acertos.
+
+No ensaio com ruído, dos 32 candidatos, a deduplicação removeu oito cópias e a
+triagem já existente dispensou oito sugestões médias e oito convenções baixas.
+Restaram oito avaliações. As rotas ficam em `summary.routes`. Esse ensaio mede
+o comportamento dos filtros sob condições controladas. A frequência de duplicatas
+em PRs reais e a economia de tokens permanecem desconhecidas.
+
+A nova captura usa Codex em sessões independentes nos dois papéis com o modelo
+solicitado `gpt-6.3-astra`. Inclui dois defeitos críticos pelo gabarito e duas mudanças
+corretas, sem reutilizar o caso 28. Mantenha essa amostra separada da anterior.
+As capturas anteriores à versão dos filtros continuam legíveis, mas não podem
+ser retomadas com outra política.
 
 ## Casos e gabarito
 
