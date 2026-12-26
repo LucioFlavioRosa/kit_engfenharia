@@ -151,14 +151,14 @@ def _evaluate(
     answer: dict,
     gates: list,
     disputes: tuple[str, ...],
-    policy: Policy,
+    judge_client: CLI | None,
     has_spec: bool,
 ) -> AIReview:
-    judge = Tracked(policy.client(audit["author"]), audit["calls"], "judge")
+    judge = Tracked(judge_client, audit["calls"], "judge") if judge_client else None
     confirmed = []
     for item, row in zip(original.findings, answer["findings"], strict=True):
         route = _route(item, row["gate_rule"], gates, disputes)
-        if route in ("judge", "disputed") and policy.judge:
+        if route in ("judge", "disputed") and judge is not None:
             judge.finding_id = item.finding_id
             vote = _judge(judge, context, item, has_spec)
             entry = asdict(vote)
@@ -179,12 +179,21 @@ def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple
     if data.get("worktree_dirty") is not False or data.get("error") is not None:
         raise ValueError("Relatório não reproduzível.")
     diff = _diff(data.get("base_sha"), data.get("head_sha"))
+    result = review_diff(diff, spec, audit, policy.client(audit["reviewer"]),
+                         policy.client(audit["author"]) if policy.judge else None,
+                         gates=_diagnostics(data), disputes=disputes)
+    data["ai_review"] = result.to_dict()
+    audit["status"] = "completed"
+
+
+def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_client: CLI | None,
+                *, gates: list[dict], disputes: tuple[str, ...] = ()) -> AIReview:
+    """Executa a mesma revisão nos commits reais e nos cenários do benchmark."""
     added = _added_lines(sanitize(diff))
     if not added:
         raise ValueError("Sem linhas adicionadas.")
     context = change_context(diff, spec)
-    gates = _diagnostics(data)
-    reviewer = Tracked(policy.client(audit["reviewer"]), audit["calls"], "reviewer")
+    reviewer = Tracked(reviewer_client, audit["calls"], "reviewer")
     answer = reviewer(PROMPT, {**context, "added_lines": added, "gates": gates}, SCHEMA)
     audit["check"] = _text(answer["check"])
     original = _parse(answer, added, audit["reviewer"])
@@ -192,9 +201,7 @@ def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple
     audit["unmatched_disputes"] = [sanitize(loc) for loc in disputes if loc not in seen]
     audit["original"] = original.to_dict()
     audit["counts"]["candidates"] = len(original.findings)
-    result = _evaluate(audit, context, original, answer, gates, disputes, policy, bool(spec.strip()))
-    data["ai_review"] = result.to_dict()
-    audit["status"] = "completed"
+    return _evaluate(audit, context, original, answer, gates, disputes, judge_client, bool(spec.strip()))
 
 
 def _load(path: Path, output: Path, author: str, risk: str, disputes: tuple[str, ...]) -> dict:

@@ -42,6 +42,10 @@ A [revisão cruzada entre Claude Code e Codex](docs/revisao-cruzada.md) escolhe 
 e consulta o avaliador apenas para achados selecionados.
 O comando `quality-gates` continua executando somente os gates configurados.
 
+Para conferir a qualidade dos revisores, execute `quality-benchmark run` na raiz do clone do kit.
+O [benchmark](docs/benchmark.md) reproduz a referência gravada sem consultar modelos.
+A avaliação ao vivo exige `--live` e fica fora dos PRs dos projetos consumidores.
+
 ## Os gates
 
 | Gate | Onde | O que pega | Resultado |

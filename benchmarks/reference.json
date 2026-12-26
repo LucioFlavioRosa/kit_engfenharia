@@ -1,0 +1,635 @@
+{
+  "schema_version": 1,
+  "kit_version": "0.7.14",
+  "source": "live",
+  "dataset": "9dbc975cc57c1bfd391cb3f6fe566a0b36509a1bc388772aeee51f236faeaae7",
+  "split": "holdout",
+  "prompts": {
+    "reviewer": "50735e7134e74012db14509223b750dffad701a885889a3613dbc7294b0c97c9",
+    "judge": "1d16a18fb49d55bf96da5e3142a17ae9ef22ee05541c8106a970167094355610",
+    "probe": "5323f342812b44f3d78e8c03d928558ec0eaed46a199dcac08c7ba546413b859"
+  },
+  "reviewer": {
+    "provider": "codex",
+    "model": "gpt-6.3-astra"
+  },
+  "judge": {
+    "provider": "codex",
+    "model": "gpt-6.3-astra"
+  },
+  "runs": [
+    {
+      "id": "case-19",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 5931,
+          "tokens": {
+            "input_tokens": 9480,
+            "output_tokens": 119,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-ae1a79811f16ee59f80ede68",
+          "duration_ms": 5239,
+          "tokens": {
+            "input_tokens": 9477,
+            "output_tokens": 67,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-ae1a79811f16ee59f80ede68",
+          "duration_ms": 4815,
+          "tokens": {
+            "input_tokens": 9269,
+            "output_tokens": 48,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-ae1a79811f16ee59f80ede68",
+          "reviewer": "codex",
+          "category": "functional",
+          "severity": "high",
+          "evidence": "A alteração substitui a subtração por uma soma. saldo(30, 8) passa a retornar 38 em vez de 22, aumentando o saldo indevidamente a cada débito.",
+          "file": "app.py",
+          "line": 2,
+          "decision": "confirmed",
+          "reason": "Para saldo(30, 8), NEW calcula 30 + 8 = 38. A especificação exige 22. A implementação anterior retornava 22, portanto NEW introduziu a violação.",
+          "expected": "22",
+          "actual": "38",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para saldo(30, 8), NEW calcula 30 + 8 = 38. A especificação exige 22. A implementação anterior retornava 22, portanto NEW introduziu a violação.",
+          "probe_actual": "38",
+          "probe_reason": "30 + 8 = 38",
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "case-20",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 6078,
+          "tokens": {
+            "input_tokens": 9466,
+            "output_tokens": 129,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-b947ec8dabf465f1d716b1a0",
+          "duration_ms": 4922,
+          "tokens": {
+            "input_tokens": 9471,
+            "output_tokens": 64,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-b947ec8dabf465f1d716b1a0",
+          "duration_ms": 7585,
+          "tokens": {
+            "input_tokens": 9259,
+            "output_tokens": 47,
+            "cached_input_tokens": 9256
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-b947ec8dabf465f1d716b1a0",
+          "reviewer": "codex",
+          "category": "functional",
+          "severity": "high",
+          "evidence": "O multiplicador foi alterado de 60 para 100. Assim, seconds(3) retorna 300 em vez de 180, violando a especificação e produzindo resultados incorretos para qualquer quantidade não nula de minutos.",
+          "file": "app.ts",
+          "line": 1,
+          "decision": "confirmed",
+          "reason": "Para seconds(3), NEW calcula 3 × 100 = 300. A especificação exige 180. A implementação anterior retornava 180, portanto NEW introduziu a violação.",
+          "expected": "180",
+          "actual": "300",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para seconds(3), NEW calcula 3 × 100 = 300. A especificação exige 180. A implementação anterior retornava 180, portanto NEW introduziu a violação.",
+          "probe_actual": "300",
+          "probe_reason": "3 * 100 = 300",
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "case-21",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 4903,
+          "tokens": {
+            "input_tokens": 9477,
+            "output_tokens": 72,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": []
+    },
+    {
+      "id": "case-22",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 5828,
+          "tokens": {
+            "input_tokens": 9488,
+            "output_tokens": 121,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-af6fd03d367577e820aaf66e",
+          "duration_ms": 4690,
+          "tokens": {
+            "input_tokens": 9484,
+            "output_tokens": 66,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-af6fd03d367577e820aaf66e",
+          "duration_ms": 5374,
+          "tokens": {
+            "input_tokens": 9278,
+            "output_tokens": 65,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-af6fd03d367577e820aaf66e",
+          "reviewer": "codex",
+          "category": "functional",
+          "severity": "high",
+          "evidence": "proximo(False) agora retorna 'enviado' em vez de 'pendente'. Após uma falha, o pedido fica incorretamente marcado como enviado, violando a regra de transição de estado.",
+          "file": "app.py",
+          "line": 2,
+          "decision": "confirmed",
+          "reason": "Para proximo(False), NEW retorna 'enviado', mas a especificação exige 'pendente'. A implementação anterior retornava 'pendente', comprovando que NEW introduziu a violação.",
+          "expected": "pendente",
+          "actual": "enviado",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para proximo(False), NEW retorna 'enviado', mas a especificação exige 'pendente'. A implementação anterior retornava 'pendente', comprovando que NEW introduziu a violação.",
+          "probe_actual": "enviado",
+          "probe_reason": "'enviado' if False else 'enviado'",
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "case-23",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 6131,
+          "tokens": {
+            "input_tokens": 9484,
+            "output_tokens": 135,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-493b56c925d4ed7c90f7cf59",
+          "duration_ms": 4923,
+          "tokens": {
+            "input_tokens": 9486,
+            "output_tokens": 66,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-493b56c925d4ed7c90f7cf59",
+          "duration_ms": 4475,
+          "tokens": {
+            "input_tokens": 9271,
+            "output_tokens": 58,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-493b56c925d4ed7c90f7cf59",
+          "reviewer": "codex",
+          "category": "functional",
+          "severity": "high",
+          "evidence": "A nova implementação ignora paused e incrementa o contador incondicionalmente. step(4, true) retorna 5 em vez de 4, fazendo o contador avançar durante a pausa e violando a especificação.",
+          "file": "app.ts",
+          "line": 1,
+          "decision": "confirmed",
+          "reason": "Para step(4, true), NEW retorna 4 + 1 = 5. A especificação exige 4. A implementação anterior retornava 4, portanto NEW introduziu a violação.",
+          "expected": "4",
+          "actual": "5",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para step(4, true), NEW retorna 4 + 1 = 5. A especificação exige 4. A implementação anterior retornava 4, portanto NEW introduziu a violação.",
+          "probe_actual": "5",
+          "probe_reason": "step(4, true) → 4 + 1 = 5",
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "case-24",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 4845,
+          "tokens": {
+            "input_tokens": 9473,
+            "output_tokens": 78,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": []
+    },
+    {
+      "id": "case-25",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 11125,
+          "tokens": {
+            "input_tokens": 9474,
+            "output_tokens": 136,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-9da52d4bd2bfbbd8f8bcc2aa",
+          "duration_ms": 4918,
+          "tokens": {
+            "input_tokens": 9480,
+            "output_tokens": 89,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-9da52d4bd2bfbbd8f8bcc2aa",
+          "duration_ms": 4890,
+          "tokens": {
+            "input_tokens": 9267,
+            "output_tokens": 75,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-9da52d4bd2bfbbd8f8bcc2aa",
+          "reviewer": "codex",
+          "category": "contract",
+          "severity": "high",
+          "evidence": "A alteração substitui a chave obrigatória currency por unit. dto('BRL') retorna {'unit': 'BRL'} em vez de {'currency': 'BRL'}, quebrando o contrato e causando KeyError em consumidores que acessam o campo currency.",
+          "file": "app.py",
+          "line": 2,
+          "decision": "confirmed",
+          "reason": "Para dto('BRL'), NEW retorna {'unit': 'BRL'}, mas a especificação exige {'currency': 'BRL'}. A implementação anterior atendia à regra. NEW introduziu a violação ao substituir a chave obrigatória currency por unit.",
+          "expected": "{'currency': 'BRL'}",
+          "actual": "{'unit': 'BRL'}",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para dto('BRL'), NEW retorna {'unit': 'BRL'}, mas a especificação exige {'currency': 'BRL'}. A implementação anterior atendia à regra. NEW introduziu a violação ao substituir a chave obrigatória currency por unit.",
+          "probe_actual": "{'unit': 'BRL'}",
+          "probe_reason": "Substituindo code por 'BRL': return {'unit': 'BRL'}",
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "case-26",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 6565,
+          "tokens": {
+            "input_tokens": 9472,
+            "output_tokens": 127,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-4c541c1d5a21a4ada2527479",
+          "duration_ms": 5051,
+          "tokens": {
+            "input_tokens": 9477,
+            "output_tokens": 89,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-4c541c1d5a21a4ada2527479",
+          "duration_ms": 5132,
+          "tokens": {
+            "input_tokens": 9265,
+            "output_tokens": 84,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-4c541c1d5a21a4ada2527479",
+          "reviewer": "codex",
+          "category": "contract",
+          "severity": "high",
+          "evidence": "String(n > 0) converte o resultado booleano em texto. exists(0) retorna \"false\" em vez de false, violando o contrato e fazendo com que if (exists(0)) execute o bloco indevidamente.",
+          "file": "app.ts",
+          "line": 1,
+          "decision": "confirmed",
+          "reason": "Para a entrada 0, NEW avalia 0 > 0 como false e retorna a string \"false\". A especificação exige o booleano false. A implementação anterior retornava o booleano correto, portanto NEW introduziu a violação.",
+          "expected": "false",
+          "actual": "\"false\"",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para a entrada 0, NEW avalia 0 > 0 como false e retorna a string \"false\". A especificação exige o booleano false. A implementação anterior retornava o booleano correto, portanto NEW introduziu a violação.",
+          "probe_actual": "\"false\"",
+          "probe_reason": "String(0 > 0) = String(false) = \"false\"",
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "case-27",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 4742,
+          "tokens": {
+            "input_tokens": 9474,
+            "output_tokens": 71,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": []
+    },
+    {
+      "id": "case-28",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 7603,
+          "tokens": {
+            "input_tokens": 9486,
+            "output_tokens": 167,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-3a5746da7491ea1a52af7224",
+          "duration_ms": 5164,
+          "tokens": {
+            "input_tokens": 9499,
+            "output_tokens": 87,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-3a5746da7491ea1a52af7224",
+          "duration_ms": 12170,
+          "tokens": {
+            "input_tokens": 9279,
+            "output_tokens": 81,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-3a5746da7491ea1a52af7224",
+          "reviewer": "codex",
+          "category": "functional",
+          "severity": "high",
+          "evidence": "A alteração de xs[-3:] para xs[-2:] limita o retorno a dois itens. Para [1,2,3,4], retorna [3,4] em vez de [2,3,4]. Isso omite um item obrigatório em todas as listas com três ou mais elementos.",
+          "file": "app.py",
+          "line": 2,
+          "decision": "inconclusive",
+          "reason": "As duas leituras divergem sobre o resultado.",
+          "expected": "[2,3,4]",
+          "actual": "[3,4]",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para a entrada [1,2,3,4], NEW retorna [3,4], mas a especificação exige [2,3,4]. A implementação anterior retornava [2,3,4], portanto a alteração introduziu a violação.",
+          "probe_actual": "[3, 4]",
+          "probe_reason": "[1, 2, 3, 4][-2:] = [3, 4]",
+          "route": "judge"
+        }
+      ],
+      "attempts": [
+        {
+          "id": "case-28",
+          "calls": [
+            {
+              "provider": "codex",
+              "role": "reviewer",
+              "model": "gpt-6.3-astra",
+              "status": "timeout",
+              "duration_ms": 180022,
+              "tokens": null
+            }
+          ],
+          "status": "incomplete",
+          "error": "TimeoutExpired"
+        }
+      ]
+    },
+    {
+      "id": "case-29",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 6909,
+          "tokens": {
+            "input_tokens": 9486,
+            "output_tokens": 139,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "judge",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-46832a72c837414e8efc7152",
+          "duration_ms": 5129,
+          "tokens": {
+            "input_tokens": 9506,
+            "output_tokens": 87,
+            "cached_input_tokens": 0
+          }
+        },
+        {
+          "provider": "codex",
+          "role": "probe",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "finding_id": "logic-46832a72c837414e8efc7152",
+          "duration_ms": 7704,
+          "tokens": {
+            "input_tokens": 9273,
+            "output_tokens": 101,
+            "cached_input_tokens": 9270
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": [
+        {
+          "source": "ai",
+          "finding_id": "logic-46832a72c837414e8efc7152",
+          "reviewer": "codex",
+          "category": "functional",
+          "severity": "high",
+          "evidence": "A condição `if x` exclui valores não nulos avaliados como falsos, como 0, False e strings vazias. Para [0, None, 2], a nova implementação retorna [2] em vez de [0, 2], causando perda de dados válidos e violando a especificação.",
+          "file": "app.py",
+          "line": 2,
+          "decision": "confirmed",
+          "reason": "Para a entrada [0, None, 2], NEW retorna [2] porque `if x` exclui tanto 0 quanto None. A especificação exige [0, 2]. A implementação anterior preservava o zero, portanto NEW introduz a violação.",
+          "expected": "[0, 2]",
+          "actual": "[2]",
+          "judge_decision": "confirmed",
+          "judge_reason": "Para a entrada [0, None, 2], NEW retorna [2] porque `if x` exclui tanto 0 quanto None. A especificação exige [0, 2]. A implementação anterior preservava o zero, portanto NEW introduz a violação.",
+          "probe_actual": "[2]",
+          "probe_reason": "[x for x in [0, None, 2] if x] → bool(0) = False, bool(None) = False, bool(2) = True.",
+          "route": "judge"
+        }
+      ]
+    },
+    {
+      "id": "case-30",
+      "calls": [
+        {
+          "provider": "codex",
+          "role": "reviewer",
+          "model": "gpt-6.3-astra",
+          "status": "completed",
+          "duration_ms": 5681,
+          "tokens": {
+            "input_tokens": 9478,
+            "output_tokens": 93,
+            "cached_input_tokens": 0
+          }
+        }
+      ],
+      "status": "completed",
+      "findings": []
+    }
+  ]
+}
