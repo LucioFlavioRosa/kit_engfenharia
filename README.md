@@ -37,7 +37,8 @@ quality-gates        # roda os gates localmente, comparando com origin/main
 ```
 
 Para ligar os gates no CI de um projeto, siga [a adoção](docs/adocao.md). Precisa de
-Python 3.11+ e Node.js.
+Python 3.11+ e Node.js. Para o [perfil de front](docs/modulo-front.md#arquitetura),
+use a linha 22 do Node.js para reproduzir o CI.
 
 Para revisão automatizada, `quality-gates --report-json <arquivo>` registra a revisão,
 os resultados e mudanças na política. O GitHub Actions e o Azure Pipelines publicam

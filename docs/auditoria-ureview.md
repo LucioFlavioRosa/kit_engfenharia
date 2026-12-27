@@ -5,7 +5,7 @@ de observação. Os gates continuam independentes e podem bloquear conforme a po
 de cada projeto. Um achado da IA orienta a revisão humana. Ainda falta medir quantos
 comentários ajudam de fato, quantos defeitos ficam de fora e quanto custa cada revisão.
 
-A [análise inicial](https://github.com/LucioFlavioRosa/kit_engfenharia/tree/8c132438)
+A análise do [código inicial](https://github.com/LucioFlavioRosa/kit_engfenharia/tree/8c132438)
 partiu de um kit com prevenção antes da escrita, gates incrementais e instruções
 para revisores. Agora há uma cadeia testável entre candidato, decisão, comentário,
 feedback e reprodução. A maior lacuna passou a ser a evidência de uso em projetos reais.
@@ -63,7 +63,9 @@ por desenvolvedores nesse PR.
 
 ### Atualização e reversão locais
 
-Usei Python 3.12 em um ambiente virtual descartável e Node 23.1.0 local.
+Usei Python 3.12 em um ambiente virtual descartável. A comparação inicial usou
+Node 23.1.0 e o ensaio com arquitetura usou Node 22.22.0, compatível com a
+[faixa do analisador](modulo-front.md#arquitetura).
 Construí wheels da tag e da candidata. Rodei `quality-gates --base HEAD^ --report-json <arquivo>`
 com o relatório fora do clone e a mesma configuração temporária em três momentos.
 O `pip check` passou em cada versão. Os dois projetos ainda não tinham política do kit.
@@ -88,6 +90,22 @@ e regras em `.dependency-cruiser.cjs`, respectivamente.
   testes aprovados e 15 pulados em 150 arquivos. A única linha mensurável do diff
   teve cobertura. O perfil completo então bloqueou só em arquitetura. Os dois cálculos
   usam denominadores diferentes. O front permaneceu restrito à cópia local.
+
+### Ensaio adicional com arquitetura
+
+Repeti os perfis com a candidata e Node 22 em cópias descartáveis. Defini uma
+regra por projeto para verificar se o perfil funciona quando há contrato. As regras
+servem apenas a este ensaio e precisam de revisão pelos responsáveis antes da adoção.
+
+| Perfil | Contrato temporário | Resultado |
+|---|---|---|
+| Python | `.importlinter` proíbe dependência de `app.dominio` para `app.api` | Um contrato respeitado. Saída 0 com a mesma suíte de 11 testes, docstrings opcionais desligadas e o limite de cobertura já descrito |
+| TypeScript | `.dependency-cruiser.cjs` proíbe dependências de `src/dominio` para `src/graficos` ou `src/componentes`, considerando os aliases de `tsconfig.app.json` | 396 módulos e 1.873 dependências analisados. Saída 0 com a suíte Vitest completa |
+
+A validação local da suíte do kit também identificou uma dependência indevida
+da configuração global do Git ao montar o teste de Git LFS. O cenário passou a
+isolar essa configuração para testar o atributo do ponteiro sintético. O ensaio
+não faz transferência de arquivos para um servidor LFS.
 
 ### GitHub de ponta a ponta
 

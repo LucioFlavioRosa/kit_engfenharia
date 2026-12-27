@@ -2,8 +2,8 @@
 
 ## Escolher a versão
 
-Os exemplos usam a linha estável `v0`. Para fixar o resultado da auditoria da
-linha estável use `v0.7.14`. A [candidata 1.0.0rc1](auditoria-ureview.md) é
+Os exemplos usam a linha estável `v0`. Para reproduzir o piloto com a
+versão estável auditada use `v0.7.14`. A [candidata 1.0.0rc1](auditoria-ureview.md) é
 distribuída no piloto pelos commits abaixo. O consumidor não precisa criar tags.
 A preparação de uma versão é tarefa dos [mantenedores do kit](contribuir.md#lançar-uma-versão-do-kit).
 
@@ -180,4 +180,4 @@ Esse `pip install` instala também o comando `anti-duplicacao`
 - A primeira linha da saída mostra a versão do kit e o módulo em uso.
 - Para atualizar depois de uma versão nova, repita o mesmo `pip install` (se o `pip`
   mantiver a versão antiga, acrescente `--upgrade --force-reinstall`).
-- Códigos de saída: `0` passou, `1` algum gate falhou, `2` ambiente incompleto.
+- Códigos de saída: `0` passou, `1` algum gate falhou, `2` ambiente incompleto ou erro de configuração.
