@@ -24,6 +24,7 @@ from .logic_review import (
 from .redaction import sanitize
 from .review_cli import CLI
 from .review_filters import POLICY_VERSION, duplicates, occurrences
+from .reviewers import selection
 
 OTHER = {"claude": "codex", "codex": "claude"}
 PROMPT = reviewers.GENERAL.prompt
@@ -40,6 +41,7 @@ class Policy:
     judge: bool = True
     semantic_dedup: str = "off"
     specialists: tuple[str, ...] = ()
+    auto_specialists: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if type(self.timeout) is not int or not 1 <= self.timeout <= 1800 or type(self.judge) is not bool:
@@ -47,6 +49,7 @@ class Policy:
         if self.semantic_dedup not in semantic_dedup.MODES:
             raise ValueError("semantic_dedup deve ser off, observe ou apply.")
         reviewers.REGISTRY.select(self.specialists)
+        reviewers.REGISTRY.select(self.auto_specialists)
         for value in (self.claude_model, self.codex_model):
             if value is not None and (
                 not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]*", value)
@@ -58,10 +61,11 @@ class Policy:
         """Lê apenas a tabela cross_review do TOML."""
         with path.open("rb") as source:
             options = tomllib.load(source).get("cross_review", {})
-        if "specialists" in options:
-            if not isinstance(options["specialists"], list):
-                raise ValueError("specialists deve ser uma lista de IDs.")
-            options["specialists"] = tuple(options["specialists"])
+        for key in ("specialists", "auto_specialists"):
+            if key in options:
+                if not isinstance(options[key], list):
+                    raise ValueError(f"{key} deve ser uma lista de IDs.")
+                options[key] = tuple(options[key])
         return cls(**options)
 
     def client(self, provider: str) -> CLI:
@@ -212,35 +216,42 @@ def _finish(audit: dict, original: AIReview, repeated: dict, confirmed: set, pro
     ))
 
 
-def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple[str, ...]) -> None:
+def _report_diff(data: dict) -> str:
     if data.get("worktree_dirty") is not False or data.get("error") is not None:
         raise ValueError("Relatório não reproduzível.")
-    diff = _diff(data.get("base_sha"), data.get("head_sha"))
+    return _diff(data.get("base_sha"), data.get("head_sha"))
+
+
+def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple[str, ...]) -> None:
+    diff = _report_diff(data)
     result = review_diff(diff, spec, audit, policy.client(audit["reviewer"]),
                          policy.client(audit["author"]) if policy.judge else None,
-                         gates=_diagnostics(data), disputes=disputes, specialists=policy.specialists)
+                         gates=_diagnostics(data), disputes=disputes, specialists=policy.specialists,
+                         auto_specialists=policy.auto_specialists)
     data["ai_review"] = result.to_dict()
     audit["status"] = "completed"
 
 
-def _module_audit(modules: tuple[reviewers.Reviewer, ...]) -> list[dict]:
-    return [
-        {"id": module.id, "version": module.version, "status": "not_run", "finding_ids": []}
-        for module in modules
+def _module_audit(audit: dict, choices: tuple[selection.Choice, ...]) -> None:
+    audit["selection"] = selection.summary(choices)
+    audit["reviewers"] = [
+        {**choice.describe(), "version": choice.module.version,
+         "status": "skipped" if choice.reason == "risk" else "not_run", "finding_ids": []}
+        for choice in choices
     ]
 
 
 def _collect(source: reviewers.ReviewInput, audit: dict, client: CLI,
-             specialists: tuple[str, ...]) -> tuple[AIReview, list[dict]]:
+             choices: tuple[selection.Choice, ...]) -> tuple[AIReview, list[dict]]:
     """Mantém a autoria de cada ocorrência e só libera o lote completo para o Judge."""
-    modules = reviewers.REGISTRY.select(specialists)
-    audit["reviewers"] = _module_audit(modules)
+    _module_audit(audit, choices)
     findings, rows, owners = [], [], []
     try:
-        for module, entry in zip(modules, audit["reviewers"], strict=True):
-            if reason := module.skip_reason(source):
-                entry.update(status="skipped", reason=reason)
+        for choice, entry in zip(choices, audit["reviewers"], strict=True):
+            if choice.reason:
+                entry["status"] = "skipped"
                 continue
+            module = choice.module
             entry["status"] = "incomplete"
             reviewer = Tracked(client, audit["calls"], "reviewer", reviewer_id=module.id)
             answer = reviewer(module.prompt, source.payload(module.inputs), module.schema)
@@ -260,10 +271,7 @@ def _collect(source: reviewers.ReviewInput, audit: dict, client: CLI,
     return original, rows
 
 
-def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_client: CLI | None,
-                *, gates: list[dict], disputes: tuple[str, ...] = (),
-                specialists: tuple[str, ...] = ()) -> AIReview:
-    """Executa a mesma revisão nos commits reais e nos cenários do benchmark."""
+def _inputs(diff: str, spec: str, gates: list[dict]) -> tuple[str, dict, reviewers.ReviewInput]:
     clean_diff = sanitize(diff)
     added = _added_lines(clean_diff)
     if not added:
@@ -273,14 +281,24 @@ def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_c
         previous=context["previous"], new=context["NEW"], spec=context["spec"], has_spec=bool(spec.strip()),
         added_lines=added, gates=gates,
     )
-    original, rows = _collect(source, audit, reviewer_client, specialists)
+    return clean_diff, context, source
+
+
+def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_client: CLI | None,
+                *, gates: list[dict], disputes: tuple[str, ...] = (),
+                specialists: tuple[str, ...] = (), auto_specialists: tuple[str, ...] = ()) -> AIReview:
+    """Executa a mesma revisão nos commits reais e nos cenários do benchmark."""
+    clean_diff, context, source = _inputs(diff, spec, gates)
+    choices = selection.plan(specialists, auto_specialists, critical=audit.get("risk") == "critical",
+                             source=source, diff=clean_diff)
+    original, rows = _collect(source, audit, reviewer_client, choices)
     seen = {f"{item.file}:{item.line}" for item in original.findings}
     audit["unmatched_disputes"] = [sanitize(loc) for loc in disputes if loc not in seen]
     return _evaluate(audit, context, original, rows, gates, disputes, judge_client, source.has_spec, clean_diff)
 
 
-def _load(path: Path, output: Path, author: str, risk: str, disputes: tuple[str, ...]) -> dict:
-    if output.exists():
+def _load(path: Path, output: Path | None, author: str, risk: str, disputes: tuple[str, ...]) -> dict:
+    if output is not None and output.exists():
         raise FileExistsError(output)
     data = json.loads(path.read_text(encoding="utf-8"))
     if read_ai_review(data) is not None or "cross_review" in data or "logic_audit" in data:
@@ -290,6 +308,25 @@ def _load(path: Path, output: Path, author: str, risk: str, disputes: tuple[str,
     if author not in OTHER or risk not in ("light", "normal", "critical"):
         raise ValueError("Autor ou risco inválido.")
     return data
+
+
+def _skip(risk: str, grave: bool, disputes: tuple[str, ...]) -> bool:
+    return risk == "light" or (risk == "normal" and not grave and not disputes)
+
+
+def preview(path: Path, spec: str, *, author: str, risk: str, grave: bool = False,
+            disputes: tuple[str, ...] = (), policy: Policy = Policy()) -> dict:
+    """A mesma seleção, sem cliente, revisão, persistência ou envio dos trechos."""
+    data = _load(path, None, author, risk, disputes)
+    diff, source = "", None
+    if not _skip(risk, grave, disputes):
+        diff, _, source = _inputs(_report_diff(data), spec, _diagnostics(data))
+    choices = selection.plan(policy.specialists, policy.auto_specialists, critical=risk == "critical",
+                             source=source, diff=diff)
+    return {
+        "risk": risk, "reviewer": OTHER[author], "selection": selection.summary(choices),
+        "reviewers": [{**c.describe(), "selected": c.reason is None} for c in choices],
+    }
 
 
 def run(
@@ -327,11 +364,9 @@ def run(
         }
     started = time.monotonic()
     data["cross_review"] = audit
-    if risk == "light" or (risk == "normal" and not grave and not disputes):
+    if _skip(risk, grave, disputes):
         audit.update(status="skipped", reason="risk")
-        audit["reviewers"] = _module_audit(reviewers.REGISTRY.select(policy.specialists))
-        for entry in audit["reviewers"]:
-            entry.update(status="skipped", reason="risk")
+        _module_audit(audit, selection.plan(policy.specialists, policy.auto_specialists, critical=False))
     else:
         try:
             _execute(data, audit, spec, policy, disputes)
@@ -351,7 +386,8 @@ def main() -> None:
     """Comando explícito, sem execução de benchmark."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("output", type=Path, nargs="?")
+    parser.add_argument("--plan", action="store_true", help="prever módulos e chamadas de geração sem usar IA")
     parser.add_argument("--spec", required=True, type=Path)
     parser.add_argument("--author", choices=OTHER, required=True)
     parser.add_argument("--risk", choices=("light", "normal", "critical"), required=True)
@@ -359,20 +395,20 @@ def main() -> None:
     parser.add_argument("--grave", action="store_true")
     parser.add_argument("--dispute", action="append", default=[])
     args = parser.parse_args()
+    if args.plan == (args.output is not None):
+        parser.error("Use um arquivo de saída para revisar ou --plan sozinho para a prévia.")
     try:
         config = Path(CONFIG_FILE)
         policy = Policy.load(config) if config.exists() else Policy()
-        code = run(
-            args.report,
-            args.output,
-            args.spec.read_text(encoding="utf-8"),
-            author=args.author,
-            risk=args.risk,
-            grave=args.grave,
-            disputes=tuple(args.dispute),
-            policy=policy,
-            sample=args.sample,
-        )
+        spec = args.spec.read_text(encoding="utf-8")
+        options = {
+            "author": args.author, "risk": args.risk, "grave": args.grave,
+            "disputes": tuple(args.dispute), "policy": policy,
+        }
+        if args.plan:
+            print(json.dumps(preview(args.report, spec, **options), ensure_ascii=False, indent=2))
+            return
+        code = run(args.report, args.output, spec, sample=args.sample, **options)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.exit(2, f"Entradas ou destino inválidos ({type(exc).__name__}).\n")
     if code:

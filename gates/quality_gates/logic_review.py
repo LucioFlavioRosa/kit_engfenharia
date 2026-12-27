@@ -131,8 +131,8 @@ class Result:
         )
 
 
-def _new_rows(diff: str) -> Iterator[tuple[str, int, int, str, bool]]:
-    """Lado novo do diff com trecho, conteúdo e indicação de linha adicionada."""
+def _diff_rows(diff: str) -> Iterator[tuple[str, int, int, str, str]]:
+    """Linhas do trecho com prefixo e posição no lado novo. Remoções não avançam a posição."""
     hunk = 0
     path, line = "", None
     for row in diff.splitlines():
@@ -143,9 +143,17 @@ def _new_rows(diff: str) -> Iterator[tuple[str, int, int, str, bool]]:
         elif match := re.match(r"^@@ -[0-9,]+ \+(\d+)", row):
             line = int(match[1])
             hunk += 1
-        elif path and line is not None and row.startswith((" ", "+")):
-            yield path, line, hunk, row[1:], row.startswith("+")
-            line += 1
+        elif path and line is not None and row.startswith((" ", "+", "-")):
+            yield path, line, hunk, row[1:], row[0]
+            if row[0] != "-":
+                line += 1
+
+
+def _new_rows(diff: str) -> Iterator[tuple[str, int, int, str, bool]]:
+    """Lado novo do diff com trecho, conteúdo e indicação de linha adicionada."""
+    for path, line, hunk, code, side in _diff_rows(diff):
+        if side != "-":
+            yield path, line, hunk, code, side == "+"
 
 
 def _added_lines(diff: str) -> dict[str, list[int]]:

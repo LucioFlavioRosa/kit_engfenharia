@@ -56,6 +56,7 @@ def markdown(summary, days):
         ("model", "Modelo"),
         ("author", "Autor"),
         ("risk", "Risco"),
+        ("selection", "Seleção"),
         ("category", "Categoria"),
         ("language", "Linguagem"),
         ("version", "Versão"),
