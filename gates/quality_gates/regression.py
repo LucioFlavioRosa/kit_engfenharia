@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import regression_runner as runner
 from .ai_review import read_ai_review
-from .common import SetupError, git
+from .common import SetupError, git_blob
 from .cross_review import Policy
 from .logic_review import TEXT, _added_lines, _diff, _object, change_context
 from .redaction import MASK, sanitize
@@ -101,17 +101,6 @@ def _finding(report, identifier):
     return item
 
 
-def _source(sha, path):
-    entry = git("--literal-pathspecs", "ls-tree", sha, "--", path).split("\t", 1)[0].split()
-    if len(entry) != 3 or entry[0] not in ("100644", "100755") or entry[1] != "blob":
-        raise ValueError("O arquivo regular precisa existir nos dois commits.")
-    if int(git("cat-file", "-s", entry[2])) > 131072:
-        raise ValueError("Módulo acima de 128 KiB.")
-    return subprocess.run(
-        ["git", "cat-file", "blob", entry[2]], capture_output=True, check=True
-    ).stdout.decode("utf-8")
-
-
 def context(report, identifier, spec):
     item = _finding(report, identifier)
     if not spec.strip():
@@ -120,7 +109,7 @@ def context(report, identifier, spec):
     diff = _diff(base, head)
     if item.line not in _added_lines(diff).get(item.file, []):
         raise ValueError("Linha fora da alteração.")
-    sources = tuple(_source(sha, item.file) for sha in (base, head))
+    sources = tuple(git_blob(sha, item.file) for sha in (base, head))
     binding = {
         "schema_version": 1,
         "finding_id": item.to_dict()["finding_id"],
@@ -200,7 +189,8 @@ def _parser():
     commands = parser.add_subparsers(dest="mode", required=True)
     proposal = commands.add_parser("generate")
     verify = commands.add_parser("check")
-    for command in (proposal, verify):
+    fixes = commands.add_parser("verify", help="verificar correções em outro commit")
+    for command in (proposal, verify, fixes):
         command.add_argument("report", type=Path)
         command.add_argument("--spec", required=True, type=Path)
         command.add_argument("--output", required=True, type=Path)
@@ -209,6 +199,8 @@ def _parser():
     source.add_argument("--provider", choices=("codex", "claude"))
     source.add_argument("--example", type=Path)
     proposal.add_argument("--model")
+    fixes.add_argument("current", type=Path)
+    fixes.add_argument("--plan", type=Path, action="append", default=[])
     verify.add_argument("plan", type=Path)
     verify.add_argument("--test-output", type=Path)
     return parser
@@ -239,7 +231,12 @@ def cli(argv=None):
             raise ValueError("Escolha uma saída nova.")
         report = _read(args.report)
         spec = args.spec.read_text(encoding="utf-8")
-        if args.mode == "generate":
+        if args.mode == "verify":
+            from . import fixes
+
+            result = fixes.verify(report, _read(args.current), spec, [_read(p) for p in args.plan])
+            status = fixes.outcome(result)
+        elif args.mode == "generate":
             result = _proposal(args, report, spec)
             status = result["example"]["intent"]
         else:
@@ -254,7 +251,7 @@ def cli(argv=None):
         if status == "reproduced" and args.test_output:
             _write(args.test_output, plan["test"])
         print(status)
-        return 2 if status == "inconclusive" else int(status == "reproduced")
+        return 2 if status == "inconclusive" else int(status in ("reproduced", "pending"))
     except (
         ValueError,
         OSError,
