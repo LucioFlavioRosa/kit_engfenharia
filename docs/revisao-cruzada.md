@@ -7,7 +7,7 @@ O comando também funciona manualmente. Os gates normais, o CI e o
 
 ## Preparar o projeto
 
-Na candidata, o adaptador dos CLIs retira do subprocesso `GH_TOKEN`, `GITHUB_TOKEN`,
+Na linha v1, o adaptador dos CLIs retira do subprocesso `GH_TOKEN`, `GITHUB_TOKEN`,
 `AZURE_DEVOPS_EXT_PAT` e as variáveis conhecidas de autenticação do outro provedor
 ([lista](../gates/quality_gates/review_cli.py)). Outras variáveis e arquivos de
 credenciais locais podem continuar acessíveis. Use um ambiente com acesso mínimo.

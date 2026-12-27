@@ -1,9 +1,10 @@
 # Kit de engenharia — gates de qualidade e revisão assistida
 
-**Versões** · A linha publicada `v0` oferece os gates da `v0.7.14`. A candidata
-`1.0.0rc1` inclui os comandos de revisão, comentários, histórico, benchmark e regressão.
-Para testar a candidata em um ambiente virtual, execute `python -m pip install ./gates`
-na raiz deste checkout. Os exemplos com `@v0` continuam na linha estável.
+**Versão estável 1.0.0** · Use `@v1` para acompanhar a linha 1 ou `@v1.0.0` para
+fixar esta versão. Os projetos em `@v0` continuam na linha anterior. A migração é
+explícita e os gates continuam sem chamadas de IA. A v1 inclui os comandos opcionais
+de revisão, comentários, histórico, benchmark e regressão.
+
 Veja a [auditoria e comparação com o uReview](docs/auditoria-ureview.md) e o
 [procedimento de adoção e reversão](docs/adocao.md#piloto-e-reversão).
 
@@ -14,9 +15,9 @@ e os projetos o referenciam por versão: nenhum projeto guarda cópia.
 ```
 LucioFlavioRosa/kit_engfenharia (GitHub)
 │
-├── projeto no GitHub ──── chama o workflow reutilizável ──── @v0
-├── projeto no Azure ───── inclui o template de steps ─────── refs/tags/v0
-└── máquina do dev ─────── pip install por git ────────────── @v0
+├── projeto no GitHub ──── chama o workflow reutilizável ──── @v1
+├── projeto no Azure ───── inclui o template de steps ─────── refs/tags/v1
+└── máquina do dev ─────── pip install por git ────────────── @v1
 ```
 
 ## Duas frentes
@@ -29,7 +30,7 @@ LucioFlavioRosa/kit_engfenharia (GitHub)
 ## Começar
 
 ```
-pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v0#subdirectory=gates"
+pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v1#subdirectory=gates"
 
 cd meu-projeto
 anti-duplicacao      # prepara o agente: .mcp.json, AGENTS.md e índice do código
@@ -139,7 +140,7 @@ código e o comando de teste.
 ## Status
 
 O [piloto em outro repositório público](https://github.com/LucioFlavioRosa/back-reputacional/actions/runs/52035860110)
-validou o workflow reutilizável da candidata e o download dos relatórios. O teste
+validou o workflow da candidata 1.0.0rc1 e o download dos relatórios. O teste
 incluiu controles para falha de teste e erro de configuração com a mesma Action.
 O Azure DevOps, a chamada autenticada ao Claude Code e o acesso entre repositórios
 privados continuam pendentes de validação real. Consulte [as evidências](docs/testado.md).
