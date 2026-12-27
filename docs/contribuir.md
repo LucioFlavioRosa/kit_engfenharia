@@ -61,7 +61,7 @@ ambiente ativo. Veja os [critérios de promoção](roadmap-adocao.md#critérios-
    inclusive os wheels em Python 3.11 e 3.12 e os três cenários da Action.
 4. Publique a tag exata só após decidir pelo lançamento. Teste a chamada externa
    dessa tag e confira os artefatos antes de promover uma referência de major.
-   O lançamento de v1 preserva a linha v0. Consulte [adoção e reversão](adocao.md#piloto-e-reversão).
+   O lançamento de v2 preserva as linhas v0 e v1. Consulte [adoção e reversão](adocao.md#piloto-e-reversão).
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
 suíte dizer o que mudou de comportamento. A versão do jscpd (`core.py`) e a do CodeGraph

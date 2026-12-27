@@ -5,14 +5,14 @@ debita duas vezes” e “Falta idempotência na cobrança repetida” podem exi
 correção. Se o segundo relato for sobre o envio duplicado do recibo, a operação e a
 correção mudam. Nesse caso os dois precisam de avaliação.
 
-A candidata `1.1.0rc1` oferece esta segunda comparação na
+A versão `2.0.0` oferece esta segunda comparação na
 [revisão cruzada estruturada](revisao-cruzada.md). Ela vem **desligada**. Os gates,
 a busca de código duplicado, o benchmark normal e as referências estáveis seguem
 independentes. A comparação acontece dentro de uma única revisão.
 
 ## Começar em observação
 
-Instale a candidata com `python -m pip install ./gates` na raiz do checkout correspondente.
+Instale a v2 pelo [guia de primeiro uso](inicio-rapido.md).
 Confira a versão com `python -c "from quality_gates import VERSION; print(VERSION)"`.
 No projeto, acrescente a opção à tabela existente de `quality-gates.toml` ou crie a tabela
 uma única vez. Siga as [condições de acesso e execução](revisao-cruzada.md#preparar-o-projeto).

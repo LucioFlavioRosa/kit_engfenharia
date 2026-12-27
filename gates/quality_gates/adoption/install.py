@@ -170,6 +170,18 @@ def architecture(plan, language, rule):
         )
 
 
+def render_template(templates, github, ref):
+    key = "github-workflow.yml" if github else "azure-pipelines.yml"
+    template = templates[key].split("    # Descomente")[0]
+    prefix = "quality-gates.yml@" if github else "ref: refs/tags/"
+    template, count = re.subn(
+        re.escape(prefix) + r"v[0-9]+$", prefix + ref, template, flags=re.MULTILINE
+    )
+    if count != 1:
+        raise ValueError("O modelo de CI deve declarar uma única referência do kit.")
+    return template
+
+
 def workflow(plan, args, language, templates):
     if not args.ci and not args.ref:
         return
@@ -183,8 +195,7 @@ def workflow(plan, args, language, templates):
     if not github and not args.ref.startswith("v"):
         raise ValueError("Escolha uma tag do kit para o template do Azure.")
     path = ".github/workflows/quality-gates.yml" if github else "azure-pipelines.yml"
-    key = "github-workflow.yml" if github else "azure-pipelines.yml"
-    template = templates[key].split("    # Descomente")[0].replace("v1", args.ref)
+    template = render_template(templates, github, args.ref)
     if language == "typescript":
         cmd = "npm ci"
     elif (plan.root / "requirements.txt").is_file():

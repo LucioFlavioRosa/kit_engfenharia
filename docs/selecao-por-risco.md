@@ -1,6 +1,6 @@
 # Seleção de especialistas por risco
 
-A etapa 13 da candidata `1.4.0rc1` escolhe localmente quais dos
+O kit escolhe localmente quais dos
 [nove especialistas](especialistas.md) vão revisar a mudança. O projeto delimita
 as opções. A seleção usa regras determinísticas sobre o diff sanitizado, sem
 consultar IA, ler outros arquivos do projeto ou executar o benchmark.

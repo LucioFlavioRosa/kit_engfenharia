@@ -1,7 +1,7 @@
 # Skills em piloto
 
-O [guia de primeiro uso](../docs/inicio-rapido.md) mostra como a candidata
-2.0.0rc2 prepara `entrega`, `rodada`, `tdd` e `code-review` para Claude Code e
+O [guia de primeiro uso](../docs/inicio-rapido.md) mostra como a versão
+2.0.0 prepara `entrega`, `rodada`, `tdd` e `code-review` para Claude Code e
 Codex. Os demais itens do catálogo continuam opcionais.
 
 Cópias fixadas, sem alteração, de skills de outros projetos de código aberto (`mattpocock/` e

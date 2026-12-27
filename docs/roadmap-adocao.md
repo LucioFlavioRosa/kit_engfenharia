@@ -3,7 +3,7 @@
 A [primeira parte do roadmap](roadmap.md) chegou à candidata 2.0.0rc1.
 A 2.0.0rc2 concentra a preparação dos projetos, os testes por impacto e
 a manutenção dos agentes. O [guia de primeiro uso](inicio-rapido.md) descreve
-os comandos. Os gates completos e as versões fixas dos consumidores foram preservados.
+os comandos da versão estável 2.0.0. Os gates completos e as versões fixas dos consumidores foram preservados.
 
 | Feito | Etapa | Entrega | Verificação |
 |---|---|---|---|

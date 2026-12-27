@@ -1,4 +1,4 @@
-# Primeiro uso da candidata 2.0.0rc2
+# Primeiro uso da versão 2.0.0
 
 Instale uma vez em cada ambiente de desenvolvimento. O responsável pelo projeto
 prepara os arquivos compartilhados e confere a proposta antes de incorporá-la
@@ -8,11 +8,11 @@ ao Git. Quem recebe o projeto já configurado começa pelo diagnóstico.
 
 Use Git, Python 3.11 ou posterior, Node.js e npx. Para o front, prefira Node 22.
 Entre no repositório consumidor e ative o ambiente virtual do projeto, com as
-dependências de desenvolvimento instaladas. O comando abaixo fixa o pacote da
-candidata. Os comandos novos ainda não estão nas tags estáveis.
+dependências de desenvolvimento instaladas. O comando abaixo fixa a versão 2.0.0.
+Para acompanhar a linha 2 nas próximas instalações, use `@v2`.
 
 ```bash
-python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@ff55a8342be9eafc8900db5411455e66f357f090#subdirectory=gates"
+python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v2.0.0#subdirectory=gates"
 quality-gates init --dry-run
 quality-gates init
 quality-gates doctor
@@ -180,8 +180,8 @@ Para trocar o pacote e sincronizar em uma operação, use um wheel local de
 origem confiável com suporte à adoção integrada, dentro de um ambiente virtual.
 
 ```bash
-quality-gates update --wheel /caminho/quality_gates-2.0.0rc2-py3-none-any.whl --dry-run
-quality-gates update --wheel /caminho/quality_gates-2.0.0rc2-py3-none-any.whl
+quality-gates update --wheel /caminho/quality_gates-2.0.0-py3-none-any.whl --dry-run
+quality-gates update --wheel /caminho/quality_gates-2.0.0-py3-none-any.whl
 quality-gates doctor
 ```
 
@@ -193,16 +193,16 @@ de tentar novamente.
 
 Antes de migrar, preserve o wheel anterior e o commit com as configurações
 aprovadas. Para voltar a uma versão com suporte a `update`, forneça o wheel
-anterior. Para versões anteriores à rc2, reinstale o pacote com pip. Restaure
+anterior. Para as linhas v0 e v1, reinstale o pacote com pip. Restaure
 também os arquivos e referências do projeto pelo [procedimento de reversão](adocao.md#piloto-e-reversão).
 A troca do pacote por si só não desfaz as alterações no consumidor.
 
 ## 6. CI e calibração
 
-`init --ci github --ref <SHA>` cria o workflow apenas se ele ainda não existir.
-Use o SHA de integração do kit que contém o workflow atualizado. O SHA do
-pacote Python pode anteceder a fixação da Action. Para Azure, use `--ci azure`
-com `--ref` de uma tag publicada. Confira a conexão de serviço, a branch de
+`quality-gates init --ci github --ref v2.0.0` cria o workflow apenas se ele
+ainda não existir. No Azure, use `quality-gates init --ci azure --ref v2.0.0`.
+Para acompanhar a linha 2, use `--ref v2`. O GitHub também aceita um SHA
+completo do kit. Confira a conexão de serviço, a branch de
 destino, comandos de instalação, serviços e proteção de branches. Projetos com
 banco ou emulador devem seguir o [modelo com serviços](adocao.md#projeto-no-github).
 O instalador não habilita proteção de branch nem envia arquivos ao servidor.

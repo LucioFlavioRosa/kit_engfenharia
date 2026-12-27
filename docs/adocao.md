@@ -1,20 +1,19 @@
 # Adotar o kit em um projeto
 
-Para testar a configuração automática de Claude Code e Codex, consulte o
-[primeiro uso da 2.0.0rc2](inicio-rapido.md). O procedimento manual a seguir
-continua disponível para os projetos na versão estável.
+Para configurar Claude Code e Codex, consulte o [guia de primeiro uso](inicio-rapido.md).
+O procedimento manual permanece disponível.
 
 ## Escolher a versão
 
-Os exemplos usam a tag móvel `v1`. Para fixar a versão estável, use `v1.0.0`.
-Quem usa `v0` continua na linha anterior. A [auditoria da candidata](auditoria-ureview.md)
-registra os testes que antecederam o lançamento.
+Os exemplos usam a tag móvel `v2`. Para fixar a versão estável, use `v2.0.0`.
+Projetos que usam `v0` ou `v1` continuam nessas linhas até mudarem de referência.
+Veja [o que foi testado](testado.md) e a [auditoria da candidata](auditoria-v2.md).
 
-| Integração | Acompanhar a linha 1 | Fixar a primeira versão estável da linha |
+| Integração | Acompanhar a linha 2 | Fixar a primeira versão estável da linha |
 |---|---|---|
-| GitHub Actions | `@v1` | `@v1.0.0` |
-| Azure Pipelines | `refs/tags/v1` | `refs/tags/v1.0.0` |
-| pip via Git | `@v1#subdirectory=gates` | `@v1.0.0#subdirectory=gates` |
+| GitHub Actions | `@v2` | `@v2.0.0` |
+| Azure Pipelines | `refs/tags/v2` | `refs/tags/v2.0.0` |
+| pip via Git | `@v2#subdirectory=gates` | `@v2.0.0#subdirectory=gates` |
 
 A preparação de uma versão é tarefa dos [mantenedores do kit](contribuir.md#lançar-uma-versão-do-kit).
 
@@ -28,20 +27,20 @@ desse caminho continua pendente.
 
 1. Registre a referência atual, o commit do projeto e a base. Guarde o JSON dos
    gates fora da árvore de trabalho. Use um ambiente virtual descartável com as
-   dependências do projeto. No checkout da tag `v1.0.0` do kit, construa o wheel com
+   dependências do projeto. No checkout da tag `v2.0.0` do kit, construa o wheel com
    `python -m pip wheel --no-deps ./gates -w dist` e instale o arquivo específico
-   com `python -m pip install dist/quality_gates-1.0.0-py3-none-any.whl`.
+   com `python -m pip install dist/quality_gates-2.0.0-py3-none-any.whl`.
 2. Para migrar no GitHub, troque a referência do workflow em uma branch de teste
-   para `LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v1.0.0`.
-   Para o exemplo com serviços, use `LucioFlavioRosa/kit_engfenharia/gates@v1.0.0`.
+   para `LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v2.0.0`.
+   Para o exemplo com serviços, use `LucioFlavioRosa/kit_engfenharia/gates@v2.0.0`.
    Confira o artefato, o commit e os códigos de saída antes de exigir o check.
 3. Para reverter, restaure a referência anterior no CI e no ambiente local. Para a
-   versão estável auditada use `@v0.7.14` no GitHub, `refs/tags/v0.7.14` no Azure e
+   linha 1, por exemplo, use `@v1.0.0` no GitHub, `refs/tags/v1.0.0` no Azure e
    o comando abaixo em um ambiente virtual. Se já houver um pacote de desenvolvimento
    antigo com o mesmo número, reinstale pelo wheel conhecido ou use um ambiente novo.
 
 ```bash
-python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v0.7.14#subdirectory=gates"
+python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v1.0.0#subdirectory=gates"
 python -m pip check
 python -c 'from quality_gates import VERSION; print(VERSION)'
 ```
@@ -49,7 +48,7 @@ python -c 'from quality_gates import VERSION; print(VERSION)'
 Rode novamente com a mesma base, commit, configuração e suíte de testes. Compare
 `head_sha`, `base_sha`, `exit_code`, `gates` e `error`. A restauração do pacote
 não reverte edições no projeto, skills copiadas ou comentários publicados. Guarde
-os JSONs e o histórico local. Para retornar à linha v0, desative os passos opcionais
+os JSONs e o histórico local. Para retornar à linha v0 ou v1, desative os passos opcionais
 que dependem dos comandos novos e restaure a configuração e as skills anteriores.
 
 ## Adotar em um projeto
@@ -129,7 +128,7 @@ O revisor obrigatório por caminho tem duas funções: aprovar mudança de depen
 impedir que o mesmo PR que falha em um gate afrouxe o gate.
 
 Antes de tornar o check obrigatório, teste em um consumidor de cada plataforma usando a
-versão candidata do Kit. Confira um PR limpo, uma violação conhecida e uma configuração
+versão escolhida do kit. Confira um PR limpo, uma violação conhecida e uma configuração
 inválida. Verifique a conclusão do check e o artefato JSON em cada um. Para validar a regra
 de revisão, use um PR que altere somente um arquivo protegido em uma subpasta e confirme que
 o provedor pede a aprovação do responsável.
@@ -160,7 +159,7 @@ aparecem no log do pipeline.
 
 O artefato associa o resultado ao SHA avaliado e à base da comparação. O
 [checkout padrão do GitHub](https://github.com/actions/checkout#checkout-pull-request-head-commit-instead-of-merge-commit)
-pode gerar um relatório do merge temporário, inclusive na linha v0. Na linha v1,
+pode gerar um relatório do merge temporário, inclusive na linha v0. Nas linhas v1 e v2,
 o workflow reutilizável e o exemplo com serviços escolhem o commit da branch do PR.
 Isso permite validar o SHA antes de comentar. Mantenha no CI do projeto uma verificação
 da integração com a base. Para reproduzir a falha,
@@ -175,7 +174,7 @@ no ambiente virtual do projeto, porque os gates rodam os testes dele. Nas outras
 linguagens, qualquer ambiente Python serve.
 
 ```
-pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v1#subdirectory=gates"
+pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v2#subdirectory=gates"
 quality-gates                        # compara com origin/main
 quality-gates --base origin/develop
 ```

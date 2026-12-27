@@ -1,7 +1,7 @@
 # Registro de revisores
 
 O registro da etapa 11 do [roadmap](roadmap.md) mantém `general` ativo por padrão.
-A candidata `1.4.0rc1` oferece [nove especialistas](especialistas.md) com
+A versão `2.0.0` oferece [nove especialistas](especialistas.md) com
 especificação obrigatória. O projeto pode fixar módulos em `specialists` e
 permitir [seleção por risco](selecao-por-risco.md) em `auto_specialists`.
 
@@ -25,7 +25,7 @@ de um repositório e sem autenticação. Não executa revisão nem consome token
 
 As duas chaves opcionais de `quality-gates.toml` aceitam listas de IDs de
 especialistas instalados. A lista vazia equivale a omitir a chave. Em projetos com
-revisão estruturada, a tabela de referência para esta candidata é a seguinte.
+revisão estruturada, a tabela de referência para a v2 é a seguinte.
 
 ```toml
 [cross_review]

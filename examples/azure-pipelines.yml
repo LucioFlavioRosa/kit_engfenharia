@@ -18,7 +18,7 @@ resources:
     - repository: kit # o template espera exatamente este nome
       type: github
       name: LucioFlavioRosa/kit_engfenharia
-      ref: refs/tags/v1
+      ref: refs/tags/v2
       endpoint: github-kit-engenharia # service connection do GitHub neste projeto do Azure DevOps
 
 pool:
