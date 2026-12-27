@@ -35,10 +35,10 @@ A partir da candidata `1.1.0rc1`, a chave opcional `semantic_dedup` aceita `off`
 Em versões anteriores, omita a chave.
 
 Consulte `python -m quality_gates.reviewers` para ver o [catálogo local](revisores.md).
-A candidata `1.3.0rc1` oferece `specialists = ["logic"]` para incluir o
-[especialista de lógica](especialista-logica.md). Ele exige especificação e usa
-uma chamada de revisão adicional quando elegível. Omitir `specialists` mantém
-somente `general`.
+A candidata `1.3.0rc2` oferece [nove especialistas opcionais](especialistas.md).
+Por exemplo, `specialists = ["logic", "data_integrity"]` pede revisão das regras
+de negócio e das gravações. Cada especialista exige especificação e usa uma
+chamada adicional quando elegível. Omitir `specialists` mantém somente `general`.
 
 ## Executar
 
