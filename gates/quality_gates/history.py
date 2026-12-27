@@ -119,6 +119,33 @@ def _issues(audit, data):
     return issues, {indices[f.finding_id]: f for f in review.findings}
 
 
+def _reviewers(audit, metrics):
+    """Salva só identificadores e estados. Nunca persiste check, caminhos ou IDs de achados."""
+    modules, owners = {}, {}
+    for entry in audit["reviewers"]:
+        key, version, state = entry["id"], entry["version"], entry["status"]
+        if not re.fullmatch("[a-z][a-z0-9_]{0,39}", key) or key in modules:
+            raise ValueError("ID de revisor inválido ou repetido.")
+        if not re.fullmatch("[a-f0-9]{64}", version) or state not in (*STATES, "not_run"):
+            raise ValueError("Versão ou estado do revisor inválido.")
+        modules[key] = {"version": version, "status": state}
+        for finding in entry["finding_ids"]:
+            if finding in owners or state != "completed":
+                raise ValueError("Origem de achado inconsistente.")
+            owners[finding] = key
+    for raw, call in zip(audit["calls"], metrics["calls"], strict=True):
+        if call["role"] == "reviewer":
+            if raw["reviewer_id"] not in modules:
+                raise ValueError("Chamada sem revisor.")
+            call["reviewer_id"] = raw["reviewer_id"]
+    if audit["status"] == "completed":
+        for item, issue in zip(audit["original"]["findings"], metrics["issues"], strict=True):
+            issue["reviewer_id"] = owners.pop(item["finding_id"])
+        if owners:
+            raise ValueError("Origem sem achado correspondente.")
+    metrics["reviewers"] = modules
+
+
 def _record(data):
     audit = data.get("cross_review") or {}
     if data.get("schema_version") != 1 or audit.get("schema_version") != 1 or audit.get("source") != "live":
@@ -142,6 +169,8 @@ def _record(data):
             raise ValueError("Configuração semântica inválida.")
         metrics["semantic_mode"] = info["mode"]
         metrics["prompts"]["semantic"] = info["prompt"]
+    if "reviewers" in audit:
+        _reviewers(audit, metrics)
     return (key, _instant(audit["started_at"]), json.dumps(metrics, sort_keys=True)), confirmed
 
 
