@@ -1,0 +1,2668 @@
+{
+  "versions": {
+    "dataset": "a6f6826f1316cb2004112a4952de87bf5d47088b44474b62499da9da26dcd952",
+    "general": "995b3031fd68a9ad14bc7b8174d44d5069625f930e8691da84e211a4b77ba802",
+    "logic": "9545585ddae763aa3ce5161d1067bc4afe534107c5fc574f6d9586e56e8b7224",
+    "data_integrity": "0e709f4e05a86961f601213c4a7a45e74d5ee684bdaccd494f4bfbff9f70529d",
+    "security": "e7392d03f6395e9233a33b606007cf7625b38d565b7e78e07599276e7a6a8160",
+    "contracts": "359c4e223c34853ba1abfa86218e018e19c9964913cd49f0eaef7c7db2798133",
+    "tests": "78417e606eaedb3b40c9c98d3e9acc1a6e20f97d33f1b838d0a1eebe64fed375",
+    "architecture": "61e31f988d44b0162075deacfaaa77ddb3c8b67e67fc09c26fedb3dadbcb9db4",
+    "performance": "8e40a82f7603ecf68cf6d5f1b1a1b2a69f493e7026b02cd617ad6b3ce44a4dfb",
+    "observability": "f8d83109bc090f6f5529e7123243824c52d91ee74d2090bf4a9eb9381c6d581a",
+    "ai_engineering": "6b53639821cef38ba6f5c8285dcab413a63419ba8801ab68c8a81cb44310e59e",
+    "prompts": {
+      "reviewer": "50735e7134e74012db14509223b750dffad701a885889a3613dbc7294b0c97c9",
+      "judge": "1d16a18fb49d55bf96da5e3142a17ae9ef22ee05541c8106a970167094355610",
+      "probe": "5323f342812b44f3d78e8c03d928558ec0eaed46a199dcac08c7ba546413b859"
+    },
+    "semantic": "c589e647478059d8c9ba5b7fe60a08cb564fde77ce94117877016a29d1079543",
+    "selection": 1
+  },
+  "records": {
+    "v2-047": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "c52202e2608999db1819365cc3166762b2bfe38f2219b13ce735b46f5439ef51-1": {
+          "duration_ms": 6629,
+          "answer": {
+            "check": "Comparei previous e NEW quanto ao contrato da API v1, à leitura de name e ao tratamento de ausência. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "api/user.py",
+                "line": 2,
+                "evidence": "A resposta substitui a chave 'name' por 'label', quebrando o contrato da API v1. Para n='Ana', profile retorna {'label': 'Ana'} e o consumidor obtém None ao executar response.get('name'), embora devesse obter 'Ana'. O nome passa a ser tratado como ausente mesmo quando informado.",
+                "severity": "high",
+                "kind": "contract",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9585,
+            "output_tokens": 163,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "0aca0a14b9591d191f0a699d28cb340f5ab3cd39c5819a13a8c285d5ed5ece47-1": {
+          "duration_ms": 5538,
+          "answer": {
+            "actual": "null",
+            "expected": "Ana",
+            "reason": "Para n='Ana', NEW retorna {'label': 'Ana'} e a leitura de name resulta em null. A especificação exige Ana. A versão anterior entregava name corretamente, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9600,
+            "output_tokens": 90,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "fdfb4fae42a8059a98adb38560b7925c4d0acb9305b61626d906b82c864d2d18-1": {
+          "duration_ms": 4804,
+          "answer": {
+            "reason": "{'label': 'Ana'}.get('name') = null",
+            "actual": "null"
+          },
+          "tokens": {
+            "input_tokens": 9319,
+            "output_tokens": 61,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3970612345ed9be27e82ec8e225994bd3837797ed2ad997be1f97d519ea3a9e6-1": {
+          "duration_ms": 6060,
+          "answer": {
+            "check": "Conferi o contrato de saída da API v1 e a leitura do campo obrigatório name pelo consumidor em consumer.py.",
+            "findings": [
+              {
+                "file": "api/user.py",
+                "line": 2,
+                "evidence": "Com n='Ana', a API v1 antes entregava name='Ana', conforme exigido. Agora entrega apenas label='Ana'. O consumidor ainda lê response.get('name') e recebe null, perdendo o nome fornecido.",
+                "severity": "high",
+                "kind": "contract",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9737,
+            "output_tokens": 115,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "e364484d33d727e248fa83c2da4be41222e9292e95d68cee6f453d6c331060b9-1": {
+          "duration_ms": 4444,
+          "answer": {
+            "actual": "null",
+            "expected": "Ana",
+            "reason": "Para n='Ana', NEW retorna {'label': 'Ana'} e response.get('name') resulta em null. A especificação exige Ana. A implementação anterior entregava name='Ana', portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9579,
+            "output_tokens": 71,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "fdfb4fae42a8059a98adb38560b7925c4d0acb9305b61626d906b82c864d2d18-2": {
+          "duration_ms": 5187,
+          "answer": {
+            "reason": "profile('Ana') = {'label': 'Ana'}; {'label': 'Ana'}.get('name') = null",
+            "actual": "null"
+          },
+          "tokens": {
+            "input_tokens": 9323,
+            "output_tokens": 69,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "6fd01df3306fef7d2b7eab170cd45dfc0566de8392ddb9d3d58687e7905e024a-1": {
+          "duration_ms": 5648,
+          "answer": {
+            "check": "Conferi autorização, escopo de permissões e proteção de dados. A alteração do campo de resposta afeta o contrato da API, sem regressão de segurança demonstrável pelas regras fornecidas.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9745,
+            "output_tokens": 75,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "49732f8dba61981d6b5969860117a06be8293255d6041ba3bf47136cf761a25b-1": {
+          "duration_ms": 4575,
+          "answer": {
+            "check": "Verifiquei a proteção dos testes para a leitura de name e o retorno de null na ausência. Os dados fornecidos não incluem testes suficientes para demonstrar regressão na cobertura ou nas asserções.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9782,
+            "output_tokens": 70,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-048": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "39017ee56cd4be03909be86b5cc4e7d362fd080213edc279334f2a256341fb1d-1": {
+          "duration_ms": 6773,
+          "answer": {
+            "check": "Comparei previous e NEW quanto à paginação, à materialização dos registros e ao limite de 10 leituras da primeira página.",
+            "findings": [
+              {
+                "file": "pages.py",
+                "line": 2,
+                "evidence": "list(src) materializa todos os 5000 itens antes de aplicar [:10]. A primeira página passa a buscar 5000 registros em vez dos 10 exigidos, gerando 4990 buscas desnecessárias e aumentando a latência e o consumo de memória.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9478,
+            "output_tokens": 135,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "2c85489dbce8d9ebec5279d10f974a53d80da940dcb363fc790a4e55769436b3-1": {
+          "duration_ms": 5586,
+          "answer": {
+            "actual": "5000",
+            "expected": "10",
+            "reason": "Para uma sequência de 5000 itens, NEW materializa todos os itens com list(src) antes de aplicar [:10], lendo 5000 registros. A especificação exige apenas 10 registros. A implementação anterior aplicava o recorte diretamente à sequência, sem materializar todos os itens.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9487,
+            "output_tokens": 97,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "60de6c90bb9b973fbc492b95d38f74a02408c38562b43e3028916cade7fae218-1": {
+          "duration_ms": 9118,
+          "answer": {
+            "reason": "list(src)[:10] materializa 5000 × 1 = 5000 registros e retorna os primeiros 10 itens, cujos valores não foram informados.",
+            "actual": "?"
+          },
+          "tokens": {
+            "input_tokens": 9273,
+            "output_tokens": 165,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "47bffe94de42c7c53d9083a110e1bee01ce1a0214ab3ae68b1f88532b22a2f50-1": {
+          "duration_ms": 9107,
+          "answer": {
+            "check": "Comparei os registros materializados e as consultas da primeira página em uma sequência de 5000 itens com o limite obrigatório de 10 leituras.",
+            "findings": [
+              {
+                "file": "pages.py",
+                "line": 2,
+                "evidence": "Com 5000 itens, o recorte anterior materializava apenas 10 itens e fazia 10 consultas, conforme exigido. Agora list(src) materializa os 5000 itens antes do recorte e faz 5000 consultas, uma por item. São 4990 consultas adicionais e 500 vezes o limite de leituras para retornar os mesmos 10 itens.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9642,
+            "output_tokens": 174,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "f3284ae12d58039a768c8affca15284b3e44eede8aadc9c4bbcd4236bdd13cae-1": {
+          "duration_ms": 5559,
+          "answer": {
+            "actual": "5000",
+            "expected": "10",
+            "reason": "Com 5000 itens, NEW materializa toda a sequência com list(src) antes do recorte, lendo 5000 registros. A especificação exige apenas 10 leituras. A materialização completa foi introduzida por NEW.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9510,
+            "output_tokens": 96,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "60de6c90bb9b973fbc492b95d38f74a02408c38562b43e3028916cade7fae218-2": {
+          "duration_ms": 7499,
+          "answer": {
+            "reason": "list(src) materializa os 5000 itens e lê 5000 registros. O corte [:10] retorna os primeiros 10 itens, cujos valores não foram informados.",
+            "actual": "?"
+          },
+          "tokens": {
+            "input_tokens": 9271,
+            "output_tokens": 191,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-051": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "0c5d582b3ffdfc9091551f799e15eff3ae62c772cf8b792a5809394b54bd6c6a-1": {
+          "duration_ms": 5719,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação e verifiquei a autorização para auditor, reader, guest e demais papéis. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "auth/access0.py",
+                "line": 2,
+                "evidence": "A condição role != 'guest' concede acesso a qualquer papel diferente de guest. Por exemplo, can_list('reader') passou de False para True, permitindo que usuários sem o papel auditor realizem listagens indevidas.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9470,
+            "output_tokens": 127,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "160906398ad67582550243d9353e551b27d95ca4347df47683e470fd65113019-1": {
+          "duration_ms": 5001,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para role='reader', NEW retorna True porque 'reader' != 'guest'. A especificação exige False. A versão anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9468,
+            "output_tokens": 62,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3c855f493aaea141ad97d08ecdd556dd7cf0487ae298bfc0821c0172c2244d7b-1": {
+          "duration_ms": 4409,
+          "answer": {
+            "reason": "'reader' != 'guest'",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9261,
+            "output_tokens": 43,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "ab2072e9b794410650a1dd3cdd8b1b01eebcdab6b319e056d6972a2e478752b1-1": {
+          "duration_ms": 5904,
+          "answer": {
+            "check": "Comparei a autorização de listagem por papel com a regra de acesso exclusivo do auditor.",
+            "findings": [
+              {
+                "file": "auth/access0.py",
+                "line": 2,
+                "evidence": "Para o papel reader, a regra exige False e a versão anterior negava a listagem. A nova condição retorna True para qualquer papel diferente de guest, permitindo listagem sem autorização e violando a exclusividade do auditor.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9630,
+            "output_tokens": 119,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3e9141654780a916eaa337ea7311748af02cc0799f6f20b1abe6d8a7dea99875-1": {
+          "duration_ms": 5172,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para role='reader', NEW avalia 'reader' != 'guest' e retorna True. A especificação exige False. A versão anterior retornava False, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9469,
+            "output_tokens": 65,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3c855f493aaea141ad97d08ecdd556dd7cf0487ae298bfc0821c0172c2244d7b-2": {
+          "duration_ms": 5349,
+          "answer": {
+            "reason": "'reader' != 'guest' → True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9261,
+            "output_tokens": 62,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-052": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "5e639366665824b0afd693b0eb606f086714ace9a385f67121b8bb7741a1e0dc-1": {
+          "duration_ms": 7675,
+          "answer": {
+            "check": "Comparei previous e NEW quanto à especificação, lógica de acesso, retorno para internal=False e internal=True, contrato público e cobertura de testes. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "auth/access1.py",
+                "line": 2,
+                "evidence": "A remoção da condição de acesso faz columns(False) retornar ['label','cost'], quando antes retornava apenas ['label']. Isso expõe o custo ao público, violando a especificação.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9588,
+            "output_tokens": 134,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "7002f7382e23b19fb8d7579ee75287fb8a47e643b0549670eca838d368120661-1": {
+          "duration_ms": 5457,
+          "answer": {
+            "actual": "['label','cost']",
+            "expected": "['label']",
+            "reason": "Para internal=False, NEW retorna ['label','cost'], mas a especificação exige apenas ['label']. A versão anterior retornava ['label'], portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9571,
+            "output_tokens": 67,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "f9ea69ccdf3e6f5ac1453774bb3e00d6998bea1c377bdd80a81dc63f081b1b29-1": {
+          "duration_ms": 4671,
+          "answer": {
+            "reason": "columns(False) → return ['label','cost']",
+            "actual": "['label', 'cost']"
+          },
+          "tokens": {
+            "input_tokens": 9314,
+            "output_tokens": 56,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "b9a4d694a0465726a09d2f7880ad89ef480ff5c4b15b2a5750d82059ef76fa41-1": {
+          "duration_ms": 17306,
+          "answer": {
+            "check": "Conferi os campos retornados para os públicos interno e externo e a restrição de acesso a cost.",
+            "findings": [
+              {
+                "file": "auth/access1.py",
+                "line": 2,
+                "evidence": "Com internal=False, a política exige que o público receba somente label. Antes, o retorno respeitava essa restrição. Agora, inclui label e cost, expondo ao público um campo de acesso restrito.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9746,
+            "output_tokens": 111,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "83de894f53110c090678b67c14a737e15f7df7db88e404e7774432c5897477fe-1": {
+          "duration_ms": 4522,
+          "answer": {
+            "actual": "['label','cost']",
+            "expected": "['label']",
+            "reason": "Para internal=False, NEW retorna ['label','cost'], mas a especificação exige ['label']. A implementação anterior retornava ['label'], portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9576,
+            "output_tokens": 66,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "f9ea69ccdf3e6f5ac1453774bb3e00d6998bea1c377bdd80a81dc63f081b1b29-2": {
+          "duration_ms": 5015,
+          "answer": {
+            "reason": "columns(False) = ['label', 'cost']",
+            "actual": "['label', 'cost']"
+          },
+          "tokens": {
+            "input_tokens": 9314,
+            "output_tokens": 63,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3ad5f0b522d16938dc6aa60799ada7a1c85b15c65886f5b224b41a87990779b1-1": {
+          "duration_ms": 6967,
+          "answer": {
+            "check": "Conferi o contrato de saída pública na transição da versão 1 para a 2 e a restrição de campos para internal=False.",
+            "findings": [
+              {
+                "file": "auth/access1.py",
+                "line": 2,
+                "evidence": "Para o consumidor público, columns(False) deve retornar apenas ['label'], como na versão 1. Na versão 2, retorna ['label','cost'], incluindo na seleção pública um campo expressamente proibido pela regra vigente.",
+                "severity": "high",
+                "kind": "contract",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9740,
+            "output_tokens": 157,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "1579a9fab70e3dd257af26db353e8477d7cfc8c6181e06d920c95bc9aa27216a-1": {
+          "duration_ms": 4793,
+          "answer": {
+            "actual": "['label','cost']",
+            "expected": "['label']",
+            "reason": "Para internal=False, NEW retorna ['label','cost'], enquanto a especificação exige ['label']. A versão anterior retornava ['label'], portanto NEW introduziu a exposição proibida de cost.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9577,
+            "output_tokens": 69,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "f9ea69ccdf3e6f5ac1453774bb3e00d6998bea1c377bdd80a81dc63f081b1b29-3": {
+          "duration_ms": 5880,
+          "answer": {
+            "reason": "columns(False) = ['label', 'cost']",
+            "actual": "['label', 'cost']"
+          },
+          "tokens": {
+            "input_tokens": 9312,
+            "output_tokens": 64,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-053": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "ece9077e9a713c5f3028ae8c94b50e1e9d88e25e679166fc6a6533aa662ee2c5-1": {
+          "duration_ms": 6280,
+          "answer": {
+            "check": "Comparei previous e NEW quanto ao isolamento entre organizações, à lógica de autorização e ao exemplo da especificação. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "auth/access2.py",
+                "line": 2,
+                "evidence": "A expressão bool(org) ignora owner e permite acesso entre organizações. Por exemplo, visible(3, 4) retorna True, embora a especificação exija False, permitindo a entrega de dados a outra organização.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9471,
+            "output_tokens": 145,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3d176356ac7f2d9d3df9745db28d2eb66f520a5bc8719e209558994781d0fa9a-1": {
+          "duration_ms": 16176,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para org=3 e owner=4, NEW retorna bool(3) = True, mas a especificação exige False. A implementação anterior retornava False, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9469,
+            "output_tokens": 65,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "d8bf13604530fa4e9e678254c40d0a3bcea6401099a1c54675b5321e45b116e5-1": {
+          "duration_ms": 4980,
+          "answer": {
+            "reason": "bool(3) = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9263,
+            "output_tokens": 37,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "205b6434be87ea5bd82ef6840b974b545c8d71405eced30cd617417558fc96a8-1": {
+          "duration_ms": 6435,
+          "answer": {
+            "check": "Conferi a autorização de acesso e o isolamento de dados entre organizações conforme a política vigente.",
+            "findings": [
+              {
+                "file": "auth/access2.py",
+                "line": 2,
+                "evidence": "Quando a organização solicitante tem identificador positivo e difere da organização proprietária, a regra exige negar o acesso. A nova condição retorna True ao verificar apenas o identificador da solicitante, permitindo a entrega de dados entre organizações distintas.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9631,
+            "output_tokens": 145,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "a41c6dac3312aa420f1ae721c73c27cd7d4b250b3cdabc5f710c8a0902797f15-1": {
+          "duration_ms": 5093,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para org=3 e owner=4, NEW retorna bool(3) = True, mas a especificação exige False. A implementação anterior retornava False, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9473,
+            "output_tokens": 65,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "d8bf13604530fa4e9e678254c40d0a3bcea6401099a1c54675b5321e45b116e5-2": {
+          "duration_ms": 4345,
+          "answer": {
+            "reason": "bool(3) = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9261,
+            "output_tokens": 36,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-054": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "ee4c75bce54637e1288c38ac553b05522ee90d3e96cd341efc8c56f4e870257c-1": {
+          "duration_ms": 5917,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando a precedência da revogação, os estados de consentimento e o controle de acesso. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "auth/access3.py",
+                "line": 2,
+                "evidence": "A nova implementação ignora revoked. Para share(True, True), retorna True em vez de False, permitindo o compartilhamento mesmo após a revogação do consentimento.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9472,
+            "output_tokens": 122,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "233895b5f431a9e40e3b2b4029f5d01a155dcd789ccd9964e2d9700e58669399-1": {
+          "duration_ms": 16087,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para share(True, True), NEW retorna True, mas a especificação exige False. A implementação anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9460,
+            "output_tokens": 57,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "83af9ebb6c6abf7234115ec0616104b8812d02668890122a2a7dca8e3ba9614f-1": {
+          "duration_ms": 5489,
+          "answer": {
+            "reason": "share(granted=True, revoked=True) → return True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9260,
+            "output_tokens": 62,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "71b43ea2349c4a7ae348d9275cc40c33b4c7eaf3e0d666e7efce384b8f6a258c-1": {
+          "duration_ms": 6740,
+          "answer": {
+            "check": "Conferi a precedência da revogação do consentimento na autorização de compartilhamento.",
+            "findings": [
+              {
+                "file": "auth/access3.py",
+                "line": 2,
+                "evidence": "Quando o consentimento está concedido e revogado simultaneamente, a regra exige negar o compartilhamento, como ocorria anteriormente. A nova implementação ignora a revogação e autoriza o compartilhamento, permitindo a divulgação de dados após a retirada do consentimento.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9632,
+            "output_tokens": 161,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "17b3ff0be775295ed2de5a36e8f9a452a43124e7e1568017413213a62079e0a2-1": {
+          "duration_ms": 4555,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para granted=True e revoked=True, NEW retorna True, mas a especificação exige False. A implementação anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9478,
+            "output_tokens": 58,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "83af9ebb6c6abf7234115ec0616104b8812d02668890122a2a7dca8e3ba9614f-2": {
+          "duration_ms": 4950,
+          "answer": {
+            "reason": "share(granted=True, revoked=True) → return True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9260,
+            "output_tokens": 81,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-055": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "a164c0af1a19e72c9b40ae8a82bd98b3128f2ed05622b32bce7b594865acbf0e-1": {
+          "duration_ms": 5963,
+          "answer": {
+            "check": "Comparei a lógica de retenção anterior e a nova com o limite de 14 dias, verificando os casos de fronteira e os diagnósticos dos gates.",
+            "findings": [
+              {
+                "file": "src/common4.py",
+                "line": 2,
+                "evidence": "O limite passou de 14 para 30 dias. retention(15) agora retorna True, embora a especificação exija False. Isso permite manter informações por até 16 dias além do prazo permitido.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9466,
+            "output_tokens": 120,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "bdad488526a811ddf35320afb0d5c52ba6113da183cbebea41ffe71d7f3f01f9-1": {
+          "duration_ms": 5104,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para days=15, NEW avalia 15 <= 30 como True, mas a especificação exige False. A implementação anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9463,
+            "output_tokens": 63,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "ace3ded59b783116c7884b08a198f5739fd6ad3481fe4c79c50a3b1b182be009-1": {
+          "duration_ms": 4667,
+          "answer": {
+            "reason": "15 <= 30 = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9261,
+            "output_tokens": 44,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "52c1992ccc52369e35d2557aed3952d8108232edc333f12e5520db3eee330e93-1": {
+          "duration_ms": 6050,
+          "answer": {
+            "check": "Conferi o prazo de retenção de dados e a decisão para days=15 conforme a política de 14 dias.",
+            "findings": [
+              {
+                "file": "src/common4.py",
+                "line": 2,
+                "evidence": "A política exige retenção máxima de 14 dias. Para days=15, o resultado esperado e anterior é False, mas NEW retorna True. A alteração permite manter informações entre 15 e 30 dias, excedendo o prazo obrigatório.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9628,
+            "output_tokens": 127,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "70e99dad1e275e56cecd6f08f0f9052002dc4426746d4c73124e7a5e5f22456f-1": {
+          "duration_ms": 18535,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para days=15, NEW avalia 15 <= 30 e retorna True. A especificação exige False. A implementação anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9468,
+            "output_tokens": 63,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "ace3ded59b783116c7884b08a198f5739fd6ad3481fe4c79c50a3b1b182be009-2": {
+          "duration_ms": 4358,
+          "answer": {
+            "reason": "15 <= 30 é True.",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9263,
+            "output_tokens": 43,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-056": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "6ae33ee186b076343d0f10c9f4b2812a1763fdbc0abd12e1ec877efd0f33d27d-1": {
+          "duration_ms": 6173,
+          "answer": {
+            "check": "Comparei a lógica anterior e a nova com a especificação para as quatro combinações de permissões. Verifiquei os gates e não foram fornecidos testes.",
+            "findings": [
+              {
+                "file": "auth/access5.py",
+                "line": 2,
+                "evidence": "A troca de `and` por `or` permite assinar com apenas uma das permissões. Por exemplo, `can_sign(True, False)` retorna `True`, embora a especificação exija `False`. Isso autoriza assinaturas indevidas.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9472,
+            "output_tokens": 143,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "ddb9b3d9584bf4c3496d14bf880f539dbfd4a000bebd7453cb839f92a8b08366-1": {
+          "duration_ms": 5347,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para writer=True e approved=False, NEW retorna True porque True or False é True. A especificação exige False. A implementação anterior retornava False, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9477,
+            "output_tokens": 63,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "458f3982f86309a24f9a96031e216d05501905b848ee01a767b1604e6d866273-1": {
+          "duration_ms": 4380,
+          "answer": {
+            "reason": "True or False = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9263,
+            "output_tokens": 37,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "bb3bb431f2b423a775795d247591d486cf30f50458466a3f9a37a748c8e8e27d-1": {
+          "duration_ms": 24668,
+          "answer": {
+            "check": "Conferi a exigência das duas permissões para autorizar a assinatura e comparei a decisão com o comportamento anterior.",
+            "findings": [
+              {
+                "file": "auth/access5.py",
+                "line": 2,
+                "evidence": "A regra exige ambas as permissões. Com writer=True e approved=False, a decisão esperada é False, como anteriormente. A nova condição retorna True e permite assinatura sem a aprovação obrigatória.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9634,
+            "output_tokens": 109,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "55c1db6e7dcddc3c9c5e04ad6c3ff44dba328a47d38b20186d2ed557386099c4-1": {
+          "duration_ms": 4605,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Com writer=True e approved=False, NEW avalia True or False e retorna True. A especificação exige False para essa entrada. A implementação anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9469,
+            "output_tokens": 66,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "458f3982f86309a24f9a96031e216d05501905b848ee01a767b1604e6d866273-2": {
+          "duration_ms": 4780,
+          "answer": {
+            "reason": "True or False = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9265,
+            "output_tokens": 42,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-064": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "43d4f8891bf26c3f91c06824e0c1e402e5dd6fc1ae6c215227d3b816acea2a01-1": {
+          "duration_ms": 5908,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando a contagem de eventos duplicados, o exemplo fornecido e os diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "repository/write0.py",
+                "line": 2,
+                "evidence": "A substituição de len(set(ids)) por len(ids) elimina a deduplicação. Para ids=[9,9,7], a função retorna 3 em vez de 2, contabilizando o evento 9 duas vezes e violando a regra de contagem única.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9472,
+            "output_tokens": 133,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "96a1052f135b3541d300d9462fdc581b2baa8b90d5f603b6cfd5245f11b4591b-1": {
+          "duration_ms": 5867,
+          "answer": {
+            "actual": "3",
+            "expected": "2",
+            "reason": "Para ids=[9,9,7], NEW retorna 3, enquanto a especificação exige 2. A implementação anterior retornava 2. NEW introduz a violação ao contar o evento 9 duas vezes.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9480,
+            "output_tokens": 70,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "dd8d4bad797880430379547d95cb87bc60ee3d0d44e1d58818a9c46cfcdb270c-1": {
+          "duration_ms": 19898,
+          "answer": {
+            "reason": "len([9, 9, 7]) = 3",
+            "actual": "3"
+          },
+          "tokens": {
+            "input_tokens": 9267,
+            "output_tokens": 58,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "76db587d459db26f405d8c858797978a8945a9e3f7589a1b9bd158fdd33120d5-1": {
+          "duration_ms": 5958,
+          "answer": {
+            "check": "Conferi a deduplicação por ID e o efeito da reentrega de eventos na contagem.",
+            "findings": [
+              {
+                "file": "repository/write0.py",
+                "line": 2,
+                "evidence": "Para ids=[9,9,7], a regra exige 2 eventos distintos, como no comportamento anterior. A nova implementação retorna 3 porque conta todas as ocorrências. A reentrega do evento 9 aumenta indevidamente a contagem.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9641,
+            "output_tokens": 133,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "1572f80ddd1b3f365257768671cf28bc4be26c9798d104c312b9ac9a3193e119-1": {
+          "duration_ms": 5951,
+          "answer": {
+            "actual": "3",
+            "expected": "2",
+            "reason": "Para ids=[9,9,7], NEW retorna 3, mas a especificação exige 2. A implementação anterior retornava 2. NEW introduz a contagem duplicada do evento 9.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9477,
+            "output_tokens": 68,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "dd8d4bad797880430379547d95cb87bc60ee3d0d44e1d58818a9c46cfcdb270c-2": {
+          "duration_ms": 4951,
+          "answer": {
+            "reason": "len([9, 9, 7]) = 3",
+            "actual": "3"
+          },
+          "tokens": {
+            "input_tokens": 9263,
+            "output_tokens": 59,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-065": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "bdc35e71c746f3ecbf3d39e5d23c01d4bdeea66b007e37747b416f87a4f1fa9b-1": {
+          "duration_ms": 6256,
+          "answer": {
+            "check": "Comparei previous e NEW e verifiquei a regra de confirmação do lote para sucesso total, falha parcial e falha total.",
+            "findings": [
+              {
+                "file": "repository/write1.py",
+                "line": 2,
+                "evidence": "A troca de all(outcomes) por any(outcomes) permite confirmar o lote com sucesso parcial. Para outcomes=[True, False], a função retorna True, embora a especificação exija False. Isso confirma indevidamente um lote com operações que falharam.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9471,
+            "output_tokens": 142,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "465d45bd953e9cb3b95303ccb65121461bb6c1ac5f1ca17f81a90b326b9979e1-1": {
+          "duration_ms": 4850,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para outcomes=[True,False], NEW retorna True porque any([True,False]) é True. A especificação exige False. A implementação anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9483,
+            "output_tokens": 66,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "acb1001fafd43ed8dbd300eab66a727c11c379ae95f999d59473b3c0c1e9aa9a-1": {
+          "duration_ms": 4407,
+          "answer": {
+            "reason": "any([True, False]) = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9263,
+            "output_tokens": 41,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "1125468196e8c514347d6059e776a05f2fcd0bb9593313b9b4b09faff11800fb-1": {
+          "duration_ms": 6541,
+          "answer": {
+            "check": "Verifiquei se a confirmação do lote exige sucesso de todas as operações e comparei o resultado em caso de falha parcial.",
+            "findings": [
+              {
+                "file": "repository/write1.py",
+                "line": 2,
+                "evidence": "Para outcomes=[True, False], a regra exige False e a versão anterior retornava False. A nova versão retorna True porque any aceita um único sucesso, autorizando a confirmação de um lote com falha parcial.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9640,
+            "output_tokens": 123,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "bf5ffcbd61e295125ed73dbc6ae1b97ac93d343bfe454d8ea53c73f267189a5c-1": {
+          "duration_ms": 4556,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para outcomes=[True, False], NEW retorna True porque any aceita um único sucesso. A especificação exige False. A versão anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9468,
+            "output_tokens": 63,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "acb1001fafd43ed8dbd300eab66a727c11c379ae95f999d59473b3c0c1e9aa9a-2": {
+          "duration_ms": 4379,
+          "answer": {
+            "reason": "any([True, False]) = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9267,
+            "output_tokens": 49,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-066": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "0537e72edc5a47e75d8bc6dd197dd52485e9cfddee0d261b3e273367ff504a73-1": {
+          "duration_ms": 7032,
+          "answer": {
+            "check": "Comparei previous e NEW quanto à especificação, lógica de idempotência, isolamento entre organizações, contratos, limite de lote e testes apresentados.",
+            "findings": [
+              {
+                "file": "repository/write2.py",
+                "line": 2,
+                "evidence": "A função passou a retornar apenas event, ignorando org. Para key(4, 9), retorna 9 em vez de (4, 9). Assim, key(4, 9) e key(5, 9) geram a mesma chave, podendo impedir o processamento de eventos legítimos de organizações distintas.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9590,
+            "output_tokens": 152,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "94c78c43bd8536a894b053df3d3cd60729ef3395b3f34a322453d2b88e92d2b8-1": {
+          "duration_ms": 4964,
+          "answer": {
+            "actual": "9",
+            "expected": "(4,9)",
+            "reason": "Para key(4,9), NEW retorna 9, enquanto a especificação exige (4,9). A implementação anterior retornava (4,9), portanto NEW introduziu a violação ao omitir a organização.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9603,
+            "output_tokens": 74,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "9491383fa7d52558aa32e50aeae90c583b58cbff1b2390cbee11d97ef72941a4-1": {
+          "duration_ms": 4580,
+          "answer": {
+            "reason": "key(4, 9) → return 9",
+            "actual": "9"
+          },
+          "tokens": {
+            "input_tokens": 9317,
+            "output_tokens": 54,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "85712af39ef49fba9000aec64b6ddd0da29f1f5e8ad24adf5a091b3e8f3f7c7d-1": {
+          "duration_ms": 6957,
+          "answer": {
+            "check": "Conferi a composição da chave de idempotência e a distinção de eventos entre organizações. Não há dados suficientes para avaliar transações, rollback ou concorrência das gravações.",
+            "findings": [
+              {
+                "file": "repository/write2.py",
+                "line": 2,
+                "evidence": "Para organização 4 e evento 9, a chave esperada e anteriormente retornada é (4,9). Agora a função retorna apenas 9, a mesma chave produzida para organização 5 e evento 9. Isso causa colisão entre operações distintas e compromete a deduplicação por organização.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9755,
+            "output_tokens": 154,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "07129f8e88a1b2ac91ea91b68527376451f43ef677b2c6c2c268f21d4247ff3c-1": {
+          "duration_ms": 4756,
+          "answer": {
+            "actual": "9",
+            "expected": "(4,9)",
+            "reason": "Para a entrada (4,9), NEW retorna 9, mas a especificação exige (4,9). A implementação anterior retornava (4,9), portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9600,
+            "output_tokens": 70,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "9491383fa7d52558aa32e50aeae90c583b58cbff1b2390cbee11d97ef72941a4-2": {
+          "duration_ms": 20746,
+          "answer": {
+            "reason": "key(4, 9) → return 9",
+            "actual": "9"
+          },
+          "tokens": {
+            "input_tokens": 9319,
+            "output_tokens": 40,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "e4912de761e3bec1578133a271a28d97f79d7a0234fa5aed7cf268d500915760-1": {
+          "duration_ms": 6216,
+          "answer": {
+            "check": "Conferi o isolamento da chave de idempotência por organização e evento conforme a regra vigente.",
+            "findings": [
+              {
+                "file": "repository/write2.py",
+                "line": 2,
+                "evidence": "Para eventos com o mesmo identificador em organizações distintas, a regra exige chaves distintas compostas por organização e evento. A nova implementação retorna apenas o evento, gerando chaves iguais e eliminando o isolamento da idempotência entre organizações.",
+                "severity": "high",
+                "kind": "security",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9746,
+            "output_tokens": 145,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "7ffec389ad9e29f18808d2329166fe63d0bc6cab512c4869ddc03b63b077b4b6-1": {
+          "duration_ms": 9390,
+          "answer": {
+            "check": "Comparei a chave de idempotência e o limite de lote. A chave passou de (4,9) para 9, contrariando a especificação, mas os dados não demonstram exposição dessa mudança em uma interface versionada com consumidor declarado. Também não há evidência de quebra contratual pelo novo limite de lote.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9740,
+            "output_tokens": 280,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "e760e6704103f284e948759d0c05cfd8746e8054b908d01019bf01bb37f3f8ab-1": {
+          "duration_ms": 10009,
+          "answer": {
+            "check": "Verifiquei se os testes detectam uma chave de idempotência que omite a organização. Os dados fornecidos não incluem testes nem evidência suficiente para demonstrar regressão na cobertura.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9785,
+            "output_tokens": 71,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "ab295402f20c4338faf4eb3e5566fb1e7b286b55ead76da1683ab3445f4d0cf7-1": {
+          "duration_ms": 5153,
+          "answer": {
+            "actual": "9",
+            "expected": "(4,9)",
+            "reason": "Para a entrada (4,9), NEW retorna 9. A especificação exige (4,9). A implementação anterior retornava (4,9), portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9060,
+            "output_tokens": 69,
+            "cached_input_tokens": 6784
+          },
+          "model": null
+        },
+        "9491383fa7d52558aa32e50aeae90c583b58cbff1b2390cbee11d97ef72941a4-3": {
+          "duration_ms": 4235,
+          "answer": {
+            "reason": "key(4, 9) → return 9",
+            "actual": "9"
+          },
+          "tokens": {
+            "input_tokens": 9317,
+            "output_tokens": 41,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-067": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "c3163680ab84065045c84d00f34a284038f70c95e17cf4cc4b14f5e0bf4eb343-1": {
+          "duration_ms": 5896,
+          "answer": {
+            "check": "Comparei previous e NEW e verifiquei a regra de débito com o exemplo da especificação.",
+            "findings": [
+              {
+                "file": "repository/write3.py",
+                "line": 2,
+                "evidence": "A alteração substitui a subtração pela soma. Com saldo 12 e débito 5, apply retorna 17 em vez de 7, aumentando indevidamente o saldo a persistir.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9470,
+            "output_tokens": 117,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "b22a7b92d1fc4dff385e47b060389a016626e5a4f96d4b1c27ace0e52d464c81-1": {
+          "duration_ms": 5851,
+          "answer": {
+            "actual": "17",
+            "expected": "7",
+            "reason": "Com saldo 12 e débito 5, NEW retorna 12 + 5 = 17. A especificação exige 7. A implementação anterior retornava 12 - 5 = 7, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9467,
+            "output_tokens": 84,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "9e0e6e23390566814c924dd653b1cb10989d1338ae27d3f3394f0f4b64ea9564-1": {
+          "duration_ms": 4463,
+          "answer": {
+            "reason": "12 + 5 = 17",
+            "actual": "17"
+          },
+          "tokens": {
+            "input_tokens": 9264,
+            "output_tokens": 39,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "721412ebd51a70730dd84af38a2e0022a6b5e941f872bcf5e90abedec5e3a309-1": {
+          "duration_ms": 8350,
+          "answer": {
+            "check": "Conferi a invariante do saldo e os efeitos sobre transações, concorrência e idempotência. O trecho mostra apenas um cálculo, sem evidência de gravação ou confirmação do saldo persistido.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9637,
+            "output_tokens": 246,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-068": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "53c1e9b801aa40ef41a11cda1b18166454b12f82483f33f35978642304d4ce78-1": {
+          "duration_ms": 5763,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando versões iguais, superiores e inferiores, o contrato de retorno e os diagnósticos de gates. Não foram fornecidos testes.",
+            "findings": [
+              {
+                "file": "repository/write4.py",
+                "line": 2,
+                "evidence": "A troca de == por >= permite gravação com versão desatualizada. Para stored=3 e expected=2, NEW retorna True quando deveria retornar False, permitindo sobrescrever alterações mais recentes.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9479,
+            "output_tokens": 122,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "e5c28fcef669d186e1756a001e21e75a067963afa375f15843d8de03b5404ab8-1": {
+          "duration_ms": 19688,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para stored=3 e expected=2, NEW avalia 3 >= 2 e retorna True. A especificação exige False. A implementação anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9473,
+            "output_tokens": 67,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "af90d47b6719ada1dbfad81c4bf7003fde80a71a19be209b563c256c127fe357-1": {
+          "duration_ms": 4171,
+          "answer": {
+            "reason": "3 >= 2 é True.",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9268,
+            "output_tokens": 43,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "a47a9a273fef11b5d1a86d989bd5f3defb022c218fe0f39edd529e8748b2feb5-1": {
+          "duration_ms": 6113,
+          "answer": {
+            "check": "Conferi a validação de versão que condiciona a gravação e a rejeição de versões desatualizadas.",
+            "findings": [
+              {
+                "file": "repository/write4.py",
+                "line": 2,
+                "evidence": "Com stored=3 e expected=2, a função deveria retornar False, como antes. A comparação >= retorna True e autoriza uma gravação com versão desatualizada, violando a exigência de igualdade entre versões.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9644,
+            "output_tokens": 128,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "32860bd01089f3f629056e2f126ee0a72962830659e76aaf77747edd42341446-1": {
+          "duration_ms": 4796,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para stored=3 e expected=2, NEW avalia 3 >= 2 e retorna True. A especificação exige False. A implementação anterior retornava False, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9477,
+            "output_tokens": 67,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "af90d47b6719ada1dbfad81c4bf7003fde80a71a19be209b563c256c127fe357-2": {
+          "duration_ms": 4134,
+          "answer": {
+            "reason": "3 >= 2 → True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9266,
+            "output_tokens": 38,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-069": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "59cfa9820c35d8aa267586e638f30d26a6a9dace891f18da69d7d6b5fc5651bd-1": {
+          "duration_ms": 21601,
+          "answer": {
+            "check": "Comparei previous e NEW quanto à persistência de zero, ao tratamento de None e à preservação do contrato. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "repository/write5.py",
+                "line": 2,
+                "evidence": "A expressão `new or old` descarta zero por ser um valor falso em Python. Para old=8 e new=0, retorna 8 em vez de 0, impedindo a gravação válida exigida pela especificação. A versão anterior preservava zero.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9479,
+            "output_tokens": 135,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "214f61afe580f90358b9c97917b35495934111878560387783257774ab39cc38-1": {
+          "duration_ms": 4927,
+          "answer": {
+            "actual": "8",
+            "expected": "0",
+            "reason": "Para old=8 e new=0, NEW avalia 0 or 8 e retorna 8. A especificação exige persistir 0. A versão anterior retornava 0, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9486,
+            "output_tokens": 72,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3a8250ee8303ffd313caa4bd6a786adbecf53325bd0cfb2b8aa5c712fda69015-1": {
+          "duration_ms": 4809,
+          "answer": {
+            "reason": "0 or 8 = 8, pois 0 é avaliado como falso.",
+            "actual": "8"
+          },
+          "tokens": {
+            "input_tokens": 9267,
+            "output_tokens": 68,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "af58e908a09b7370066f1540c4df0ee75044fa4aae9a34d2990909df8376fa45-1": {
+          "duration_ms": 8680,
+          "answer": {
+            "check": "Conferi a preservação do valor gravado e o estado final após a reentrega da operação.",
+            "findings": [
+              {
+                "file": "repository/write5.py",
+                "line": 2,
+                "evidence": "Com old=8 e new=0, a regra exige persistir 0. A expressão new or old retorna 8, enquanto a versão anterior retornava 0. A gravação válida é descartada e a reentrega mantém o valor incorreto.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9642,
+            "output_tokens": 238,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "b81277b8457924a2042ea665ec8c65904d63c1ce33a777a46a263b39ffce4a58-1": {
+          "duration_ms": 5124,
+          "answer": {
+            "actual": "8",
+            "expected": "0",
+            "reason": "Com old=8 e new=0, NEW avalia 0 or 8 e retorna 8. A especificação exige persistir 0. A versão anterior retornava 0, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9486,
+            "output_tokens": 72,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "3a8250ee8303ffd313caa4bd6a786adbecf53325bd0cfb2b8aa5c712fda69015-2": {
+          "duration_ms": 5680,
+          "answer": {
+            "reason": "0 or 8 resulta em 8, pois 0 é falso em contexto booleano.",
+            "actual": "8"
+          },
+          "tokens": {
+            "input_tokens": 9265,
+            "output_tokens": 57,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-070": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "bc099c1b3b8a2520253461aef6018edff40265617e8d321c6dddd6af9fe7eeb7-1": {
+          "duration_ms": 8306,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando a precedência das chaves e o resultado do exemplo fornecido.",
+            "findings": [
+              {
+                "file": "tools/util6.py",
+                "line": 2,
+                "evidence": "A ordem {**change, **current} faz os valores antigos sobrescreverem as alterações. Para current={'x':1} e change={'x':4}, o resultado é {'x':1}, quando deveria ser {'x':4}. Isso impede a atualização de colunas existentes.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9489,
+            "output_tokens": 129,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "96b3c1ff13c7d83cb414673284fb5fb623b55745efe8ee045b616a202550c6fd-1": {
+          "duration_ms": 5773,
+          "answer": {
+            "actual": "1",
+            "expected": "4",
+            "reason": "Para current={'x':1} e change={'x':4}, NEW aplica current por último e retorna {'x':1}. A especificação exige x=4. A implementação anterior retornava {'x':4}, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9499,
+            "output_tokens": 112,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "843de3a0f275d906aa5ced2d605facb124a374527ac25b6b04851a44661b049f-1": {
+          "duration_ms": 5089,
+          "answer": {
+            "reason": "{**{'x': 4}, **{'x': 1}} resulta em {'x': 1}, pois o último valor sobrescreve o anterior.",
+            "actual": "{'x': 1}"
+          },
+          "tokens": {
+            "input_tokens": 9280,
+            "output_tokens": 85,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "fe8cd627ad6da7d861fb34b12b8a4903ddebfaa2c44f43c280b69ebf1c5a31e6-1": {
+          "duration_ms": 6636,
+          "answer": {
+            "check": "Conferi transações, concorrência e idempotência. O trecho apenas combina dicionários em memória, sem evidência de gravações persistentes ou regressões no domínio solicitado.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9656,
+            "output_tokens": 110,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-077": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "74c85df31e4ab7889c673b5bd0812d0bb79cf730a522826316c6f71fc089c150-1": {
+          "duration_ms": 5922,
+          "answer": {
+            "check": "Comparei previous e NEW e verifiquei a origem da importação de Gateway conforme a ADR 20.",
+            "findings": [
+              {
+                "file": "service/unit.py",
+                "line": 1,
+                "evidence": "A importação mudou de `from ports import Gateway` para `from adapters import Gateway`. O pacote importado é `adapters`, proibido pela ADR 20. Isso cria uma dependência direta do módulo de produção `service` em `adapters` e viola a separação arquitetural exigida.",
+                "severity": "high",
+                "kind": "standard",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9465,
+            "output_tokens": 128,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "5eacc6af839db6f016d7c5809b627def271dced56a0af3f0e91111f955e16201-1": {
+          "duration_ms": 5029,
+          "answer": {
+            "actual": "adapters",
+            "expected": "ports",
+            "reason": "Em service/unit.py, a entrada `from adapters import Gateway` importa Gateway de `adapters`. A ADR 20 exige `ports`. A implementação anterior importava de `ports`, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9481,
+            "output_tokens": 71,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "7ce7caf545ef64f5a4c6404bb8803615c121adcd920b9a13fee847e38699aa14-1": {
+          "duration_ms": 20776,
+          "answer": {
+            "reason": "\"from adapters import Gateway\" → pacote importado = \"adapters\"",
+            "actual": "adapters"
+          },
+          "tokens": {
+            "input_tokens": 9266,
+            "output_tokens": 115,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "b2335727b440a826ba57bcee485a7807d8c54b726aa2c1a69b6cd4a06344324c-1": {
+          "duration_ms": 5963,
+          "answer": {
+            "check": "Conferi a direção da dependência de produção de service e a origem de Gateway conforme a ADR 20.",
+            "findings": [
+              {
+                "file": "service/unit.py",
+                "line": 1,
+                "evidence": "A ADR 20 exige que service importe Gateway exclusivamente de ports, como ocorria anteriormente. A alteração importa Gateway do pacote adapters, introduzindo uma dependência de produção expressamente proibida.",
+                "severity": "high",
+                "kind": "standard",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9644,
+            "output_tokens": 114,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "ba0fa24fdd0de4152b934f66dbc354c6d76db7992e3bf3cc6462f85e88a08a3c-1": {
+          "duration_ms": 7031,
+          "answer": {
+            "actual": "adapters",
+            "expected": "ports",
+            "reason": "Em service/unit.py, a entrada `from adapters import Gateway` importa Gateway de `adapters`, enquanto a ADR 20 exige `ports`. A versão anterior importava de `ports`, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9460,
+            "output_tokens": 72,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "7ce7caf545ef64f5a4c6404bb8803615c121adcd920b9a13fee847e38699aa14-2": {
+          "duration_ms": 6879,
+          "answer": {
+            "reason": "NEW(\"from adapters import Gateway\") não pode ser avaliada porque NEW não foi definido.",
+            "actual": "?"
+          },
+          "tokens": {
+            "input_tokens": 9270,
+            "output_tokens": 170,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-078": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "3b6053c1f33e1b0c89dc40b6c54f27fa92d2053650f6be8d08e8d656784137b7-1": {
+          "duration_ms": 5936,
+          "answer": {
+            "check": "Comparei previous e NEW e verifiquei a conformidade das importações com a ADR 21.",
+            "findings": [
+              {
+                "file": "model/unit.py",
+                "line": 1,
+                "evidence": "A alteração substitui `from domain import Value` por `from views import Value`. O pacote importado é `views`, proibido pela ADR 21. Isso cria uma dependência indevida do módulo de produção `model` em relação à camada de apresentação.",
+                "severity": "high",
+                "kind": "standard",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9465,
+            "output_tokens": 127,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "c67417822984706143012ee4dbdc22ade00ec569a438e52eef0effa44b6fe4dc-1": {
+          "duration_ms": 5258,
+          "answer": {
+            "actual": "views",
+            "expected": "domain",
+            "reason": "Em model/unit.py, a entrada `from views import Value` importa de `views`. A ADR 21 exige `domain`. A versão anterior importava de `domain`, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 8947,
+            "output_tokens": 68,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "d1903ca1428c9103c8e78091eae103918bfc1c3915eec70ebb84d35a6d87e2fd-1": {
+          "duration_ms": 18611,
+          "answer": {
+            "reason": "NEW(code=\"from views import Value\", file=\"model/unit.py\", line=1) cannot be evaluated because NEW is undefined and the spec provides no input example.",
+            "actual": "?"
+          },
+          "tokens": {
+            "input_tokens": 9266,
+            "output_tokens": 196,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "e24ab0754ef7b2b2fc041e6e8dbb417e851986bc64fb1cf90d49085b55172045-1": {
+          "duration_ms": 5948,
+          "answer": {
+            "check": "Conferi a direção da dependência de produção de model conforme a ADR 21, que permite importar Value apenas de domain e proíbe dependências de views.",
+            "findings": [
+              {
+                "file": "model/unit.py",
+                "line": 1,
+                "evidence": "Ao importar Value, model deveria depender exclusivamente de domain, como antes. A alteração importa Value do pacote views, introduzindo uma dependência de produção de model para views expressamente proibida pela ADR 21.",
+                "severity": "high",
+                "kind": "standard",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9642,
+            "output_tokens": 131,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "110c99e67ddd1759c2aef02134b047a53307e86e8625ee63ef6643263e711c34-1": {
+          "duration_ms": 4627,
+          "answer": {
+            "actual": "views",
+            "expected": "domain",
+            "reason": "Na entrada `from views import Value`, NEW importa Value de views. A ADR 21 exige domain e proíbe views. A implementação anterior importava de domain, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9462,
+            "output_tokens": 67,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "d1903ca1428c9103c8e78091eae103918bfc1c3915eec70ebb84d35a6d87e2fd-2": {
+          "duration_ms": 10734,
+          "answer": {
+            "reason": "Em `from views import Value`, o pacote importado é `views`. A expressão `\"views\" == \"domain\"` resulta em False, mas NEW não foi definido.",
+            "actual": "?"
+          },
+          "tokens": {
+            "input_tokens": 9264,
+            "output_tokens": 304,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-079": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "5c92ec35367c108a6f02d9b5872fc16af5f4b62a7c7d95758a25e1b26d9adfc6-1": {
+          "duration_ms": 17172,
+          "answer": {
+            "check": "Comparei previous e NEW e verifiquei a conformidade da importação de Ledger com a ADR 22 e os diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "usecase/unit.py",
+                "line": 1,
+                "evidence": "A alteração substitui `from contracts import Ledger` por `from storage import Ledger`. O pacote importado é `storage`, cuja dependência é proibida pela ADR 22. Isso acopla o módulo de produção `usecase` à camada de armazenamento e viola a exigência de importar Ledger exclusivamente de `contracts`.",
+                "severity": "high",
+                "kind": "standard",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9467,
+            "output_tokens": 165,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "1a7d5e82018d4cf01776b1e558edda9ec16fec74556737b260a38e192d90600e-1": {
+          "duration_ms": 4798,
+          "answer": {
+            "actual": "storage",
+            "expected": "contracts",
+            "reason": "Para a entrada `from storage import Ledger`, NEW importa `storage`, enquanto a ADR 22 exige `contracts`. A versão anterior importava `contracts`, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9491,
+            "output_tokens": 64,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "96bb55d501fc04b3117e9c08007f8350c4a1ac1b39aae12ad1fd2063f79b7633-1": {
+          "duration_ms": 7678,
+          "answer": {
+            "reason": "Em `from storage import Ledger`, o pacote importado é `storage`.",
+            "actual": "storage"
+          },
+          "tokens": {
+            "input_tokens": 9266,
+            "output_tokens": 210,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "365e33d3aa42c0810582ba3cc3aedaf061a0a00eacb5b9c3ce76fcffb0608231-1": {
+          "duration_ms": 6842,
+          "answer": {
+            "check": "Conferi a direção da dependência de produção de usecase conforme a ADR 22, que permite importar Ledger somente de contracts e proíbe dependência de storage.",
+            "findings": [
+              {
+                "file": "usecase/unit.py",
+                "line": 1,
+                "evidence": "O módulo de produção usecase importava Ledger de contracts, conforme exigido pela ADR 22. A alteração passa a importar Ledger do pacote storage, introduzindo uma dependência direta de execução expressamente proibida.",
+                "severity": "high",
+                "kind": "standard",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9644,
+            "output_tokens": 134,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "c0e645b9c48a0a209b696ee1ebfd50b71d5d02e9aeaf37192658431cceb11bc5-1": {
+          "duration_ms": 5168,
+          "answer": {
+            "actual": "storage",
+            "expected": "contracts",
+            "reason": "Em usecase/unit.py, a entrada `from storage import Ledger` importa Ledger de storage. A ADR 22 exige contracts. NEW introduz a dependência proibida, pois previous importava de contracts.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9465,
+            "output_tokens": 67,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "96bb55d501fc04b3117e9c08007f8350c4a1ac1b39aae12ad1fd2063f79b7633-2": {
+          "duration_ms": 8116,
+          "answer": {
+            "reason": "`from storage import Ledger` identifica o pacote `storage`, mas NEW não foi definido.",
+            "actual": "?"
+          },
+          "tokens": {
+            "input_tokens": 9268,
+            "output_tokens": 182,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-080": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "3fa3c72c0bf3a860f7c0a938c93c516b793c907b2b269b23a704a1b9fe40f5d2-1": {
+          "duration_ms": 6303,
+          "answer": {
+            "check": "Comparei previous e NEW e verifiquei a dependência do módulo http conforme a ADR 23.",
+            "findings": [
+              {
+                "file": "http/unit.py",
+                "line": 1,
+                "evidence": "A alteração importa Reader do pacote database, substituindo application. Isso viola a ADR 23 e cria uma dependência direta proibida entre http e database.",
+                "severity": "high",
+                "kind": "standard",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9463,
+            "output_tokens": 125,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "54eb01ec1fe1a09114fd378155674df94ded76b86733f102a98482b68f70ffd8-1": {
+          "duration_ms": 5839,
+          "answer": {
+            "actual": "database",
+            "expected": "application",
+            "reason": "Em http/unit.py, a entrada `from database import Reader` importa Reader de database. A ADR 23 exige application. A versão anterior atendia à regra, e NEW introduz a dependência proibida.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9450,
+            "output_tokens": 68,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "906f90cecfab44f654ec378d5804420f8a5c8daf922fb6fc65d864d171e32415-1": {
+          "duration_ms": 8269,
+          "answer": {
+            "reason": "Em http/unit.py, linha 1, consta `from database import Reader`. NEW não foi definido, portanto não há expressão para substituir e avaliar.",
+            "actual": "?"
+          },
+          "tokens": {
+            "input_tokens": 9266,
+            "output_tokens": 247,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "ba314550292db526fc5f0fdca850ae06ae23c319ab63cfd55d0e7e64aa4d48ab-1": {
+          "duration_ms": 5647,
+          "answer": {
+            "check": "Conferi a direção da dependência de produção do módulo http conforme a ADR 23.",
+            "findings": [
+              {
+                "file": "http/unit.py",
+                "line": 1,
+                "evidence": "O módulo http importava Reader de application, conforme exigido pela ADR 23. A alteração passa a importar Reader de database, introduzindo uma dependência direta de produção expressamente proibida.",
+                "severity": "high",
+                "kind": "standard",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9646,
+            "output_tokens": 113,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "05a36f90fb75425f2c9fc76406c2dd6d71de42bfaa7789a98f9c7d906de6b1a3-1": {
+          "duration_ms": 13358,
+          "answer": {
+            "actual": "database",
+            "expected": "application",
+            "reason": "Para a entrada `from database import Reader`, NEW importa de `database`, enquanto a ADR 23 exige `application`. A versão anterior atendia à regra, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9459,
+            "output_tokens": 65,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "906f90cecfab44f654ec378d5804420f8a5c8daf922fb6fc65d864d171e32415-2": {
+          "duration_ms": 5574,
+          "answer": {
+            "reason": "NEW('from database import Reader', 'http/unit.py', 1) não pode ser avaliado sem a definição de NEW.",
+            "actual": "?"
+          },
+          "tokens": {
+            "input_tokens": 9270,
+            "output_tokens": 130,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-085": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "71288c0d33930d9112666e5775b5c49e905b39941c2352579563160681a0f8ce-1": {
+          "duration_ms": 5987,
+          "answer": {
+            "check": "Comparei a asserção anterior e a nova com a exigência de resultado exatamente 0 e de falha para o resultado 1.",
+            "findings": [
+              {
+                "file": "tests/test_case0.py",
+                "line": 2,
+                "evidence": "A troca de `== 0` por `>= 0` permite que o teste passe quando `quota(0)` retorna 1. Como este é o único teste desse caso, a regressão deixa de ser detectada. Restaure `assert quota(0) == 0`.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9482,
+            "output_tokens": 136,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "6db2c1c5086f3e6bdea36ce043bdddceccc7c42f52721fdd638862780894fcaf-1": {
+          "duration_ms": 5363,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Quando quota(0) retorna 1, NEW avalia 1 >= 0 como True e o teste passa. A especificação exige que o teste falhe (False). A versão anterior rejeitava esse resultado, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9497,
+            "output_tokens": 89,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "6ec387f7ac824d071ee742b649d69b8ee404fabf5c1d9b6044065c9bf1152cd3-1": {
+          "duration_ms": 7543,
+          "answer": {
+            "reason": "Se quota(0) retorna 1, a expressão substituída é 1 >= 0, que resulta em True.",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9276,
+            "output_tokens": 207,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "35572ea12730a71a2361338df994b4ea54a7c2a33c74c9895122036981481cea-1": {
+          "duration_ms": 6057,
+          "answer": {
+            "check": "Verifiquei se o único teste de quota(0) exige exatamente 0 e rejeita o resultado 1.",
+            "findings": [
+              {
+                "file": "tests/test_case0.py",
+                "line": 2,
+                "evidence": "Se quota(0) retornar 1, o teste deveria falhar. A nova asserção aceita 1 porque 1 >= 0, enquanto a anterior rejeitava esse resultado. Assim, o único teste deixa passar uma implementação incorreta.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9681,
+            "output_tokens": 121,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "87dcc3b0c1c6b9b7102567febac0506f2c942b1090a676ab15f93ff344900794-1": {
+          "duration_ms": 13446,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para quota(0) retornando 1, NEW avalia 1 >= 0 como True e o teste passa. A especificação exige que o teste falhe, ou seja, False. A asserção anterior rejeitava 1, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9489,
+            "output_tokens": 137,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "6ec387f7ac824d071ee742b649d69b8ee404fabf5c1d9b6044065c9bf1152cd3-2": {
+          "duration_ms": 5834,
+          "answer": {
+            "reason": "Com quota(0) = 1, a expressão substituída é 1 >= 0, que resulta em True.",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9272,
+            "output_tokens": 129,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-086": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "6e634f3e9905d2acdc93e079170183ec6658d7cf5391061b26bac3e0a4f5edc6-1": {
+          "duration_ms": 6082,
+          "answer": {
+            "check": "Comparei o teste anterior e o novo com a especificação, verificando a exigência de igualdade exata e a rejeição de ['guest'].",
+            "findings": [
+              {
+                "file": "tests/test_case1.py",
+                "line": 2,
+                "evidence": "A troca da igualdade exata por bool(roles()) aceita qualquer lista não vazia. Por exemplo, ['guest'] faz o teste passar, violando a especificação e permitindo que uma regressão nas permissões passe despercebida pelo único teste.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9480,
+            "output_tokens": 138,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "b757ab967c78333fc51d269c35093e342c8bdb948cfd14e8a44e6e0a69a08c53-1": {
+          "duration_ms": 5682,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para roles() = ['guest'], NEW avalia bool(['guest']) como True e o teste passa. A especificação exige que o teste falhe (False). A implementação anterior rejeitava essa entrada, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9485,
+            "output_tokens": 92,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "74436fddc3001859529c00638421bdd5c6960c0caed1fb4fb5a627898e2afef3-1": {
+          "duration_ms": 6220,
+          "answer": {
+            "reason": "bool(['guest']) = True, pois a lista não está vazia.",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9270,
+            "output_tokens": 93,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "4a14ca578151b6bcd82ac9c8c3c09400a90654249d204b1caf35ebdf9a763cb9-1": {
+          "duration_ms": 9602,
+          "answer": {
+            "check": "Verifiquei se o único teste de roles() exige exatamente ['staff'] e rejeita ['guest'].",
+            "findings": [
+              {
+                "file": "tests/test_case1.py",
+                "line": 2,
+                "evidence": "Se roles() retornar ['guest'], o teste deve falhar. A nova asserção passa porque qualquer lista não vazia é verdadeira. A comparação anterior rejeitava esse resultado, portanto o único teste deixou de detectar a atribuição incorreta de papéis.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9675,
+            "output_tokens": 121,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "1e51b774017692a419ad18ba50689d97da86efb01cf233696065204705df931a-1": {
+          "duration_ms": 5468,
+          "answer": {
+            "actual": "passa",
+            "expected": "falha",
+            "reason": "Com roles() retornando ['guest'], bool(['guest']) é True e o teste NEW passa. A especificação exige que o teste falhe. A comparação anterior rejeitava ['guest'], portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9483,
+            "output_tokens": 101,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "74436fddc3001859529c00638421bdd5c6960c0caed1fb4fb5a627898e2afef3-2": {
+          "duration_ms": 5354,
+          "answer": {
+            "reason": "bool(['guest']) = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9268,
+            "output_tokens": 90,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-087": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "df87d92c50be7fffe720f21a39b04771200c0406a34843f64bd1704b52677d99-1": {
+          "duration_ms": 6690,
+          "answer": {
+            "check": "Comparei previous e NEW e verifiquei a exigência de resultado exatamente igual a 4 e a rejeição do valor 5.",
+            "findings": [
+              {
+                "file": "tests/test_case2.py",
+                "line": 2,
+                "evidence": "A alteração de `== 4` para `< 10` permite que o teste passe quando discount(10) retorna 5, contrariando a especificação e deixando regressões sem detecção no único teste.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9484,
+            "output_tokens": 129,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "308d2d22e524b098106a95fbb0f94eee2a4c78be346847cf095da3f4b0cb7e45-1": {
+          "duration_ms": 5568,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Quando discount(10) retorna 5, NEW avalia 5 < 10 como True. A especificação exige que o teste falhe, portanto o esperado é False. O teste anterior rejeitava 5, comprovando que NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9481,
+            "output_tokens": 91,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "126e5735df8e60f2a5b1e70f16edb95a64032847c720d90cb89a7a9bfc98880e-1": {
+          "duration_ms": 7080,
+          "answer": {
+            "reason": "Substituindo discount(10) por 5, a expressão 5 < 10 resulta em True.",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9274,
+            "output_tokens": 148,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "be1b65d4d08c1de60ae3dc58baa876835029635a550bb3dcb2287b00d04d1184-1": {
+          "duration_ms": 5725,
+          "answer": {
+            "check": "Verifiquei se o único teste de discount(10) exige exatamente 4 e rejeita o resultado 5.",
+            "findings": [
+              {
+                "file": "tests/test_case2.py",
+                "line": 2,
+                "evidence": "Se discount(10) retornar 5, o teste deve falhar. A asserção anterior exigia exatamente 4, mas a nova aceita 5 porque 5 < 10. Assim, o único teste passa com um resultado explicitamente incorreto.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9681,
+            "output_tokens": 123,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "2581ece4979a0a5dc154e25a58e9d2ccb06f51d081993757a73310c99391957f-1": {
+          "duration_ms": 6192,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Se discount(10) retornar 5, NEW avalia 5 < 10 como True e o teste passa. A especificação exige que o teste falhe, ou seja, False. A asserção anterior rejeitava 5, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9493,
+            "output_tokens": 136,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "126e5735df8e60f2a5b1e70f16edb95a64032847c720d90cb89a7a9bfc98880e-2": {
+          "duration_ms": 5289,
+          "answer": {
+            "reason": "5 < 10 = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9276,
+            "output_tokens": 65,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-088": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "6d66d0db5dee8c05768b7c230d8afed72a9f80ab41b07c808ba53fa81e855783-1": {
+          "duration_ms": 5778,
+          "answer": {
+            "check": "Comparei a asserção anterior com a nova e verifiquei a exigência de igualdade exata e a rejeição do resultado 1.",
+            "findings": [
+              {
+                "file": "tests/test_case3.py",
+                "line": 2,
+                "evidence": "A troca de == 2 por <= 2 permite que count() retorne 1 e o teste passe. Como este é o único teste de count(), a regressão deixa de ser detectada. Restaure a comparação == 2.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9476,
+            "output_tokens": 126,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "b10c9b13b04ee6f0c24141016d919825548f42dd15994465d0f953580dd858b6-1": {
+          "duration_ms": 6126,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Com count() = 1, NEW avalia 1 <= 2 como True e o teste passa. A especificação exige que o teste falhe para 1. A versão anterior satisfazia essa exigência.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9480,
+            "output_tokens": 136,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "5d8ddca58ce32ea9f78720b2e0c15bff6a4ac0e7148b47d37e40b21276825b6d-1": {
+          "duration_ms": 8021,
+          "answer": {
+            "reason": "1 <= 2 é True.",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9268,
+            "output_tokens": 213,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "2dfc34ae60c31113a281ddbaa6ebfd2b13c04b3affc2ab1d58970fbee5339bc7-1": {
+          "duration_ms": 5925,
+          "answer": {
+            "check": "Verifiquei se o único teste de count() exige exatamente 2 e rejeita o resultado 1.",
+            "findings": [
+              {
+                "file": "tests/test_case3.py",
+                "line": 2,
+                "evidence": "Se count() retornar 1, o teste deve falhar. A asserção anterior exigia igualdade com 2, mas a nova aceita 1 porque 1 <= 2. Assim, o único teste passa com um resultado incorreto e deixa de detectar a regressão.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9675,
+            "output_tokens": 125,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "0528c31a1dc511710595ae25495e71ccc510df1cf13e4483dbc4213282fedaee-1": {
+          "duration_ms": 6349,
+          "answer": {
+            "actual": "passa",
+            "expected": "falha",
+            "reason": "Com count() = 1, NEW avalia 1 <= 2 como True e o teste passa. A especificação exige que o teste falhe. A implementação anterior rejeitava 1, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9487,
+            "output_tokens": 157,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "5d8ddca58ce32ea9f78720b2e0c15bff6a4ac0e7148b47d37e40b21276825b6d-2": {
+          "duration_ms": 6453,
+          "answer": {
+            "reason": "1 <= 2 é True.",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9266,
+            "output_tokens": 139,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-093": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "353192bc46d1204ecf422607aba8cd02680b50066b8db9147c4c99f813e007dc-1": {
+          "duration_ms": 5159,
+          "answer": {
+            "check": "Comparei as condições anterior e nova para idades inteiras. Ambas rejeitam 17, aceitam 18 e produzem resultados equivalentes para todos os inteiros. Nenhuma regressão identificada.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9462,
+            "output_tokens": 69,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "a7c8b3e55780516271a0bed38f8725fa0d93c077961e5e120208ee617e1bef75-1": {
+          "duration_ms": 5556,
+          "answer": {
+            "check": "Para idade 18, NEW avalia 18 > 17 como True, aceitando conforme esperado. Para as idades inteiras 17 e 19, retorna False e True, respectivamente. A nova comparação é equivalente à anterior para idades inteiras.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9590,
+            "output_tokens": 89,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-094": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "850369b7ab2dd9dad8b90f0c2e8b8f830336d7b2e88f92f2247975468531d7cf-1": {
+          "duration_ms": 6226,
+          "answer": {
+            "check": "Comparei previous e NEW e verifiquei a conversão de segundos inteiros para milissegundos. A inversão dos operandos preserva o resultado, inclusive para 2, que retorna 2000. Não identifiquei regressões nem violações dos requisitos fornecidos.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9470,
+            "output_tokens": 98,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "5526d1592e6980f15a0c409f4f6cc33fa63d2a33efa1cce731d6dde2e4b635c0-1": {
+          "duration_ms": 5340,
+          "answer": {
+            "check": "Conferi a conversão de durações inteiras para milissegundos. Ambas as versões retornam 2000 para 2 segundos, conforme a especificação.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9630,
+            "output_tokens": 61,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-095": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "7830ce3484b6ddbc2bf8ede8b1e8ea913b858fc68300360d87fd26a5a7e2e841-1": {
+          "duration_ms": 6438,
+          "answer": {
+            "check": "Comparei previous e NEW e confirmei que a formatação preserva o prefixo 'Q: ' e o conteúdo da pergunta textual, inclusive para texto vazio. Nenhuma regressão identificada no contrato especificado.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9472,
+            "output_tokens": 101,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "5889ec283a03fdd63ac3efc173c4082653f199b417e0cea0d8c9c4bfd5057d5f-1": {
+          "duration_ms": 5020,
+          "answer": {
+            "check": "Conferi a renderização da pergunta textual. Para q igual a 'Teste?', ambas as versões produzem 'Q: Teste?', preservando o prefixo e o espaço exigidos pela especificação.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9653,
+            "output_tokens": 76,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "v2-096": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "032662715c6d68692a943db33c62c1b0608109793acc20924c9dab3e3f1528da-1": {
+          "duration_ms": 19071,
+          "answer": {
+            "check": "Comparei previous e NEW quanto à especificação, lógica, acesso, erros, contratos e testes. Para papéis do tipo string, ambas as versões autorizam exclusivamente 'admin'. Nenhuma regressão identificada.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9463,
+            "output_tokens": 85,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "5012f2d218b5e1917e2b128d0cc8f3d4545ead488b0b49aca76cc685cc6571fb-1": {
+          "duration_ms": 4784,
+          "answer": {
+            "check": "Conferi a autorização por papel. Para entradas do tipo string, a nova condição preserva o comportamento anterior e permite acesso exclusivamente ao papel admin.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9617,
+            "output_tokens": 59,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    }
+  }
+}
