@@ -19,6 +19,10 @@ acrescenta 32 casos em uma base independente. Execute `python evals/specialists/
 para ver a contribuição de cada módulo. Os dois pilotos usam a mesma rotina de
 comparação e podem ser reproduzidos sem login.
 
+A [seleção por risco](selecao-por-risco.md#comparação-com-a-etapa-12) usa
+os mesmos 48 casos para comparar políticas com `python evals/selection/compare.py`.
+As respostas são reutilizadas. Essa comparação não acrescenta casos inéditos.
+
 ## Reproduzir a referência sem gastar tokens
 
 Instale o pacote do checkout com `python -m pip install ./gates`. Na raiz do clone, execute:

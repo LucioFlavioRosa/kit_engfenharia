@@ -1,6 +1,6 @@
 # Especialistas da revisão cruzada
 
-A candidata `1.3.0rc2` completa os nove especialistas da etapa 12. O generalista
+A etapa 12 completou os nove especialistas na candidata `1.3.0rc2`. O generalista
 continua ativo por padrão. Cada especialista é uma chamada independente ao
 mesmo CLI que está revisando a mudança. Se Claude implementou, Codex executa os
 módulos escolhidos. Se Codex implementou, Claude faz essa revisão.
@@ -32,10 +32,10 @@ garantias da plataforma relevantes para avaliar o trecho.
   `missing_spec`. Testes e arquitetura também recebem os diagnósticos dos gates.
 - Com o exemplo acima, uma revisão elegível com especificação usa três chamadas
   de geração. Com os nove especialistas, usa dez. A comparação semântica, o
-  Judge e a verificação cega podem exigir chamadas adicionais. A seleção
-  automática por domínio está prevista para a etapa 13.
-- Para voltar ao generalista, use `specialists = []` ou remova a chave.
-  A versão estável `v1.0.0` exige omitir essa chave. O benchmark é independente
+  Judge e a verificação cega podem exigir chamadas adicionais. Na candidata `1.4.0rc1`,
+  use [seleção por risco](selecao-por-risco.md) para o kit decidir entre os perfis autorizados.
+- Para voltar ao generalista, remova `specialists` e `auto_specialists`.
+  A versão estável `v1.0.0` exige omitir ambas. O benchmark é independente
   da revisão diária. Nenhum especialista altera o resultado dos gates.
 
 ## Qual módulo escolher

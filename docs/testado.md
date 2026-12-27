@@ -1,5 +1,19 @@
 # O que foi testado e o que não foi
 
+## Seleção por risco na candidata 1.4.0rc1
+
+O pacote instalado foi exercitado com os dois autores e os três modos de
+deduplicação. Em 18 revisões simuladas, o generalista, a seleção manual de
+lógica e a dos nove especialistas preservaram os resultados da etapa 12.
+Em mais 24 simulações de uma cobrança, a prévia e a execução concordaram
+nos riscos leve, normal, normal com achado grave e crítico. As dispensas
+não chamaram modelos. Os testes usam substitutos locais dos dois CLIs.
+
+A [comparação offline](selecao-por-risco.md#comparação-com-a-etapa-12) utilizou
+as respostas de Codex já gravadas em 48 casos. Os resultados descrevem exemplos
+conhecidos. Validação com casos inéditos, projetos reais e Claude autenticado
+continua pendente.
+
 ## Nove especialistas na candidata 1.3.0rc2
 
 O [piloto dos oito módulos novos](especialistas.md#comparação-por-domínio)

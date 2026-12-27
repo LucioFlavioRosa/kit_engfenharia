@@ -25,6 +25,10 @@ python -m quality_gates.cross_review <gates.json> <novo.json> --spec <texto> --a
 - Autor é `claude` ou `codex`, conforme quem implementou. O comando escolhe o outro CLI.
 - Risco é `light`, `normal` ou `critical`. Acrescente `--grave` se a passada própria achou algo grave.
   Para divergências conhecidas acrescente `--dispute caminho:linha` por posição.
+- Se a política aprovada usa `auto_specialists` (kit `1.4.0rc1` ou superior), mantenha a
+  seleção local do kit. Não amplie a lista durante a revisão. Para conferir o custo antes
+  da execução, substitua `<novo.json>` por `--plan`. A prévia não substitui a revisão.
+  Confira os módulos e as dispensas em `cross_review.reviewers` no relatório final.
 - Na `rodada`, preserve a revisão única da pilha pelo pacote da seção 1. Não duplique a revisão
   cruzada por tarefa normal ou leve.
 - Leia `cross_review.status`. Em `skipped`, registre a dispensa. Em `incomplete` ou falha do comando,

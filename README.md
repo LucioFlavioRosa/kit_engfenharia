@@ -5,7 +5,8 @@ fixar esta versão. Os projetos em `@v0` continuam na linha anterior. A migraç�
 explícita e os gates continuam sem chamadas de IA. A v1 inclui os comandos opcionais
 de revisão, comentários, histórico, benchmark e regressão.
 
-A candidata `1.3.0rc2` oferece [nove especialistas opcionais](docs/especialistas.md).
+A candidata `1.4.0rc1` permite [selecionar por risco](docs/selecao-por-risco.md)
+os [nove especialistas opcionais](docs/especialistas.md) e prever as chamadas com `--plan`.
 O [registro de revisores](docs/revisores.md) mantém apenas o generalista ativo por padrão.
 A [deduplicação semântica](docs/deduplicacao-semantica.md) continua opcional.
 Veja o [roadmap até a v2.0](docs/roadmap.md).

@@ -1,9 +1,9 @@
 # Registro de revisores
 
 O registro da etapa 11 do [roadmap](roadmap.md) mantém `general` ativo por padrão.
-A candidata `1.3.0rc2` oferece [nove especialistas](especialistas.md),
-de ativação explícita e com especificação obrigatória. A seleção automática por
-risco, tipo de arquivo e domínio fica para a etapa 13.
+A candidata `1.4.0rc1` oferece [nove especialistas](especialistas.md) com
+especificação obrigatória. O projeto pode fixar módulos em `specialists` e
+permitir [seleção por risco](selecao-por-risco.md) em `auto_specialists`.
 
 ## No dia a dia
 
@@ -23,7 +23,7 @@ O segundo comando imprime JSON com identificador, responsabilidade, ativação, 
 de entrada, requisitos, categorias e versão de cada módulo instalado. Funciona fora
 de um repositório e sem autenticação. Não executa revisão nem consome tokens.
 
-A chave opcional `specialists` de `quality-gates.toml` aceita uma lista de IDs de
+As duas chaves opcionais de `quality-gates.toml` aceitam listas de IDs de
 especialistas instalados. A lista vazia equivale a omitir a chave. Em projetos com
 revisão estruturada, a tabela de referência para esta candidata é a seguinte.
 
@@ -31,12 +31,13 @@ revisão estruturada, a tabela de referência para esta candidata é a seguinte.
 [cross_review]
 judge = true
 specialists = []
+auto_specialists = []
 ```
 
 Não repita a tabela se ela já existir. O kit inclui `general` automaticamente.
 IDs desconhecidos, repetidos ou reservados interrompem a leitura da configuração antes
 da primeira chamada. A lista não aceita comandos, caminhos, instruções ou código externo.
-Para experimentar lógica, use `specialists = ["logic"]`. Ao voltar à `1.3.0rc1`,
+Ao voltar à etapa 12, retire `auto_specialists`. Para experimentar lógica, use `specialists = ["logic"]`. Ao voltar à `1.3.0rc1`,
 retire os demais IDs. Na etapa 11 use uma lista vazia. Para versões anteriores,
 remova a chave.
 
@@ -71,7 +72,7 @@ etapa mantém a quantidade de chamadas da etapa 10.
 ## Como auditar
 
 No JSON da revisão, `cross_review.reviewer` identifica o provedor. O campo
-`cross_review.reviewers` lista os módulos selecionados com `id`, `version`,
+`cross_review.reviewers` lista os módulos considerados com `id`, `version`,
 `status` e `finding_ids`. Os IDs remetem a `cross_review.original.findings`.
 O campo `check` de cada módulo concluído resume o que foi verificado. O campo
 anterior `cross_review.check` continua sendo o resumo do generalista.
@@ -80,7 +81,7 @@ As chamadas de geração em `cross_review.calls` incluem `reviewer_id`.
 | Estado do módulo | Interpretação |
 |---|---|
 | `completed` | Resposta válida. Pode ter zero candidatos. |
-| `skipped` | A política dispensou a revisão (`risk`) ou faltou um requisito (`missing_spec` ou `missing_gates`). |
+| `skipped` | Dispensa por risco, política, sinais da mudança ou falta de contexto. Veja os [motivos](selecao-por-risco.md#auditoria). |
 | `incomplete` | O módulo falhou, excedeu o tempo ou retornou uma resposta inválida. |
 | `not_run` | O fluxo parou antes de chegar ao módulo. |
 
