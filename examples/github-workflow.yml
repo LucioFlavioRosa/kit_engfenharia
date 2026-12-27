@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   gates:
-    uses: LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v0
+    uses: LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v1
     # Descomente se o projeto nao usa requirements.txt ou Python 3.12:
     # with:
     #   python-version: "3.12"

@@ -2,9 +2,16 @@
 
 ## Escolher a versão
 
-Os exemplos usam a linha estável `v0`. Para reproduzir o piloto com a
-versão estável auditada use `v0.7.14`. A [candidata 1.0.0rc1](auditoria-ureview.md) é
-distribuída no piloto pelos commits abaixo. O consumidor não precisa criar tags.
+Os exemplos usam a tag móvel `v1`. Para fixar a versão estável, use `v1.0.0`.
+Quem usa `v0` continua na linha anterior. A [auditoria da candidata](auditoria-ureview.md)
+registra os testes que antecederam o lançamento.
+
+| Integração | Acompanhar a linha 1 | Fixar a primeira versão estável da linha |
+|---|---|---|
+| GitHub Actions | `@v1` | `@v1.0.0` |
+| Azure Pipelines | `refs/tags/v1` | `refs/tags/v1.0.0` |
+| pip via Git | `@v1#subdirectory=gates` | `@v1.0.0#subdirectory=gates` |
+
 A preparação de uma versão é tarefa dos [mantenedores do kit](contribuir.md#lançar-uma-versão-do-kit).
 
 No GitHub, confira as permissões de leitura e as políticas de Actions do consumidor.
@@ -17,14 +24,12 @@ desse caminho continua pendente.
 
 1. Registre a referência atual, o commit do projeto e a base. Guarde o JSON dos
    gates fora da árvore de trabalho. Use um ambiente virtual descartável com as
-   dependências do projeto. Na raiz do checkout do kit, construa o wheel com
+   dependências do projeto. No checkout da tag `v1.0.0` do kit, construa o wheel com
    `python -m pip wheel --no-deps ./gates -w dist` e instale o arquivo específico
-   com `python -m pip install dist/quality_gates-1.0.0rc1-py3-none-any.whl`.
-2. Para repetir o piloto GitHub, troque apenas a referência do workflow reutilizável
-   em uma branch de teste. A chamada validada foi
-   `LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@b6edad4d3e650d214b9d2df1564eabe519792882`.
-   Para o exemplo com serviços, a Action correspondente é
-   `LucioFlavioRosa/kit_engfenharia/gates@7b455e1cd517c92f6ed371b8c1733a67aa1a2af4`.
+   com `python -m pip install dist/quality_gates-1.0.0-py3-none-any.whl`.
+2. Para migrar no GitHub, troque a referência do workflow em uma branch de teste
+   para `LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v1.0.0`.
+   Para o exemplo com serviços, use `LucioFlavioRosa/kit_engfenharia/gates@v1.0.0`.
    Confira o artefato, o commit e os códigos de saída antes de exigir o check.
 3. Para reverter, restaure a referência anterior no CI e no ambiente local. Para a
    versão estável auditada use `@v0.7.14` no GitHub, `refs/tags/v0.7.14` no Azure e
@@ -40,7 +45,7 @@ python -c 'from quality_gates import VERSION; print(VERSION)'
 Rode novamente com a mesma base, commit, configuração e suíte de testes. Compare
 `head_sha`, `base_sha`, `exit_code`, `gates` e `error`. A restauração do pacote
 não reverte edições no projeto, skills copiadas ou comentários publicados. Guarde
-os JSONs e o histórico local. Para voltar ao fluxo estável desative os passos opcionais
+os JSONs e o histórico local. Para retornar à linha v0, desative os passos opcionais
 que dependem dos comandos novos e restaure a configuração e as skills anteriores.
 
 ## Adotar em um projeto
@@ -151,7 +156,7 @@ aparecem no log do pipeline.
 
 O artefato associa o resultado ao SHA avaliado e à base da comparação. O
 [checkout padrão do GitHub](https://github.com/actions/checkout#checkout-pull-request-head-commit-instead-of-merge-commit)
-pode gerar um relatório do merge temporário, inclusive na linha v0. Na candidata,
+pode gerar um relatório do merge temporário, inclusive na linha v0. Na linha v1,
 o workflow reutilizável e o exemplo com serviços escolhem o commit da branch do PR.
 Isso permite validar o SHA antes de comentar. Mantenha no CI do projeto uma verificação
 da integração com a base. Para reproduzir a falha,
@@ -166,7 +171,7 @@ no ambiente virtual do projeto, porque os gates rodam os testes dele. Nas outras
 linguagens, qualquer ambiente Python serve.
 
 ```
-pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v0#subdirectory=gates"
+pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v1#subdirectory=gates"
 quality-gates                        # compara com origin/main
 quality-gates --base origin/develop
 ```
