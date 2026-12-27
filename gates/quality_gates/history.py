@@ -104,6 +104,11 @@ def _issues(audit, data):
         raise ValueError("Revisão incompleta.")
     votes = {d["finding_id"]: d for d in audit["decisions"]}
     issues = [_issue(f, votes[f.finding_id]) for f in original.findings]
+    if "semantic_dedup" in audit:
+        info = audit["semantic_dedup"]
+        for item, issue in zip(original.findings, issues, strict=True):
+            for field in ("proposed", "applied"):
+                issue["semantic_" + field] = item.finding_id in info[field]
     indices = {
         f.finding_id: i
         for i, f in enumerate(original.findings)
@@ -131,6 +136,12 @@ def _record(data):
         "calls": [_call(c) for c in audit["calls"]],
         "issues": issues,
     }
+    if "semantic_dedup" in audit:
+        info = audit["semantic_dedup"]
+        if info["mode"] not in ("observe", "apply") or not re.fullmatch("[0-9a-f]{64}", info["prompt"]):
+            raise ValueError("Configuração semântica inválida.")
+        metrics["semantic_mode"] = info["mode"]
+        metrics["prompts"]["semantic"] = info["prompt"]
     return (key, _instant(audit["started_at"]), json.dumps(metrics, sort_keys=True)), confirmed
 
 

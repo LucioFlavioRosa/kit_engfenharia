@@ -6,7 +6,7 @@ import argparse
 import hashlib
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, replace
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
@@ -131,8 +131,9 @@ class Result:
         )
 
 
-def _added_lines(diff: str) -> dict[str, list[int]]:
-    added: dict[str, list[int]] = {}
+def _new_rows(diff: str) -> Iterator[tuple[str, int, int, str, bool]]:
+    """Lado novo do diff com trecho, conteúdo e indicação de linha adicionada."""
+    hunk = 0
     path, line = "", None
     for row in diff.splitlines():
         if row.startswith("diff --git "):
@@ -141,10 +142,17 @@ def _added_lines(diff: str) -> dict[str, list[int]]:
             path = row[6:].rstrip("\t")
         elif match := re.match(r"^@@ -[0-9,]+ \+(\d+)", row):
             line = int(match[1])
+            hunk += 1
         elif path and line is not None and row.startswith((" ", "+")):
-            if row.startswith("+"):
-                added.setdefault(path, []).append(line)
+            yield path, line, hunk, row[1:], row.startswith("+")
             line += 1
+
+
+def _added_lines(diff: str) -> dict[str, list[int]]:
+    added: dict[str, list[int]] = {}
+    for path, line, _, _, changed in _new_rows(diff):
+        if changed:
+            added.setdefault(path, []).append(line)
     return added
 
 

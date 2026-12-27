@@ -83,6 +83,8 @@ def metrics(group, owners, rates):
         "median_ms": median(times) if times else None,
         "candidates": len(issues),
         "confirmed": decisions["confirmed"],
+        "semantic_proposed": sum(i.get("semantic_proposed", False) for i in issues),
+        "semantic_applied": sum(i.get("semantic_applied", False) for i in issues),
         "decisions": dict(decisions),
         "routes": dict(Counter(i["route"] for i in issues)),
         **responses(issues, owners),
@@ -129,6 +131,8 @@ def _groups(rows):
                 *(row["prompts"][k][:12] for k in ("reviewer", "judge", "probe")),
             ]
         )
+        if "semantic_mode" in row:
+            keys["version"] += f"/{row['semantic_mode']}/{row['prompts']['semantic'][:12]}"
         for name, key in keys.items():
             groups[name][key].append((row, row["issues"]))
         for name, by_key in issue_groups(row).items():
