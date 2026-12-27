@@ -83,7 +83,8 @@ def test_default_catalog_matches_previous_contract():
         check=True,
     )
     catalog = json.loads(result.stdout)
-    assert [r["id"] for r in catalog] == ["general", "logic"]
+    assert [r["id"] for r in catalog] == [r.id for r in (GENERAL, *reviewers.REGISTRY.specialists)]
+    assert all(r["activation"] == "opt_in" for r in catalog[1:])
     assert catalog[1]["activation"] == "opt_in"
     assert catalog[1]["requires"] == ["spec"] and catalog[1]["categories"] == ["functional"]
     assert catalog[0]["activation"] == "default"

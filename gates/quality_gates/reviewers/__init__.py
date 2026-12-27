@@ -4,11 +4,35 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .ai_engineering import AI_ENGINEERING
+from .architecture import ARCHITECTURE
 from .contract import Reviewer, ReviewInput, ReviewResult
+from .contracts import CONTRACTS
+from .data_integrity import DATA_INTEGRITY
 from .general import GENERAL
 from .logic import LOGIC
+from .observability import OBSERVABILITY
+from .performance import PERFORMANCE
+from .security import SECURITY
+from .tests import TESTS
 
-__all__ = ["GENERAL", "LOGIC", "REGISTRY", "Registry", "ReviewInput", "ReviewResult", "Reviewer"]
+__all__ = [
+    "AI_ENGINEERING",
+    "ARCHITECTURE",
+    "CONTRACTS",
+    "DATA_INTEGRITY",
+    "GENERAL",
+    "LOGIC",
+    "OBSERVABILITY",
+    "PERFORMANCE",
+    "REGISTRY",
+    "SECURITY",
+    "TESTS",
+    "Registry",
+    "ReviewInput",
+    "ReviewResult",
+    "Reviewer",
+]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -49,4 +73,16 @@ class Registry:
         ]
 
 
-REGISTRY = Registry(specialists=(LOGIC,))
+REGISTRY = Registry(
+    specialists=(
+        LOGIC,
+        DATA_INTEGRITY,
+        SECURITY,
+        CONTRACTS,
+        TESTS,
+        ARCHITECTURE,
+        PERFORMANCE,
+        OBSERVABILITY,
+        AI_ENGINEERING,
+    )
+)
