@@ -1,0 +1,60 @@
+# Roadmap do kit de engenharia até a v2.0
+
+A [auditoria da v1](auditoria-ureview.md) é o ponto de partida. A etapa 10 está
+implementada para avaliação na candidata `1.1.0rc1`. A próxima entrega prevista
+é a arquitetura de revisores especializados. A linha estável permanece na v1.0.0.
+
+## Objetivo e critérios comuns
+
+Melhorar a qualidade da revisão com Claude Code e Codex, mantendo a operação por projeto, sem frontend, backend central, serviço vetorial ou banco adicional. Reaproveitar o histórico local. Cada nova capacidade deve ser modular, opcional, auditável e avaliada com casos positivos e negativos. Medir custo, duração, omissões e falsos positivos. Não executar o benchmark automaticamente em PRs de consumidores. O parecer da IA continua consultivo.
+
+As versões representam objetivos de planejamento. A publicação de tags é uma decisão separada. A sequência pode antecipar a etapa 18 quando os revisores especializados já estiverem em uso.
+
+| Feito | Etapa | Versão sugerida | Entrega | Evidência esperada |
+|---|---|---|---|---|
+| [x] | 10 | v1.1.0 | [Deduplicação semântica](deduplicacao-semantica.md) na candidata 1.1.0rc1 | Paráfrases consolidadas, evidências preservadas, maior gravidade mantida, problemas distintos separados e chamadas medidas |
+| [ ] | 11 | v1.2.0 | Arquitetura de revisores especializados | Registro modular com responsabilidades, entradas, critérios de ativação, saídas e testes próprios |
+| [ ] | 12 | v1.3.0 | Especialistas | Entregas 12.1 a 12.9 com casos por domínio e medição do ganho adicional |
+| [ ] | 13 | v1.4.0 | Seleção por risco | Ativar apenas os revisores relevantes conforme arquivos, alteração, política do projeto e risco. Registrar decisões e consumo |
+| [ ] | 14 | v1.5.0 | Benchmark de 100 casos | Separar desenvolvimento, regressão e avaliação inédita. Reservar exemplos específicos para os especialistas |
+| [ ] | 15 | v1.6.0 | Calibração por especialista | Comparar precisão, recall, falsos positivos, custo, latência e defeitos exclusivos em amostras equivalentes |
+| [ ] | 16 | v1.7.0 | Contexto entre arquivos | Usar CodeGraph para localizar chamadores, contratos e testes impactados, limitando volume de contexto |
+| [ ] | 17 | v1.8.0 | Verificação de correções | Reavaliar achados em novo commit, priorizar testes reproduzíveis e distinguir resolvido, pendente e inconclusivo |
+| [ ] | 18 | v1.9.0 | Relatório consolidado no PR | Mostrar risco, autor e revisor, gates, cobertura, achados por especialista, duplicatas, correções verificadas, pendências, tempo e consumo |
+| [ ] | 19 | v2.0.0 | Estabilização e auditoria | Revalidar consumidores, reversão, compatibilidade, custos, indisponibilidade, regressões e comparação com o uReview. Reavaliar maturidade |
+
+## Etapa 10 — critérios de aceitação
+
+1. Manter o filtro exato da v1. Selecionar candidatos próximos no código e avaliar o significado das evidências com os provedores existentes.
+2. Distinguir causa, efeito e correção. Dois alertas sobre cobrança duplicada podem ter a mesma causa. Cobrança duplicada e notificação duplicada podem exigir correções diferentes.
+3. Testar em observação antes de habilitar a consolidação em um projeto. Preservar todos os IDs e evidências originais, a gravidade mais alta e os vínculos com o achado mantido.
+4. Evitar agrupamentos por semelhança superficial, transitividade ou mascaramento de segredos. Na dúvida ou indisponibilidade, manter avaliações individuais.
+5. Medir o custo da comparação e as avaliações evitadas. A vantagem depende dos achados do PR. Usar dados sintéticos no piloto e não enviar código de clientes em testes.
+
+## Etapas 11 a 13 — papéis e ativação
+
+Cada especialista terá instruções, contexto, critérios de ativação, categorias, testes, benchmark e métricas de contribuição próprios. Reutilizar as capacidades já existentes de lógica, padrões, especificação e revisão defensiva.
+
+| Subetapa | Especialista | Foco |
+|---|---|---|
+| 12.1 | Lógica | Regras de negócio, condições de contorno e estados |
+| 12.2 | Integridade de dados | Transações, concorrência e idempotência |
+| 12.3 | Segurança | Autorização, permissões e proteção de dados |
+| 12.4 | Contratos | Compatibilidade de APIs e integrações |
+| 12.5 | Testes | Comportamentos sem cobertura e qualidade das asserções |
+| 12.6 | Arquitetura | Responsabilidades, dependências e ADRs |
+| 12.7 | Performance | Consultas e consumo de recursos |
+| 12.8 | Observabilidade | Logs, métricas e rastreabilidade |
+| 12.9 | Engenharia de IA | Prompts, avaliações e comportamento dos agentes |
+
+Exemplos de seleção a validar com os consumidores. Uma mudança de texto pode dispensar especialistas adicionais. Para React, avaliar testes. Para SQL, integridade e desempenho. Para endpoints, contratos, segurança e testes. Para pagamentos, lógica, integridade e segurança. Para prompts, engenharia de IA. Para infraestrutura, arquitetura e revisão defensiva.
+
+## Etapas 14 a 19 — medição e evolução
+
+O ponto de partida tem 30 casos principais e 4 adicionais. A proposta de 100 casos inclui 20 bugs funcionais, 15 de autorização e segurança, 15 de integridade, 10 de arquitetura, 10 de testes, 20 mudanças corretas e 10 falsos positivos históricos. Pares para deduplicação complementam a avaliação e não contam como defeitos novos. Avaliar ganho por especialista em relação ao fluxo anterior e levar em conta o tamanho da amostra.
+
+Fluxo pretendido — planejamento e especificação → CodeGraph e prevenção → TDD e implementação → gates → seleção por risco → contexto e revisão especializada → deduplicação → Judge seletivo → reprodução quando aplicável → correções e nova verificação → relatório no PR → decisão humana → histórico e feedback locais.
+
+O relatório da etapa 18 deve distinguir achados originais de consolidados,
+correção comprovada de resolução declarada, indisponibilidade de dispensa e
+custo estimado de medição ausente.
