@@ -1,5 +1,5 @@
 # Workflow reutilizavel: os projetos chamam este arquivo por versao
-#   uses: LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v1
+#   uses: LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v2
 # e nao mantem copia dos gates.
 
 name: Gates de qualidade
@@ -31,8 +31,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # os gates comparam com o ponto em que a branch saiu da base
 
-      # Candidata 2.0.0rc2. O CI confere a Action e o pacote neste commit.
-      - uses: LucioFlavioRosa/kit_engfenharia/gates@ff55a8342be9eafc8900db5411455e66f357f090
+      # A linha v2 executa a Action da versão exata desta publicação.
+      - uses: LucioFlavioRosa/kit_engfenharia/gates@v2.0.0
         with:
           python-version: ${{ inputs.python-version }}
           install-command: ${{ inputs.install-command }}

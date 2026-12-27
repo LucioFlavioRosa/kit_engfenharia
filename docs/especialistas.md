@@ -11,7 +11,7 @@ para conferir reentregas e contratos para preservar o formato do evento.
 
 ## Configurar um projeto
 
-Com a candidata instalada, consulte os IDs com `python -m quality_gates.reviewers`.
+Com a v2 instalada, consulte os IDs com `python -m quality_gates.reviewers`.
 Edite a tabela existente de `quality-gates.toml` e mantenha o comando habitual
 da [revisão cruzada](revisao-cruzada.md#executar).
 
@@ -32,7 +32,7 @@ garantias da plataforma relevantes para avaliar o trecho.
   `missing_spec`. Testes e arquitetura também recebem os diagnósticos dos gates.
 - Com o exemplo acima, uma revisão elegível com especificação usa três chamadas
   de geração. Com os nove especialistas, usa dez. A comparação semântica, o
-  Judge e a verificação cega podem exigir chamadas adicionais. Na candidata `1.4.0rc1`,
+  Judge e a verificação cega podem exigir chamadas adicionais. Na v2,
   use [seleção por risco](selecao-por-risco.md) para o kit decidir entre os perfis autorizados.
 - Para voltar ao generalista, remova `specialists` e `auto_specialists`.
   A versão estável `v1.0.0` exige omitir ambas. O benchmark é independente

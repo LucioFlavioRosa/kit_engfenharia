@@ -1,6 +1,6 @@
 # Revisão cruzada com Claude Code e Codex
 
-A candidata `2.0.0rc1` oferece [contexto opcional, verificação de correções e resumo de PR](fluxo-v2.md).
+A versão `2.0.0` oferece [contexto opcional, verificação de correções e resumo de PR](fluxo-v2.md).
 
 A [entrega](../skills/kit/entrega/revisao-cruzada.md) usa o modo estruturado em projetos
 que adotaram a tabela abaixo. Atualize o pacote Python e a cópia instalada da skill juntos.
@@ -9,7 +9,7 @@ O comando também funciona manualmente. Os gates normais, o CI e o
 
 ## Preparar o projeto
 
-Na linha v1, o adaptador dos CLIs retira do subprocesso `GH_TOKEN`, `GITHUB_TOKEN`,
+Nas linhas v1 e v2, o adaptador dos CLIs retira do subprocesso `GH_TOKEN`, `GITHUB_TOKEN`,
 `AZURE_DEVOPS_EXT_PAT` e as variáveis conhecidas de autenticação do outro provedor
 ([lista](../gates/quality_gates/review_cli.py)). Outras variáveis e arquivos de
 credenciais locais podem continuar acessíveis. Use um ambiente com acesso mínimo.

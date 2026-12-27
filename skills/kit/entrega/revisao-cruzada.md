@@ -8,7 +8,7 @@ Roda **uma vez por entrega**, depois que o `code-review` próprio e as correçõ
 
 ## Projetos com .quality-kit.json
 
-A partir da candidata `2.0.0rc2`, leia o perfil do projeto. No Essencial ou sem
+Na linha `v2`, leia o perfil do projeto. No Essencial ou sem
 `[cross_review]` aprovado, a revisão externa fica inativa. Registre essa condição
 e não use outra rota de envio. Em um projeto habilitado, Claude Code e Codex usam
 a mesma entrada. Confira antes a autoria, o risco, os trechos permitidos e a base.
@@ -45,7 +45,7 @@ python -m quality_gates.cross_review <gates.json> <novo.json> --spec <texto> --a
   seleção local do kit. Não amplie a lista durante a revisão. Para conferir o custo antes
   da execução, substitua `<novo.json>` por `--plan`. A prévia não substitui a revisão.
   Confira os módulos e as dispensas em `cross_review.reviewers` no relatório final.
-- A partir da candidata `2.0.0rc1`, se a política aprovada inclui `codegraph_paths`,
+- Na linha `v2`, se a política aprovada inclui `codegraph_paths`,
   confirme o escopo dos trechos adicionais antes de chamar os provedores. Confira
   `codegraph` na prévia e `cross_review.codegraph` no resultado. Quando o índice
   estiver indisponível, informe que a revisão seguiu apenas com o contexto normal.

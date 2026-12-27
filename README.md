@@ -1,25 +1,28 @@
 # Kit de engenharia — gates de qualidade e revisão assistida
 
-**Versão estável 1.0.0** · Use `@v1` para acompanhar a linha 1 ou `@v1.0.0` para
-fixar esta versão. Os projetos em `@v0` continuam na linha anterior. A migração é
-explícita e os gates continuam sem chamadas de IA. A v1 inclui os comandos opcionais
-de revisão, comentários, histórico, benchmark e regressão.
+**Versão estável 2.0.0** · Use `@v2` para acompanhar a linha 2 ou `@v2.0.0`
+para fixar esta versão. Projetos que usam `v0` ou `v1` permanecem nas respectivas
+linhas. A migração é explícita e os gates continuam sem chamadas de IA.
 
-**Primeiro uso da candidata 2.0.0rc2** · Consulte o [guia de instalação](docs/inicio-rapido.md)
-e o [roadmap das etapas 20 a 25](docs/roadmap-adocao.md). Depois de instalar a candidata,
-execute na raiz do projeto os comandos abaixo. Se a equipe já preparou os arquivos,
-comece por `quality-gates doctor`.
+Para começar, ative o ambiente virtual do projeto e instale o pacote na raiz
+do repositório consumidor. Se a equipe já preparou os arquivos, depois da
+instalação vá direto para `quality-gates doctor`.
 
 ```bash
+python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v2.0.0#subdirectory=gates"
 quality-gates init --dry-run
 quality-gates init
 quality-gates doctor
 ```
 
+O [guia de instalação](docs/inicio-rapido.md) explica como configurar a
+arquitetura, o índice e os perfis. O [roadmap das etapas 20 a 25](docs/roadmap-adocao.md)
+detalha as verificações de adoção.
+
 Use `quality-gates quick` durante uma edição e `quality-gates` para o controle
 completo. A revisão cruzada e a calibração são opcionais.
 
-A candidata também permite [selecionar por risco](docs/selecao-por-risco.md)
+A v2 também permite [selecionar por risco](docs/selecao-por-risco.md)
 os [nove especialistas opcionais](docs/especialistas.md) e prever as chamadas com `--plan`.
 O [registro de revisores](docs/revisores.md) mantém apenas o generalista ativo por padrão.
 A [deduplicação semântica](docs/deduplicacao-semantica.md) continua opcional.
@@ -27,7 +30,6 @@ A [deduplicação semântica](docs/deduplicacao-semantica.md) continua opcional.
 Para o uso diário, consulte o [guia de contexto, correções e resumo de PR](docs/fluxo-v2.md).
 Para avaliar a política, veja o [benchmark de 100 casos](docs/benchmark-v2.md).
 A [auditoria da candidata](docs/auditoria-v2.md) fecha o [roadmap técnico](docs/roadmap.md).
-A publicação da v2 estável continua separada.
 
 Consulte também a [auditoria da v1 e comparação com o uReview](docs/auditoria-ureview.md) e o
 [procedimento de adoção e reversão](docs/adocao.md#piloto-e-reversão).
@@ -39,9 +41,9 @@ e os projetos o referenciam por versão. Cada projeto mantém sua configuração
 ```
 LucioFlavioRosa/kit_engfenharia (GitHub)
 │
-├── projeto no GitHub ──── chama o workflow reutilizável ──── @v1
-├── projeto no Azure ───── inclui o template de steps ─────── refs/tags/v1
-└── máquina do dev ─────── pip install por git ────────────── @v1
+├── projeto no GitHub ──── chama o workflow reutilizável ──── @v2
+├── projeto no Azure ───── inclui o template de steps ─────── refs/tags/v2
+└── máquina do dev ─────── pip install por git ────────────── @v2
 ```
 
 ## Duas frentes
@@ -53,16 +55,9 @@ LucioFlavioRosa/kit_engfenharia (GitHub)
 
 ## Começar
 
-Para usar a versão estável v1, siga a [configuração do projeto](docs/adocao.md#adotar-em-um-projeto).
-Prepare `quality-gates.toml` e a regra de arquitetura do módulo antes de rodar os gates.
-
-```
-pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v1#subdirectory=gates"
-
-cd meu-projeto
-anti-duplicacao      # prepara o agente: .mcp.json, AGENTS.md e índice do código
-quality-gates        # roda os gates localmente, comparando com origin/main
-```
+Em um projeto já configurado, execute `quality-gates` para comparar com
+`origin/main`. Se preferir a [configuração manual](docs/adocao.md#adotar-em-um-projeto),
+prepare `quality-gates.toml` e a regra de arquitetura do módulo antes de rodar os gates.
 
 Para ligar os gates no CI de um projeto, siga [a adoção](docs/adocao.md). Precisa de
 Python 3.11+ e Node.js. Para o [perfil de front](docs/modulo-front.md#arquitetura),

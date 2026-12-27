@@ -300,3 +300,22 @@ def test_language_alias(tmp_path):
     )
     assert json.loads(invoke(root, "init", "--json"))["language"] == "typescript"
     assert (root / "quality-gates.toml").read_text() == 'profile="javascript"\n'
+
+
+@pytest.mark.parametrize("ref", ["v0", "v1.0.0", "v2", "v2.0.0"])
+def test_ci_templates_use_the_requested_ref(project, ref):
+    invoke(project, "init", "--ci", "github", "--ref", ref)
+    invoke(project, "init", "--ci", "azure", "--ref", ref)
+    github = (project / ".github/workflows/quality-gates.yml").read_text()
+    azure = (project / "azure-pipelines.yml").read_text()
+    assert f"quality-gates.yml@{ref}\n" in github
+    assert f"ref: refs/tags/{ref}\n" in azure
+
+
+@pytest.mark.parametrize("copies", [0, 2])
+def test_ambiguous_ci_template_is_rejected(copies):
+    from quality_gates.adoption.install import render_template
+
+    templates = {"github-workflow.yml": "uses: kit/quality-gates.yml@v2\n" * copies}
+    with pytest.raises(ValueError, match="única referência"):
+        render_template(templates, True, "v2.0.0")

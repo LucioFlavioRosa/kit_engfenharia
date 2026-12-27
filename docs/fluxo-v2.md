@@ -1,7 +1,6 @@
 # Revisão entre arquivos, correções e resumo do PR
 
-As etapas 16 a 18 são opcionais na candidata `2.0.0rc1`. Instale o pacote a partir
-do checkout da candidata com `python -m pip install ./gates` em um ambiente
+As etapas 16 a 18 são opcionais na v2. Siga o [guia de instalação](inicio-rapido.md) em um ambiente
 isolado. Execute os comandos seguintes no projeto em revisão. Os gates continuam
 independentes. A avaliação de 100 casos fica fora do fluxo diário.
 
