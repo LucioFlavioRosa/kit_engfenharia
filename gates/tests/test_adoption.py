@@ -267,3 +267,36 @@ def test_invalid_lock_outside_repo(project, tmp_path):
     (project / ".quality-kit.json").write_text("[]")
     invoke(project, "update", code=2)
     assert not (project / "quality-gates.toml").exists()
+
+
+def test_doctor_detects_missing_dependency_even_with_tools_on_path(
+    project, monkeypatch
+):
+    from importlib import metadata
+
+    from quality_gates.adoption import doctor
+
+    invoke(project, "init")
+    original = metadata.version
+
+    def missing(package):
+        if package == "pytest-cov":
+            raise metadata.PackageNotFoundError(package)
+        return original(package)
+
+    monkeypatch.setattr(metadata, "version", missing)
+    result = doctor.diagnose(project, "origin/main")
+    assert not result["ready"]
+    assert any(
+        c["id"] == "dependencies" and "pytest-cov" in c["message"]
+        for c in result["checks"]
+    )
+
+
+def test_language_alias(tmp_path):
+    root = make_repo(
+        tmp_path,
+        {"src/main.js": "let x = 1", "quality-gates.toml": 'profile="javascript"\n'},
+    )
+    assert json.loads(invoke(root, "init", "--json"))["language"] == "typescript"
+    assert (root / "quality-gates.toml").read_text() == 'profile="javascript"\n'

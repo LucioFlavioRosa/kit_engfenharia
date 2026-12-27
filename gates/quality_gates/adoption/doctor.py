@@ -6,6 +6,7 @@ import json
 import shutil
 import sys
 import tomllib
+from importlib import metadata
 
 from .. import VERSION
 from ..cli import assemble_gates, load_config
@@ -19,6 +20,28 @@ from .install import folder, has_architecture
 def check(key, ok, hint, *, optional=False):
     status = "ok" if ok else ("warning" if optional else "error")
     return {"id": key, "status": status, "message": hint if not ok else "Disponível"}
+
+
+def dependencies():
+    missing = []
+    for package in (
+        "ruff",
+        "import-linter",
+        "vulture",
+        "lizard",
+        "diff-cover",
+        "pytest-cov",
+        "pytest",
+    ):
+        try:
+            metadata.version(package)
+        except metadata.PackageNotFoundError:
+            missing.append(package)
+    return check(
+        "dependencies",
+        not missing,
+        "Reinstale o kit no ambiente atual. Faltam " + ", ".join(missing) + ".",
+    )
 
 
 def test_check(root, config, language):
@@ -120,6 +143,7 @@ def diagnose(root, base):
     merge = run(["git", "merge-base", base, "HEAD"])
     checks = [
         check("config", True, ""),
+        dependencies(),
         check(
             "base",
             merge.returncode == 0,
