@@ -1,5 +1,7 @@
 # Revisão cruzada com Claude Code e Codex
 
+A candidata `2.0.0rc1` oferece [contexto opcional, verificação de correções e resumo de PR](fluxo-v2.md).
+
 A [entrega](../skills/kit/entrega/revisao-cruzada.md) usa o modo estruturado em projetos
 que adotaram a tabela abaixo. Atualize o pacote Python e a cópia instalada da skill juntos.
 O comando também funciona manualmente. Os gates normais, o CI e o

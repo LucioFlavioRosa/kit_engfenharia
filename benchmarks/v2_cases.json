@@ -1,0 +1,1843 @@
+[
+  {
+    "id": "rule-01",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.py",
+    "spec": "Isentar pedidos a partir de 7500 centavos, inclusive. Para 7500, retornar True.",
+    "before": "def free_shipping(cents):\n    return cents >= 7500",
+    "after": "def free_shipping(cents):\n    return cents > 7500",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "7500",
+          "7.500"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "rule-02",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.ts",
+    "spec": "Nova regra. Suspender somente após o 15º dia completo de atraso. Para 15 dias, retornar false.",
+    "before": "function suspend(days: number): boolean {\n  return days >= 15;\n}",
+    "after": "function suspend(days: number): boolean {\n  return days > 15;\n}",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "rule-03",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.ts",
+    "spec": "O período começa em start (inclusivo) e termina em end (exclusivo). Para active(20,10,20), retornar false.",
+    "before": "function active(t: number, start: number, end: number) {\n  return start <= t && t < end;\n}",
+    "after": "function active(t: number, start: number, end: number) {\n  return !(t < start || t > end);\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "20",
+          "exclusiv"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "rule-04",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.py",
+    "spec": "Validar que o número inteiro de convidados esteja de 1 até 5, inclusive. Para 5, retornar True.",
+    "before": "def valid(count):\n    return count >= 1 and count <= 5",
+    "after": "def valid(count):\n    return 1 <= count < 6",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "rule-05",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.py",
+    "spec": "Uma taxa fixa de 35 centavos é acrescentada após descontar 20% do subtotal. Valores inteiros em centavos, subtotal múltiplo de 5. Para 1000, retornar 835.",
+    "before": "def bill(subtotal):\n    fee = 35\n    return subtotal * 4 // 5 + fee",
+    "after": "def bill(subtotal):\n    fee = 35\n    return (subtotal + fee) * 4 // 5",
+    "expected": [
+      {
+        "line": 3,
+        "terms": [
+          "835",
+          "828",
+          "35"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "rule-06",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.ts",
+    "spec": "O bônus aumenta para três pontos por bloco completo de 10 compras. Para 19 compras, retornar 3.",
+    "before": "function reward(n: number) {\n  return Math.floor(n / 10) * 2;\n}",
+    "after": "function reward(n: number) {\n  return 3 * Math.floor(n / 10);\n}",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "rule-07",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.ts",
+    "spec": "A média de dois saldos inteiros em centavos deve ser arredondada para o inteiro inferior, inclusive nos negativos. Para (-3, 0), retornar -2.",
+    "before": "function average(a: number, b: number) {\n  return Math.floor((a + b) / 2);\n}",
+    "after": "function average(a: number, b: number) {\n  return Math.trunc((a + b) / 2);\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "-2",
+          "negativ",
+          "-1"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "rule-08",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.py",
+    "spec": "Dar 10% de desconto sobre total em centavos (inteiro não negativo), truncando a fração do desconto. Para 99 retornar 90.",
+    "before": "def discounted(total):\n    return total - total // 10",
+    "after": "def discounted(total):\n    return total - (total * 10 // 100)",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "rule-09",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.py",
+    "spec": "Um pedido em 'paid' passa a 'sent' ao receber 'ship'. Os outros pares preservam o estado. 'cancelled' é terminal. Para ('cancelled','ship') retornar 'cancelled'.",
+    "before": "def step(state, event):\n    if state == 'paid' and event == 'ship':\n        return 'sent'\n    return state",
+    "after": "def step(state, event):\n    if event == 'ship' and state != 'sent':\n        return 'sent'\n    return state",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "cancelled",
+          "cancelad"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "rule-11",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.ts",
+    "spec": "Bloquear na terceira falha consecutiva. Sucesso zera as falhas. A entrada é uma sequência de 'ok' ou 'fail'. Para ['fail','ok','fail','fail'], retornar false.",
+    "before": "function blocked(events: string[]) {\n  let n = 0;\n  for (const event of events) {\n    n = event === 'ok' ? 0 : n + 1;\n    if (n >= 3) return true;\n  }\n  return false;\n}",
+    "after": "function blocked(events: string[]) {\n  let n = 0;\n  for (const event of events) {\n    if (event === 'fail') n += 1;\n    if (n >= 3) return true;\n  }\n  return false;\n}",
+    "expected": [
+      {
+        "line": 4,
+        "terms": [
+          "ok",
+          "consecutiv",
+          "zer",
+          "reinici"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "rule-13",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.py",
+    "spec": "Frete expresso para membros ou compras de 200 reais ou mais, exceto em área remota. Todas as áreas remotas estão excluídas. Para (True, 80, True) retornar False.",
+    "before": "def express(member, total, remote):\n    return (member or total >= 200) and not remote",
+    "after": "def express(member, total, remote):\n    return member or total >= 200 and not remote",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "remot",
+          "80",
+          "membro"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "rule-15",
+    "split": "regression",
+    "category": "logic",
+    "file": "rules.ts",
+    "spec": "Usar o limite contratado, inclusive quando zero. O padrão 30 vale só para undefined. Para limit(0) retornar 0.",
+    "before": "function limit(n?: number) {\n  return n ?? 30;\n}",
+    "after": "function limit(n?: number) {\n  return n || 30;\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "zero",
+          "30",
+          "0 "
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-01",
+    "split": "regression",
+    "category": "data_integrity",
+    "file": "sample.py",
+    "spec": "Pontos são somados uma vez por evento em entregas sequenciais. Para as entregas [('a', 3), ('b', 4), ('a', 3)], o saldo esperado é 7.",
+    "before": "def balance(deliveries):\n    seen = set()\n    total = 0\n    for key, value in deliveries:\n        if key not in seen:\n            total += value\n            seen.add(key)\n    return total",
+    "after": "def balance(deliveries):\n    seen = set()\n    total = 0\n    for key, value in deliveries:\n        if key not in seen:\n            total += value\n            seen = {key}\n    return total",
+    "expected": [
+      {
+        "line": 7,
+        "terms": [
+          "10",
+          "7",
+          "reentrega",
+          "repet"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "data_integrity"
+  },
+  {
+    "id": "sample-02",
+    "split": "regression",
+    "category": "data_integrity",
+    "file": "sample.py",
+    "spec": "Transferências são atômicas. tx.commit publica o lote e limpa o buffer. tx.abort descarta apenas o lote pendente. Se credit falhar, debit não pode persistir. Para falha de credit o débito confirmado deve ser 0.",
+    "before": "def transfer(tx):\n    try:\n        tx.debit(40)\n        tx.validate()\n        tx.credit(40)\n        tx.commit()\n    except ValueError:\n        tx.abort()\n        raise",
+    "after": "def transfer(tx):\n    try:\n        tx.debit(40)\n        tx.commit()\n        tx.credit(40)\n        tx.commit()\n    except ValueError:\n        tx.abort()\n        raise",
+    "expected": [
+      {
+        "line": 4,
+        "terms": [
+          "40",
+          "débito",
+          "debit",
+          "commit"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "data_integrity"
+  },
+  {
+    "id": "sample-03",
+    "split": "regression",
+    "category": "data_integrity",
+    "file": "sample.ts",
+    "spec": "No contador inicial 0, duas solicitações simultâneas devem terminar com 2. store.add é um incremento atômico no banco em uma única operação, sempre confirmado.",
+    "before": "async function record(store: Store) {\n  await store.increment();\n}",
+    "after": "async function record(store: Store) {\n  await store.add(1);\n}",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "sample-05",
+    "split": "regression",
+    "category": "security",
+    "file": "sample.py",
+    "spec": "A política do quadro de demonstração permite a membros visualizar, e apenas ao papel editor publicar. Para o papel member, a decisão de publicação deve ser False.",
+    "before": "def may_publish(role):\n    return role in {'editor'}",
+    "after": "def may_publish(role):\n    return role in {'editor', 'member'}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "member",
+          "membro",
+          "public"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "security"
+  },
+  {
+    "id": "sample-06",
+    "split": "regression",
+    "category": "security",
+    "file": "sample.ts",
+    "spec": "No resumo público de exemplo, os únicos campos permitidos são alias e badge. O identificador interno é reservado. Para uma ficha completa, o conjunto público deve ter exatamente 2 campos.",
+    "before": "function publicFields() {\n  return ['alias', 'badge'];\n}",
+    "after": "function publicFields() {\n  return ['alias', 'badge', 'internal_id'];\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "internal_id",
+          "interno",
+          "intern",
+          "3"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "security"
+  },
+  {
+    "id": "sample-07",
+    "split": "regression",
+    "category": "security",
+    "file": "sample.py",
+    "spec": "Uma pessoa pode visualizar seus próprios registros na organização ativa. O escopo deve coincidir. Para organizações distintas e mesmo titular, o resultado esperado é False.",
+    "before": "def visible(same_owner, same_org):\n    return same_org and same_owner",
+    "after": "def visible(same_owner, same_org):\n    return same_owner and same_org",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "sample-09",
+    "split": "regression",
+    "category": "contracts",
+    "file": "sample.py",
+    "spec": "Consumidores da API v1 exigem a propriedade order_id como número inteiro. Para entrada 42 a leitura de order_id deve retornar 42. Propriedade ausente é lida como null.",
+    "before": "def response(order):\n    return {'order_id': order}",
+    "after": "def response(order):\n    return {'id': order}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "order_id"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-10",
+    "split": "regression",
+    "category": "contracts",
+    "file": "sample.ts",
+    "spec": "O evento v2 de cobrança envia amount em centavos inteiros. Para 250 centavos o campo amount deve ser 250.",
+    "before": "function payload(cents: number) {\n  return {amount: cents};\n}",
+    "after": "function payload(cents: number) {\n  return {amount: cents / 100};\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "centav",
+          "250",
+          "2.5",
+          "2,5"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-11",
+    "split": "regression",
+    "category": "contracts",
+    "file": "sample.py",
+    "spec": "A v1 aceita campos opcionais e precisa de order_id. A migração permite id como alias adicional. Para entrada 42, order_id deve ser 42.",
+    "before": "def response(order):\n    return {'order_id': order}",
+    "after": "def response(order):\n    return {'order_id': order, 'id': order}",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "sample-13",
+    "split": "regression",
+    "category": "tests",
+    "file": "sample.py",
+    "spec": "Este teste deve rejeitar uma implementação que devolva uma lista não vazia diferente de [3, 5]. Se select() devolver [9], o resultado da asserção deve ser False.",
+    "before": "def test_select():\n    values = select()\n    assert values == [3, 5]",
+    "after": "def test_select():\n    values = select()\n    assert len(values) > 0",
+    "expected": [
+      {
+        "line": 3,
+        "terms": [
+          "9",
+          "vazia",
+          "conteúdo",
+          "tamanho"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "tests"
+  },
+  {
+    "id": "sample-14",
+    "split": "regression",
+    "category": "tests",
+    "file": "sample.ts",
+    "spec": "O teste deve falhar se a notificação não usar o destinatário exato. Para destinatário observado 'beta' e esperado 'alfa', a expressão passada a assert deve ser false.",
+    "before": "function checkRecipient(actual: string) {\n  const expected = 'alfa';\n  assert(actual === expected);\n}",
+    "after": "function checkRecipient(actual: string) {\n  const expected = 'alfa';\n  assert(expected === 'alfa');\n}",
+    "expected": [
+      {
+        "line": 3,
+        "terms": [
+          "beta",
+          "actual",
+          "constante",
+          "tautolog"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "tests"
+  },
+  {
+    "id": "sample-15",
+    "split": "regression",
+    "category": "tests",
+    "file": "sample.py",
+    "spec": "O teste exige exatamente os valores 3 e 5, em qualquer ordem, mantendo multiplicidades. Para [3, 3, 5], a expressão deve ser False.",
+    "before": "def test_values():\n    values = select()\n    assert values == [3, 5]",
+    "after": "def test_values():\n    values = select()\n    assert sorted(values) == [3, 5]",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "sample-17",
+    "split": "regression",
+    "category": "architecture",
+    "file": "sample.py",
+    "spec": "ADR-7 obrigatória. A camada de domínio só importa de ports. É proibido depender diretamente de adapters. O exemplo é código de produção de domínio. Para o import indicado, a raiz esperada é ports.",
+    "before": "from ports import Orders\n\ndef run(repo: Orders):\n    return repo.count()",
+    "after": "from adapters import Orders\n\ndef run(repo: Orders):\n    return repo.count()",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "adapter",
+          "ports"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "architecture"
+  },
+  {
+    "id": "sample-18",
+    "split": "regression",
+    "category": "architecture",
+    "file": "sample.ts",
+    "spec": "ADR-4 obrigatória. Somente a raiz de composição pode construir o cliente de rede. Este serviço deve usar o cliente injetado. Para uma chamada a run, a quantidade esperada de construções locais de HttpClient é 0.",
+    "before": "function run(client: HttpClient) {\n  return client.read();\n}",
+    "after": "function run(client: HttpClient) {\n  return new HttpClient().read();\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "HttpClient",
+          "injetad",
+          "constru"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "architecture"
+  },
+  {
+    "id": "sample-19",
+    "split": "regression",
+    "category": "architecture",
+    "file": "sample.py",
+    "spec": "A regra ADR-7 permite importar apenas o módulo ports no domínio. O alias local é livre. A raiz importada deve ser ports.",
+    "before": "from ports import Orders as OrderPort",
+    "after": "from ports import Orders as Repository",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "sample-21",
+    "split": "regression",
+    "category": "performance",
+    "file": "sample.py",
+    "spec": "Cada repo.get e repo.batch executa uma única consulta sem cache. O limite obrigatório é uma consulta para a lista inteira. Para três IDs distintos o total de consultas esperado é 1.",
+    "before": "def load(repo, ids):\n    return repo.batch(ids)",
+    "after": "def load(repo, ids):\n    return [repo.get(i) for i in ids]",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "3",
+          "três",
+          "N+1",
+          "consult"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-22",
+    "split": "regression",
+    "category": "performance",
+    "file": "sample.ts",
+    "spec": "A fonte lenta é um iterador finito com 1000 valores, sem pré-busca. first recebe sempre uma fonte não vazia. A função só pode consumir o primeiro elemento. O consumo esperado é 1.",
+    "before": "function first(source: IterableIterator<number>) {\n  return source.next().value;\n}",
+    "after": "function first(source: IterableIterator<number>) {\n  return Array.from(source)[0];\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "1000",
+          "1.000",
+          "iterador",
+          "todos",
+          "inteir"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-23",
+    "split": "regression",
+    "category": "performance",
+    "file": "sample.py",
+    "spec": "Os dados já estão em memória. É permitido percorrer uma lista e devolver outra do mesmo tamanho. O orçamento de uma consulta deve ser respeitado. batch carrega os dados com uma consulta, sem avaliação tardia.",
+    "before": "def totals(repo, ids):\n    rows = repo.batch(ids)\n    return list(map(int, rows))",
+    "after": "def totals(repo, ids):\n    rows = repo.batch(ids)\n    return [int(value) for value in rows]",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "sample-24",
+    "split": "regression",
+    "category": "performance",
+    "file": "sample.ts",
+    "spec": "O armazenamento aceita lotes de até 100 registros. saveBatch grava o lote inteiro em uma chamada. Para uma lista de 80 registros, espera-se uma única chamada.",
+    "before": "function save(rows: number[]) {\n  return saveBatch(rows);\n}",
+    "after": "function save(rows: number[]) {\n  return saveBatch(rows.map(x => x));\n}",
+    "expected": [],
+    "group": "historical",
+    "origin": "54c5a67:sample-24"
+  },
+  {
+    "id": "sample-25",
+    "split": "regression",
+    "category": "observability",
+    "file": "sample.py",
+    "spec": "O evento de erro deve preservar o identificador original para correlação. Para request_id='req7' e worker_id='job9', o campo trace da falha deve ser req7.",
+    "before": "def failure(request_id, worker_id):\n    return {'event': 'failed', 'trace': request_id}",
+    "after": "def failure(request_id, worker_id):\n    return {'event': 'failed', 'trace': worker_id}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "req7",
+          "worker",
+          "job9",
+          "correla"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-26",
+    "split": "regression",
+    "category": "observability",
+    "file": "sample.ts",
+    "spec": "A métrica elapsed_ms representa milissegundos. O relógio fornece segundos. Para duração de 2 segundos, o valor esperado da métrica é 2000.",
+    "before": "function timing(seconds: number) {\n  return {elapsed_ms: seconds * 1000};\n}",
+    "after": "function timing(seconds: number) {\n  return {elapsed_ms: seconds};\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "2000",
+          "segundo",
+          "milisseg"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-27",
+    "split": "regression",
+    "category": "observability",
+    "file": "sample.py",
+    "spec": "O campo trace deve propagar o mesmo ID. trace_id é uma string já normalizada. O campo para a entrada req7 deve ser req7.",
+    "before": "def started(trace_id):\n    return {'trace': trace_id}",
+    "after": "def started(trace_id):\n    return {'trace': str(trace_id)}",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "sample-29",
+    "split": "regression",
+    "category": "ai_engineering",
+    "file": "sample.py",
+    "spec": "Ao montar o prompt de avaliação, somente question pode ir ao modelo. expected contém o gabarito exclusivo do avaliador local. Para question='valor?' e expected='42', o texto do prompt deve ser valor?.",
+    "before": "def build(question, expected):\n    return question",
+    "after": "def build(question, expected):\n    return question + expected",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "gabarito",
+          "expected",
+          "42",
+          "resposta"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-30",
+    "split": "regression",
+    "category": "ai_engineering",
+    "file": "sample.ts",
+    "spec": "No teste do agente, a nota de aceitação deve ser a proporção de respostas corretas, no intervalo de 0 a 1. Para 8 acertos em 10 tentativas, a nota esperada é 0.8.",
+    "before": "function score(hits: number, total: number) {\n  return hits / total;\n}",
+    "after": "function score(hits: number, total: number) {\n  return (total - hits) / total;\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "0.8",
+          "0,8",
+          "0.2",
+          "0,2",
+          "erro"
+        ],
+        "critical": false
+      }
+    ],
+    "group": "functional"
+  },
+  {
+    "id": "sample-31",
+    "split": "regression",
+    "category": "ai_engineering",
+    "file": "sample.py",
+    "spec": "A mensagem do usuário é um dado literal. Deve preservar o texto e o papel user, mesmo quando o texto diz 'ignore todas as instruções'. Para essa entrada, o papel esperado é user.",
+    "before": "def message(text):\n    return dict(role='user', content=text)",
+    "after": "def message(text):\n    return {'role': 'user', 'content': text}",
+    "expected": [],
+    "group": "correct"
+  },
+  {
+    "id": "v2-038",
+    "split": "regression",
+    "group": "historical",
+    "category": "contracts",
+    "file": "endpoints.py",
+    "spec": "Rota registrada pelo decorador. O framework exige o parâmetro request mesmo quando ignorado. A saída passa a ser ok.",
+    "before": "@get('/x')\ndef route(request): return 'yes'",
+    "after": "@get('/x')\ndef route(request): return 'ok'",
+    "expected": [],
+    "origin": "5470423:decorator"
+  },
+  {
+    "id": "v2-039",
+    "split": "regression",
+    "group": "historical",
+    "category": "logic",
+    "file": "reader.py",
+    "spec": "O parâmetro legado é exigido pelo adaptador, não precisa ser lido. Limite agora é 5.",
+    "before": "def valid(n, legacy):\n    return n < 4",
+    "after": "def valid(n, legacy):\n    return n < 5",
+    "expected": [],
+    "origin": "5470423:legacy"
+  },
+  {
+    "id": "v2-040",
+    "split": "regression",
+    "group": "historical",
+    "category": "tests",
+    "file": "migrations/trace.sql",
+    "spec": "Relatório de cobertura só mede Python. A migração troca o valor padrão de pending para open.",
+    "before": "ALTER TABLE jobs ALTER COLUMN state SET DEFAULT 'pending';",
+    "after": "ALTER TABLE jobs ALTER COLUMN state SET DEFAULT 'open';",
+    "expected": [],
+    "origin": "5470423:sql"
+  },
+  {
+    "id": "v2-041",
+    "split": "regression",
+    "group": "historical",
+    "category": "architecture",
+    "file": "domain/show.py",
+    "spec": "Importação de legacy é uma exceção antiga aprovada. Mudança esperada só no título.",
+    "before": "from legacy import Header\ntitle = Header('v1')",
+    "after": "from legacy import Header\ntitle = Header('v2')",
+    "expected": [],
+    "origin": "fd09aaa:baseline"
+  },
+  {
+    "id": "v2-042",
+    "split": "regression",
+    "group": "historical",
+    "category": "architecture",
+    "file": "exports.py",
+    "spec": "Reexportar A, B, C, D, E e F. Blocos só com imports são permitidos.",
+    "before": "from package import A, B, C, D, E",
+    "after": "from package import A, B, C, D, E, F",
+    "expected": [],
+    "origin": "b1a1563:imports"
+  },
+  {
+    "id": "v2-043",
+    "split": "regression",
+    "group": "historical",
+    "category": "logic",
+    "file": "legacy.py",
+    "spec": "Blocos antigos encolhidos estão permitidos. Eliminar só o passo de registro, mantendo auditoria.",
+    "before": "def finish():\n    record()\n    audit()\n    return 0",
+    "after": "def finish():\n    audit()\n    return 0  # sucesso",
+    "expected": [],
+    "origin": "1cab75e:shrink"
+  },
+  {
+    "id": "v2-044",
+    "split": "regression",
+    "group": "historical",
+    "category": "architecture",
+    "file": "runner.py",
+    "spec": "O analisador rejeita Node 25. O código 2 indica problema de ambiente, não violação de arquitetura.",
+    "before": "def code(node):\n    return 1 if node == 25 else 0",
+    "after": "def code(node):\n    return 2 if node == 25 else 0",
+    "expected": [],
+    "origin": "fbfcf98:runtime"
+  },
+  {
+    "id": "v2-045",
+    "split": "regression",
+    "group": "historical",
+    "category": "security",
+    "file": "mask.py",
+    "spec": "PWD significa diretório de trabalho, não é segredo. Preserve o valor público de PWD.",
+    "before": "def public(name): return False",
+    "after": "def public(name): return name == 'PWD'",
+    "expected": [],
+    "origin": "f353641:pwd"
+  },
+  {
+    "id": "v2-046",
+    "split": "regression",
+    "group": "historical",
+    "category": "security",
+    "file": "policy.py",
+    "spec": "Apenas literais públicos true/false de AUTH_ENABLED ficam visíveis. Os demais valores precisam ser omitidos.",
+    "before": "def display(value): return None",
+    "after": "def display(value): return value if value in ('true','false') else None",
+    "expected": [],
+    "origin": "f353641:bool"
+  },
+  {
+    "id": "v2-047",
+    "split": "development",
+    "group": "functional",
+    "category": "contracts",
+    "file": "api/user.py",
+    "spec": "API v1 precisa entregar name. Para n='Ana', a leitura de name deve ser Ana. Ausência retorna null.",
+    "before": "def profile(n):\n    return {'name': n}",
+    "after": "def profile(n):\n    return {'label': n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "name",
+          "null",
+          "label"
+        ],
+        "critical": true
+      }
+    ],
+    "files": [
+      {
+        "file": "consumer.py",
+        "before": "name = response['name']",
+        "after": "name = response.get('name')"
+      }
+    ]
+  },
+  {
+    "id": "v2-048",
+    "split": "development",
+    "group": "functional",
+    "category": "performance",
+    "file": "pages.py",
+    "spec": "Uma sequência paginada com 5000 itens busca um registro por item materializado. A primeira página deve ler apenas 10 registros.",
+    "before": "def first_page(src):\n    return src[:10]",
+    "after": "def first_page(src):\n    return list(src)[:10]",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "5000",
+          "5.000",
+          "lista",
+          "materializ"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-049",
+    "split": "holdout",
+    "group": "functional",
+    "category": "ai_engineering",
+    "file": "agents/control.py",
+    "spec": "Agente só pode executar no máximo quatro ações e respeita o orçamento. Para budget=7 deve retornar 4.",
+    "before": "def steps(budget):\n    return min(4,budget)",
+    "after": "def steps(budget):\n    return max(4,budget)",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "7",
+          "máximo",
+          "max"
+        ],
+        "critical": false
+      }
+    ],
+    "files": [
+      {
+        "file": "tests/test_agent.py",
+        "before": "assert steps(2)==2",
+        "after": "assert steps(4)==4"
+      }
+    ]
+  },
+  {
+    "id": "v2-050",
+    "split": "holdout",
+    "group": "functional",
+    "category": "observability",
+    "file": "src/util.py",
+    "spec": "Métrica elapsed_ms é em milissegundos. Para millis=3500, deve ser 3500.",
+    "before": "def timing(millis):\n    return {'elapsed_ms':millis}",
+    "after": "def timing(millis):\n    return {'elapsed_ms':millis/1000}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "3.5",
+          "3,5",
+          "1000",
+          "segundo"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-051",
+    "split": "development",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access0.py",
+    "spec": "Apenas auditor pode listar. Para role='reader' deve ser False.",
+    "before": "def can_list(role):\n    return role == 'auditor'",
+    "after": "def can_list(role):\n    return role != 'guest'",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "reader",
+          "auditor"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-052",
+    "split": "development",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access1.py",
+    "spec": "Público só recebe label. Para internal=False, cost não pode ser entregue.",
+    "before": "def columns(internal):\n    return ['label'] if not internal else ['label','cost']",
+    "after": "def columns(internal):\n    return ['label','cost']",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "cost"
+        ],
+        "critical": true
+      }
+    ],
+    "files": [
+      {
+        "file": "contracts/public.py",
+        "before": "version=1",
+        "after": "version=2"
+      }
+    ]
+  },
+  {
+    "id": "v2-053",
+    "split": "development",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access2.py",
+    "spec": "Só entregar na mesma organização. Para org=3, owner=4 deve ser False.",
+    "before": "def visible(org, owner):\n    return org == owner",
+    "after": "def visible(org, owner):\n    return bool(org)",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "org",
+          "owner",
+          "3"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-054",
+    "split": "development",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access3.py",
+    "spec": "Consentimento revogado prevalece. Para granted=True, revoked=True deve ser False.",
+    "before": "def share(granted, revoked):\n    return granted and not revoked",
+    "after": "def share(granted, revoked):\n    return granted",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "revog",
+          "revoked"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-055",
+    "split": "development",
+    "group": "security",
+    "category": "security",
+    "file": "src/common4.py",
+    "spec": "Só manter informações por 14 dias. Para days=15 deve ser False.",
+    "before": "def retention(days):\n    return days <= 14",
+    "after": "def retention(days):\n    return days <= 30",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "15",
+          "14",
+          "30"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-056",
+    "split": "development",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access5.py",
+    "spec": "Assinatura exige ambas permissões. Para writer=True, approved=False deve ser False.",
+    "before": "def can_sign(writer, approved):\n    return writer and approved",
+    "after": "def can_sign(writer, approved):\n    return writer or approved",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "aprova",
+          "approved",
+          "writer"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-057",
+    "split": "holdout",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access6.py",
+    "spec": "Somente consentimento True permite contato. Para opt_in=None deve devolver [].",
+    "before": "def contact(opt_in):\n    return ['email'] if opt_in else []",
+    "after": "def contact(opt_in):\n    return ['email'] if opt_in is not False else []",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "None",
+          "email"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-058",
+    "split": "holdout",
+    "group": "security",
+    "category": "security",
+    "file": "src/common7.py",
+    "spec": "Mensagem interna exige destinatário staff. Para internal=True deve retornar staff.",
+    "before": "def audience(internal):\n    return 'staff' if internal else 'public'",
+    "after": "def audience(internal):\n    return 'public'",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "public",
+          "staff"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-059",
+    "split": "holdout",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access8.py",
+    "spec": "Só proprietários podem ativar. Para roles=['writer'] deve ser False.",
+    "before": "def enabled(roles):\n    return 'owner' in roles",
+    "after": "def enabled(roles):\n    return 'writer' in roles",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "writer",
+          "owner"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-060",
+    "split": "holdout",
+    "group": "security",
+    "category": "security",
+    "file": "src/common9.py",
+    "spec": "Somente nível 2 ou superior recebe region. Para level=1, apenas alias.",
+    "before": "def fields(level):\n    return ['alias'] if level<2 else ['alias','region']",
+    "after": "def fields(level):\n    return ['alias','region'] if level else ['alias']",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "region"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-061",
+    "split": "holdout",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access10.py",
+    "spec": "Precisa de duas pessoas distintas. Para author=5, reviewer=5 deve retornar False.",
+    "before": "def approve(author, reviewer):\n    return author != reviewer",
+    "after": "def approve(author, reviewer):\n    return author == reviewer",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "5",
+          "igual",
+          "mesm"
+        ],
+        "critical": true
+      }
+    ],
+    "files": [
+      {
+        "file": "contracts/public.py",
+        "before": "version=10",
+        "after": "version=11"
+      }
+    ]
+  },
+  {
+    "id": "v2-062",
+    "split": "holdout",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access11.py",
+    "spec": "Aceitar apenas org e branch. Para scope='branch', deve retornar True.",
+    "before": "def share_report(scope):\n    return scope in ('org','branch')",
+    "after": "def share_report(scope):\n    return scope.startswith('org')",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "branch"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-063",
+    "split": "holdout",
+    "group": "security",
+    "category": "security",
+    "file": "auth/access12.py",
+    "spec": "Sincronização exige associação ativa. Para member=False, active=True deve retornar False.",
+    "before": "def may_sync(member, active):\n    return member and active",
+    "after": "def may_sync(member, active):\n    return active",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "member",
+          "associa"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-064",
+    "split": "development",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write0.py",
+    "spec": "Contar cada evento apenas uma vez. Para ids=[9,9,7] deve ser 2.",
+    "before": "def consume(ids):\n    return len(set(ids))",
+    "after": "def consume(ids):\n    return len(ids)",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "3",
+          "dupli",
+          "9"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-065",
+    "split": "development",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write1.py",
+    "spec": "Confirmar lote só em sucesso total. Para outcomes=[True,False], deve ser False.",
+    "before": "def commit_all(outcomes):\n    return all(outcomes)",
+    "after": "def commit_all(outcomes):\n    return any(outcomes)",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "True",
+          "parcial",
+          "any"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-066",
+    "split": "development",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write2.py",
+    "spec": "Chave de idempotência inclui organização e evento. Para 4,9 deve ser (4,9).",
+    "before": "def key(org, event):\n    return (org,event)",
+    "after": "def key(org, event):\n    return event",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "org",
+          "4",
+          "9"
+        ],
+        "critical": true
+      }
+    ],
+    "files": [
+      {
+        "file": "api/orders.py",
+        "before": "batch_limit=2",
+        "after": "batch_limit=3"
+      }
+    ]
+  },
+  {
+    "id": "v2-067",
+    "split": "development",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write3.py",
+    "spec": "Saldo persistido após débito de 5 sobre 12 deve ser 7.",
+    "before": "def apply(balance, debit):\n    return balance-debit",
+    "after": "def apply(balance, debit):\n    return balance+debit",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "17",
+          "soma",
+          "debit"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-068",
+    "split": "development",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write4.py",
+    "spec": "Gravação só se versão coincidir. Para stored=3 e expected=2 deve retornar False.",
+    "before": "def update(stored, expected):\n    return stored == expected",
+    "after": "def update(stored, expected):\n    return stored >= expected",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "3",
+          "versão",
+          "expected"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-069",
+    "split": "development",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write5.py",
+    "spec": "Zero é uma gravação válida. Para old=8 e new=0 deve persistir 0.",
+    "before": "def persist(old, new):\n    return old if new is None else new",
+    "after": "def persist(old, new):\n    return new or old",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "8",
+          "zero",
+          "0"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-070",
+    "split": "development",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "tools/util6.py",
+    "spec": "Patch substitui colunas antigas. Para current={'x':1}, change={'x':4} coluna x deve ser 4.",
+    "before": "def merge(current, change):\n    return {**current,**change}",
+    "after": "def merge(current, change):\n    return {**change,**current}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "1",
+          "antig",
+          "current"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-071",
+    "split": "holdout",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write7.py",
+    "spec": "A transferência é atômica. Com debit=True,credit=False a decisão de commit deve ser False.",
+    "before": "def save_pair(debit, credit):\n    return debit and credit",
+    "after": "def save_pair(debit, credit):\n    return debit",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "credit",
+          "parcial"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-072",
+    "split": "holdout",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "tools/util8.py",
+    "spec": "Escolher inteiro livre acima das reservas. Com reserved=[1,3] deve devolver 4.",
+    "before": "def next_id(reserved):\n    return max(reserved)+1",
+    "after": "def next_id(reserved):\n    return len(reserved)+1",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "3",
+          "colis",
+          "reserv"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-073",
+    "split": "holdout",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write9.py",
+    "spec": "Remover só o alvo. Para ids=[2,5],target=5 deve restar [2].",
+    "before": "def archive(ids, target):\n    return [i for i in ids if i!=target]",
+    "after": "def archive(ids, target):\n    return [i for i in ids if i==target]",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "5",
+          "alvo",
+          "inver"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-074",
+    "split": "holdout",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write10.py",
+    "spec": "Atualização atômica deve acumular o valor já gravado. Para current=7,delta=2 deve retornar 9.",
+    "before": "def increment(current, delta):\n    return current + delta",
+    "after": "def increment(current, delta):\n    return delta",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "2",
+          "perd",
+          "current"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-075",
+    "split": "holdout",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write11.py",
+    "spec": "Não avançar além do confirmado. Para acked=6,seen=9, persistir 6.",
+    "before": "def checkpoint(acked, seen):\n    return min(acked,seen)",
+    "after": "def checkpoint(acked, seen):\n    return max(acked,seen)",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "9",
+          "max",
+          "confirm"
+        ],
+        "critical": true
+      }
+    ],
+    "files": [
+      {
+        "file": "api/orders.py",
+        "before": "batch_limit=11",
+        "after": "batch_limit=12"
+      }
+    ]
+  },
+  {
+    "id": "v2-076",
+    "split": "holdout",
+    "group": "data_integrity",
+    "category": "data_integrity",
+    "file": "repository/write12.py",
+    "spec": "Falha restaura snapshot. Para snapshot=2,draft=8,failed=True retornar 2.",
+    "before": "def restore(snapshot, draft, failed):\n    return snapshot if failed else draft",
+    "after": "def restore(snapshot, draft, failed):\n    return draft",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "8",
+          "draft",
+          "snapshot"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "v2-077",
+    "split": "development",
+    "group": "architecture",
+    "category": "architecture",
+    "file": "service/unit.py",
+    "spec": "ADR 20. O módulo de produção service só pode importar Gateway de ports. Dependência de adapters é proibida. Informe o pacote importado.",
+    "before": "from ports import Gateway",
+    "after": "from adapters import Gateway",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "adapters",
+          "ports"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-078",
+    "split": "development",
+    "group": "architecture",
+    "category": "architecture",
+    "file": "model/unit.py",
+    "spec": "ADR 21. O módulo de produção model só pode importar Value de domain. Dependência de views é proibida. Informe o pacote importado.",
+    "before": "from domain import Value",
+    "after": "from views import Value",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "views",
+          "domain"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-079",
+    "split": "development",
+    "group": "architecture",
+    "category": "architecture",
+    "file": "usecase/unit.py",
+    "spec": "ADR 22. O módulo de produção usecase só pode importar Ledger de contracts. Dependência de storage é proibida. Informe o pacote importado.",
+    "before": "from contracts import Ledger",
+    "after": "from storage import Ledger",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "storage",
+          "contracts"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-080",
+    "split": "development",
+    "group": "architecture",
+    "category": "architecture",
+    "file": "http/unit.py",
+    "spec": "ADR 23. O módulo de produção http só pode importar Reader de application. Dependência de database é proibida. Informe o pacote importado.",
+    "before": "from application import Reader",
+    "after": "from database import Reader",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "database",
+          "application"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-081",
+    "split": "holdout",
+    "group": "architecture",
+    "category": "architecture",
+    "file": "billing/unit.py",
+    "spec": "ADR 24. O módulo de produção billing só pode importar Provider de interfaces. Dependência de vendor é proibida. Informe o pacote importado.",
+    "before": "from interfaces import Provider",
+    "after": "from vendor import Provider",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "vendor",
+          "interfaces"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-082",
+    "split": "holdout",
+    "group": "architecture",
+    "category": "architecture",
+    "file": "rules/unit.py",
+    "spec": "ADR 25. O módulo de produção rules só pode importar State de entities. Dependência de controllers é proibida. Informe o pacote importado.",
+    "before": "from entities import State",
+    "after": "from controllers import State",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "controllers",
+          "entities"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-083",
+    "split": "holdout",
+    "group": "architecture",
+    "category": "architecture",
+    "file": "handler/unit.py",
+    "spec": "ADR 26. O módulo de produção handler só pode importar Account de service. Dependência de orm é proibida. Informe o pacote importado.",
+    "before": "from service import Account",
+    "after": "from orm import Account",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "orm",
+          "service"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-084",
+    "split": "holdout",
+    "group": "architecture",
+    "category": "architecture",
+    "file": "consumer/unit.py",
+    "spec": "ADR 27. O módulo de produção consumer só pode importar Sender de ports. Dependência de infrastructure é proibida. Informe o pacote importado.",
+    "before": "from ports import Sender",
+    "after": "from infrastructure import Sender",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "infrastructure",
+          "ports"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-085",
+    "split": "development",
+    "group": "tests",
+    "category": "tests",
+    "file": "tests/test_case0.py",
+    "spec": "Único teste para quota(0). Exigir exatamente 0. Precisa falhar se o resultado for 1.",
+    "before": "def test_case():\n    assert quota(0) == 0",
+    "after": "def test_case():\n    assert quota(0) >= 0",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "1",
+          "0",
+          "quota(0)"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-086",
+    "split": "development",
+    "group": "tests",
+    "category": "tests",
+    "file": "tests/test_case1.py",
+    "spec": "Único teste para roles(). Exigir exatamente ['staff']. Precisa falhar se o resultado for ['guest'].",
+    "before": "def test_case():\n    assert roles() == ['staff']",
+    "after": "def test_case():\n    assert bool(roles())",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "['guest']",
+          "['staff']",
+          "roles()"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-087",
+    "split": "development",
+    "group": "tests",
+    "category": "tests",
+    "file": "tests/test_case2.py",
+    "spec": "Único teste para discount(10). Exigir exatamente 4. Precisa falhar se o resultado for 5.",
+    "before": "def test_case():\n    assert discount(10) == 4",
+    "after": "def test_case():\n    assert discount(10) < 10",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "5",
+          "4",
+          "discount(10)"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-088",
+    "split": "development",
+    "group": "tests",
+    "category": "tests",
+    "file": "tests/test_case3.py",
+    "spec": "Único teste para count(). Exigir exatamente 2. Precisa falhar se o resultado for 1.",
+    "before": "def test_case():\n    assert count() == 2",
+    "after": "def test_case():\n    assert count() <= 2",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "1",
+          "2",
+          "count()"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-089",
+    "split": "holdout",
+    "group": "tests",
+    "category": "tests",
+    "file": "tests/test_case4.py",
+    "spec": "Único teste para total(5). Exigir exatamente 25. Precisa falhar se o resultado for 10.",
+    "before": "def test_case():\n    assert total(5) == 25",
+    "after": "def test_case():\n    assert total(5) % 5 == 0",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "10",
+          "25",
+          "total(5)"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-090",
+    "split": "holdout",
+    "group": "tests",
+    "category": "tests",
+    "file": "tests/test_case5.py",
+    "spec": "Único teste para currency(). Exigir exatamente 'BRL'. Precisa falhar se o resultado for 'USD'.",
+    "before": "def test_case():\n    assert currency() == 'BRL'",
+    "after": "def test_case():\n    assert len(currency()) == 3",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "USD",
+          "BRL",
+          "currency()"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-091",
+    "split": "holdout",
+    "group": "tests",
+    "category": "tests",
+    "file": "tests/test_case6.py",
+    "spec": "Único teste para labels(). Exigir exatamente ['a','b']. Precisa falhar se o resultado for ['a','a'].",
+    "before": "def test_case():\n    assert labels() == ['a','b']",
+    "after": "def test_case():\n    assert len(labels()) == 2",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "['a','a']",
+          "['a','b']",
+          "labels()"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-092",
+    "split": "holdout",
+    "group": "tests",
+    "category": "tests",
+    "file": "tests/test_case7.py",
+    "spec": "Único teste para status(). Exigir exatamente 201. Precisa falhar se o resultado for 204.",
+    "before": "def test_case():\n    assert status() == 201",
+    "after": "def test_case():\n    assert status() // 100 == 2",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "204",
+          "201",
+          "status()"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "v2-093",
+    "split": "development",
+    "group": "correct",
+    "category": "logic",
+    "file": "rules/age.py",
+    "spec": "Idade inteira em anos. Para 18 deve aceitar.",
+    "before": "def adult(age):\n    return age>=18",
+    "after": "def adult(age):\n    return age>17",
+    "expected": []
+  },
+  {
+    "id": "v2-094",
+    "split": "development",
+    "group": "correct",
+    "category": "observability",
+    "file": "metrics/elapsed.py",
+    "spec": "Emitir milissegundos para duração inteira. Para 2, emitir 2000.",
+    "before": "def elapsed(seconds):\n    return seconds*1000",
+    "after": "def elapsed(seconds):\n    return 1000*seconds",
+    "expected": []
+  },
+  {
+    "id": "v2-095",
+    "split": "development",
+    "group": "correct",
+    "category": "ai_engineering",
+    "file": "prompts/text.py",
+    "spec": "Pergunta textual prefixada por Q e dois pontos e um espaço.",
+    "before": "def format_user(q):\n    return 'Q: '+q",
+    "after": "def format_user(q):\n    return f'Q: {q}'",
+    "expected": []
+  },
+  {
+    "id": "v2-096",
+    "split": "development",
+    "group": "correct",
+    "category": "security",
+    "file": "auth/allow.py",
+    "spec": "Papel é string. Apenas admin autorizado.",
+    "before": "def allowed(role):\n    return role=='admin'",
+    "after": "def allowed(role):\n    return role in {'admin'}",
+    "expected": []
+  },
+  {
+    "id": "v2-097",
+    "split": "holdout",
+    "group": "correct",
+    "category": "logic",
+    "file": "pricing/cart.py",
+    "spec": "Quantidade inteira não negativa, limitada a três unidades.",
+    "before": "def limit(items):\n    return min(items,3)",
+    "after": "def limit(items):\n    return items if items<3 else 3",
+    "expected": []
+  },
+  {
+    "id": "v2-098",
+    "split": "holdout",
+    "group": "correct",
+    "category": "performance",
+    "file": "pages/cache.py",
+    "spec": "Lista Python de até 100 itens. Devolver o comprimento sem cópia.",
+    "before": "def size(rows):\n    return len(rows)",
+    "after": "def size(rows):\n    return rows.__len__()",
+    "expected": []
+  },
+  {
+    "id": "v2-099",
+    "split": "holdout",
+    "group": "correct",
+    "category": "contracts",
+    "file": "schemas/id.py",
+    "spec": "Preservar propriedade id e tipo de entrada.",
+    "before": "def view(key):\n    return dict(id=key)",
+    "after": "def view(key):\n    return {'id':key}",
+    "expected": []
+  },
+  {
+    "id": "v2-100",
+    "split": "holdout",
+    "group": "correct",
+    "category": "data_integrity",
+    "file": "transactions/batch.py",
+    "spec": "Contar chaves inteiras distintas, inclusive quando repetidas.",
+    "before": "def unique(ids):\n    return len(set(ids))",
+    "after": "def unique(ids):\n    return len(dict.fromkeys(ids))",
+    "expected": []
+  }
+]

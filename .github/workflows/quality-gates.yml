@@ -31,8 +31,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # os gates comparam com o ponto em que a branch saiu da base
 
-      # Candidata 1.4.0rc1. O CI confere a Action e o pacote neste commit.
-      - uses: LucioFlavioRosa/kit_engfenharia/gates@16eadf9a458502167de5c774932210c9b876e77d
+      # Candidata 2.0.0rc1. O CI confere a Action e o pacote neste commit.
+      - uses: LucioFlavioRosa/kit_engfenharia/gates@ec5cc92a38db49bb9f5b53538817fe2ed4c6ec45
         with:
           python-version: ${{ inputs.python-version }}
           install-command: ${{ inputs.install-command }}

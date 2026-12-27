@@ -219,7 +219,12 @@ def _prepare_batch(review, existing, links, mode, host, head, allowed):
 
 
 def cli(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["summary"]:
+        from . import pr_summary
+
+        return pr_summary.cli(argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use quality-comments summary --help para consolidar o PR.")
     parser.add_argument("mode", choices=("plan", "publish", "feedback"))
     parser.add_argument("report", type=Path)
     parser.add_argument("--provider", choices=("github", "azure"), required=True)

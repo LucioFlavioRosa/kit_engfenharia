@@ -5,13 +5,17 @@ fixar esta versão. Os projetos em `@v0` continuam na linha anterior. A migraç�
 explícita e os gates continuam sem chamadas de IA. A v1 inclui os comandos opcionais
 de revisão, comentários, histórico, benchmark e regressão.
 
-A candidata `1.4.0rc1` permite [selecionar por risco](docs/selecao-por-risco.md)
+A candidata `2.0.0rc1` permite [selecionar por risco](docs/selecao-por-risco.md)
 os [nove especialistas opcionais](docs/especialistas.md) e prever as chamadas com `--plan`.
 O [registro de revisores](docs/revisores.md) mantém apenas o generalista ativo por padrão.
 A [deduplicação semântica](docs/deduplicacao-semantica.md) continua opcional.
-Veja o [roadmap até a v2.0](docs/roadmap.md).
 
-Veja a [auditoria e comparação com o uReview](docs/auditoria-ureview.md) e o
+Para o uso diário, consulte o [guia de contexto, correções e resumo de PR](docs/fluxo-v2.md).
+Para avaliar a política, veja o [benchmark de 100 casos](docs/benchmark-v2.md).
+A [auditoria da candidata](docs/auditoria-v2.md) fecha o [roadmap técnico](docs/roadmap.md).
+A publicação da v2 estável continua separada.
+
+Consulte também a [auditoria da v1 e comparação com o uReview](docs/auditoria-ureview.md) e o
 [procedimento de adoção e reversão](docs/adocao.md#piloto-e-reversão).
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito

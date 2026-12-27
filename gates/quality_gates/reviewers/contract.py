@@ -33,12 +33,15 @@ class ReviewInput:
     spec: str
     has_spec: bool
     gates: list[dict]
+    related: tuple[dict, ...] = ()
 
     def payload(self, inputs: tuple[str, ...]) -> dict:
         data = {"spec": self.spec} if "spec" in inputs else {}
         data.update(NEW=self.new, previous=self.previous, added_lines=self.added_lines)
         if "gates" in inputs:
             data["gates"] = self.gates
+        if self.related:
+            data["related"] = self.related
         return data
 
 

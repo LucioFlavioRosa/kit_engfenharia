@@ -1,5 +1,7 @@
 # Comentários de revisão e feedback por achado
 
+Para reunir os achados e o estado dos gates em um único comentário, consulte [quality-comments summary](fluxo-v2.md#3-conferir-o-resumo-antes-de-publicar).
+
 O comando opcional `quality-comments` usa o JSON da [revisão cruzada](revisao-cruzada.md)
 ou da [revisão de lógica](revisao-logica.md). Ele consulta o PR aberto e trabalha com
 `ai_review.findings` confirmados na versão nova do código. Ignora achados marcados como

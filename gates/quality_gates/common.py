@@ -65,9 +65,9 @@ class Context:
         return str(line).isdigit() and int(line) in self._added[path]
 
 
-def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
+def run(cmd: list[str], *, check: bool = False, **kw) -> subprocess.CompletedProcess:
     # UTF-8 fixo: o padrao do Windows estragaria nomes de arquivo com acento
-    return subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", **kw)
+    return subprocess.run(cmd, check=check, capture_output=True, encoding="utf-8", errors="replace", **kw)
 
 
 def show_real_paths_in_git() -> None:
@@ -179,7 +179,7 @@ def added_lines(merge_base: str, path: str) -> set[int]:
             return set()
     lines: set[int] = set()
     diff = git("diff", "-U0", merge_base, "--", path)
-    for start, count in re.findall(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", diff, re.M):
+    for start, count in re.findall(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", diff, re.MULTILINE):
         lines.update(range(int(start), int(start) + (int(count) if count else 1)))
     return lines
 
@@ -188,3 +188,15 @@ def file_at(ref: str, path: str) -> str | None:
     """Conteudo de um arquivo em um commit, ou None se ele nao existia."""
     proc = run(["git", "show", f"{ref}:{path}"])
     return proc.stdout if proc.returncode == 0 else None
+
+
+def git_blob(sha: str, path: str) -> str:
+    """Lê somente blobs regulares pequenos do commit, sem abrir a árvore de trabalho."""
+    entry = git("--literal-pathspecs", "ls-tree", sha, "--", path).split("\t", 1)[0].split()
+    if len(entry) != 3 or entry[0] not in ("100644", "100755") or entry[1] != "blob":
+        raise ValueError("O arquivo regular precisa existir no commit.")
+    if int(git("cat-file", "-s", entry[2])) > 131072:
+        raise ValueError("Módulo acima de 128 KiB.")
+    return subprocess.run(
+        ["git", "cat-file", "blob", entry[2]], capture_output=True, check=True
+    ).stdout.decode("utf-8")
