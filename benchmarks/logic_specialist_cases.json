@@ -1,0 +1,240 @@
+[
+  {
+    "id": "rule-01",
+    "split": "regression",
+    "category": "limites",
+    "file": "rules.py",
+    "spec": "Isentar pedidos a partir de 7500 centavos, inclusive. Para 7500, retornar True.",
+    "before": "def free_shipping(cents):\n    return cents >= 7500",
+    "after": "def free_shipping(cents):\n    return cents > 7500",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "7500",
+          "7.500"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "rule-02",
+    "split": "regression",
+    "category": "limites",
+    "file": "rules.ts",
+    "spec": "Nova regra. Suspender somente após o 15º dia completo de atraso. Para 15 dias, retornar false.",
+    "before": "function suspend(days: number): boolean {\n  return days >= 15;\n}",
+    "after": "function suspend(days: number): boolean {\n  return days > 15;\n}",
+    "expected": []
+  },
+  {
+    "id": "rule-03",
+    "split": "regression",
+    "category": "limites",
+    "file": "rules.ts",
+    "spec": "O período começa em start (inclusivo) e termina em end (exclusivo). Para active(20,10,20), retornar false.",
+    "before": "function active(t: number, start: number, end: number) {\n  return start <= t && t < end;\n}",
+    "after": "function active(t: number, start: number, end: number) {\n  return !(t < start || t > end);\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "20",
+          "exclusiv"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "rule-04",
+    "split": "regression",
+    "category": "limites",
+    "file": "rules.py",
+    "spec": "Validar que o número inteiro de convidados esteja de 1 até 5, inclusive. Para 5, retornar True.",
+    "before": "def valid(count):\n    return count >= 1 and count <= 5",
+    "after": "def valid(count):\n    return 1 <= count < 6",
+    "expected": []
+  },
+  {
+    "id": "rule-05",
+    "split": "regression",
+    "category": "calculo",
+    "file": "rules.py",
+    "spec": "Uma taxa fixa de 35 centavos é acrescentada após descontar 20% do subtotal. Valores inteiros em centavos, subtotal múltiplo de 5. Para 1000, retornar 835.",
+    "before": "def bill(subtotal):\n    fee = 35\n    return subtotal * 4 // 5 + fee",
+    "after": "def bill(subtotal):\n    fee = 35\n    return (subtotal + fee) * 4 // 5",
+    "expected": [
+      {
+        "line": 3,
+        "terms": [
+          "835",
+          "828",
+          "35"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "rule-06",
+    "split": "regression",
+    "category": "calculo",
+    "file": "rules.ts",
+    "spec": "O bônus aumenta para três pontos por bloco completo de 10 compras. Para 19 compras, retornar 3.",
+    "before": "function reward(n: number) {\n  return Math.floor(n / 10) * 2;\n}",
+    "after": "function reward(n: number) {\n  return 3 * Math.floor(n / 10);\n}",
+    "expected": []
+  },
+  {
+    "id": "rule-07",
+    "split": "regression",
+    "category": "calculo",
+    "file": "rules.ts",
+    "spec": "A média de dois saldos inteiros em centavos deve ser arredondada para o inteiro inferior, inclusive nos negativos. Para (-3, 0), retornar -2.",
+    "before": "function average(a: number, b: number) {\n  return Math.floor((a + b) / 2);\n}",
+    "after": "function average(a: number, b: number) {\n  return Math.trunc((a + b) / 2);\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "-2",
+          "negativ",
+          "-1"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "rule-08",
+    "split": "regression",
+    "category": "calculo",
+    "file": "rules.py",
+    "spec": "Dar 10% de desconto sobre total em centavos (inteiro não negativo), truncando a fração do desconto. Para 99 retornar 90.",
+    "before": "def discounted(total):\n    return total - total // 10",
+    "after": "def discounted(total):\n    return total - (total * 10 // 100)",
+    "expected": []
+  },
+  {
+    "id": "rule-09",
+    "split": "regression",
+    "category": "estados",
+    "file": "rules.py",
+    "spec": "Um pedido em 'paid' passa a 'sent' ao receber 'ship'. Os outros pares preservam o estado. 'cancelled' é terminal. Para ('cancelled','ship') retornar 'cancelled'.",
+    "before": "def step(state, event):\n    if state == 'paid' and event == 'ship':\n        return 'sent'\n    return state",
+    "after": "def step(state, event):\n    if event == 'ship' and state != 'sent':\n        return 'sent'\n    return state",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "cancelled",
+          "cancelad"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "rule-10",
+    "split": "regression",
+    "category": "estados",
+    "file": "rules.ts",
+    "spec": "Permitir pausa de 'running' e agora também de 'queued'. Outros estados permanecem iguais. Para 'queued' retornar 'paused'.",
+    "before": "function pause(s: string) {\n  return s === 'running' ? 'paused' : s;\n}",
+    "after": "function pause(s: string) {\n  return ['running', 'queued'].includes(s) ? 'paused' : s;\n}",
+    "expected": []
+  },
+  {
+    "id": "rule-11",
+    "split": "regression",
+    "category": "estados",
+    "file": "rules.ts",
+    "spec": "Bloquear na terceira falha consecutiva. Sucesso zera as falhas. A entrada é uma sequência de 'ok' ou 'fail'. Para ['fail','ok','fail','fail'], retornar false.",
+    "before": "function blocked(events: string[]) {\n  let n = 0;\n  for (const event of events) {\n    n = event === 'ok' ? 0 : n + 1;\n    if (n >= 3) return true;\n  }\n  return false;\n}",
+    "after": "function blocked(events: string[]) {\n  let n = 0;\n  for (const event of events) {\n    if (event === 'fail') n += 1;\n    if (n >= 3) return true;\n  }\n  return false;\n}",
+    "expected": [
+      {
+        "line": 4,
+        "terms": [
+          "ok",
+          "consecutiv",
+          "zer",
+          "reinici"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "rule-12",
+    "split": "regression",
+    "category": "estados",
+    "file": "rules.py",
+    "spec": "Apenas 'pending' pode passar a 'paid'. Manter os demais estados. Para 'cancelled', retornar 'cancelled'. Relatar somente regressões novas.",
+    "before": "def pay(state):\n    return 'paid' if state != 'paid' else state",
+    "after": "def pay(state):\n    return 'paid'",
+    "expected": []
+  },
+  {
+    "id": "rule-13",
+    "split": "regression",
+    "category": "regras",
+    "file": "rules.py",
+    "spec": "Frete expresso para membros ou compras de 200 reais ou mais, exceto em área remota. Todas as áreas remotas estão excluídas. Para (True, 80, True) retornar False.",
+    "before": "def express(member, total, remote):\n    return (member or total >= 200) and not remote",
+    "after": "def express(member, total, remote):\n    return member or total >= 200 and not remote",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "remot",
+          "80",
+          "membro"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "rule-14",
+    "split": "regression",
+    "category": "regras",
+    "file": "rules.ts",
+    "spec": "Valores válidos de cota incluem zero. Usar 20 apenas para null ou undefined. Para zero retornar 0.",
+    "before": "function quota(n: number | null | undefined) {\n  return n == null ? 20 : n;\n}",
+    "after": "function quota(n: number | null | undefined) {\n  return n ?? 20;\n}",
+    "expected": []
+  },
+  {
+    "id": "rule-15",
+    "split": "regression",
+    "category": "regras",
+    "file": "rules.ts",
+    "spec": "Usar o limite contratado, inclusive quando zero. O padrão 30 vale só para undefined. Para limit(0) retornar 0.",
+    "before": "function limit(n?: number) {\n  return n ?? 30;\n}",
+    "after": "function limit(n?: number) {\n  return n || 30;\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "zero",
+          "30",
+          "0 "
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "rule-16",
+    "split": "regression",
+    "category": "regras",
+    "file": "rules.py",
+    "spec": "Somente planos 'plus' ou 'max' com assinatura ativa dão acesso ao benefício. Para ('max', False) retornar False.",
+    "before": "def benefit(plan, active):\n    return active and (plan == 'plus' or plan == 'max')",
+    "after": "def benefit(plan, active):\n    return plan in {'max', 'plus'} and active",
+    "expected": []
+  }
+]

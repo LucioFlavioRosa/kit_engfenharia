@@ -1,5 +1,19 @@
 # O que foi testado e o que não foi
 
+## Especialista de lógica da candidata 1.3.0rc1
+
+O [piloto sintético](especialista-logica.md#comparação-inicial) comparou os
+mesmos 16 casos com e sem o especialista. Codex autenticado executou os papéis
+em sessões independentes. O generalista já identificou os oito defeitos.
+O especialista repetiu os mesmos oito. O comparador suprimiu as oito cópias
+em `apply`. A validação com Claude autenticado e o ganho em PRs reais seguem
+pendentes.
+
+O wheel instalado passou por 12 revisões simuladas em um projeto temporário.
+Os dois autores, três modos de deduplicação e duas configurações de especialistas
+preservaram o resultado dos gates. Sem o especialista, os resultados coincidiram
+com a etapa 11. Com ele, a cópia exata recebeu a dispensa prevista.
+
 ## Registro de revisores da candidata 1.2.0rc1
 
 Os [testes do registro](../gates/tests/test_reviewers.py) usam dois perfis

@@ -34,9 +34,11 @@ A partir da candidata `1.1.0rc1`, a chave opcional `semantic_dedup` aceita `off`
 (padrão), `observe` e `apply`. Veja [quando comparar paráfrases e como medir o custo](deduplicacao-semantica.md).
 Em versões anteriores, omita a chave.
 
-A candidata `1.2.0rc1` usa o [registro de revisores](revisores.md). Consulte
-`python -m quality_gates.reviewers` para ver o catálogo local. O único módulo
-instalado nesta etapa é `general`. A chave `specialists` pode ser omitida.
+Consulte `python -m quality_gates.reviewers` para ver o [catálogo local](revisores.md).
+A candidata `1.3.0rc1` oferece `specialists = ["logic"]` para incluir o
+[especialista de lógica](especialista-logica.md). Ele exige especificação e usa
+uma chamada de revisão adicional quando elegível. Omitir `specialists` mantém
+somente `general`.
 
 ## Executar
 

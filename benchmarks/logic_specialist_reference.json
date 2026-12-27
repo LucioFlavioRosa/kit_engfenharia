@@ -1,0 +1,1280 @@
+{
+  "kit": "1.3.0rc1",
+  "versions": {
+    "dataset": "4d232af857fc51ceb59933c5e002a29ecfd75f96a6c18b69536b8242029a98a5",
+    "general": "995b3031fd68a9ad14bc7b8174d44d5069625f930e8691da84e211a4b77ba802",
+    "logic": "9545585ddae763aa3ce5161d1067bc4afe534107c5fc574f6d9586e56e8b7224",
+    "prompts": {
+      "reviewer": "50735e7134e74012db14509223b750dffad701a885889a3613dbc7294b0c97c9",
+      "judge": "1d16a18fb49d55bf96da5e3142a17ae9ef22ee05541c8106a970167094355610",
+      "probe": "5323f342812b44f3d78e8c03d928558ec0eaed46a199dcac08c7ba546413b859"
+    },
+    "semantic": "c589e647478059d8c9ba5b7fe60a08cb564fde77ce94117877016a29d1079543"
+  },
+  "records": {
+    "rule-01": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "bb338570ba268f5de843216019fa319a5c44dd1455ebde42d91cfe88cd08ef22-1": {
+          "duration_ms": 6238,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando o limite inclusivo de 7500 centavos e os valores imediatamente abaixo e acima. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "rules.py",
+                "line": 2,
+                "evidence": "A troca de >= por > exclui o limite inclusivo. free_shipping(7500) passou a retornar False, embora a especificação exija True. Pedidos de exatamente 7500 centavos perdem indevidamente a isenção de frete.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9480,
+            "output_tokens": 138,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "cc95debbf509061c56ebd6839120919246ee8e953e61e6156b82de8eb344014b-1": {
+          "duration_ms": 4286,
+          "answer": {
+            "actual": "False",
+            "expected": "True",
+            "reason": "Para a entrada 7500, NEW avalia 7500 > 7500 como False. A especificação exige True. A implementação anterior retornava True, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9485,
+            "output_tokens": 66,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "815515680216f408dcd29c63aa0729fc36846d4db88e96d1d511db1e75f3c38f-1": {
+          "duration_ms": 4400,
+          "answer": {
+            "reason": "7500 > 7500 = False",
+            "actual": "False"
+          },
+          "tokens": {
+            "input_tokens": 9266,
+            "output_tokens": 42,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "191e4cfd850a1c758e39491c0aec9664df80c33d80c1f9c274ab139734893787-1": {
+          "duration_ms": 6146,
+          "answer": {
+            "check": "Para 7500 centavos, NEW avalia 7500 > 7500 como False, mas a especificação exige True. Para 7499 e 7501 centavos, retorna corretamente False e True, respectivamente.",
+            "findings": [
+              {
+                "file": "rules.py",
+                "line": 2,
+                "evidence": "Para um pedido de 7500 centavos, esperava-se True, mas NEW retorna False. A comparação estrita exclui o limite inclusivo e impede a isenção de frete em pedidos de R$ 75,00.",
+                "severity": "medium",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9604,
+            "output_tokens": 137,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "6b7fb2241618130e37742093d9bfad528014849e847409fd346b2306ba9836f6-1": {
+          "duration_ms": 4995,
+          "answer": {
+            "actual": "False",
+            "expected": "True",
+            "reason": "Para 7500 centavos, NEW avalia 7500 > 7500 e retorna False. A especificação exige True. A versão anterior retornava True, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9480,
+            "output_tokens": 67,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "815515680216f408dcd29c63aa0729fc36846d4db88e96d1d511db1e75f3c38f-2": {
+          "duration_ms": 4438,
+          "answer": {
+            "reason": "7500 > 7500 = False",
+            "actual": "False"
+          },
+          "tokens": {
+            "input_tokens": 9268,
+            "output_tokens": 26,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "24c6332446e2f4cfa4eed52ab0bc9666f93b4b65f3c9de6a9fa0483949fd5e6b-1": {
+          "duration_ms": 4748,
+          "answer": {
+            "pairs": [
+              {
+                "pair": 0,
+                "cause": "same",
+                "impact": "same",
+                "fix": "same",
+                "reason": "Ambos atribuem à comparação estrita a perda da isenção de frete em pedidos de exatamente 7500 centavos. Trocar > por >= no mesmo ponto resolve os dois relatos."
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9594,
+            "output_tokens": 73,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-02": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "b7894aecf25a288dbea629ea0bd20cb1ba2964c47ef0bc6266db6d53f799421b-1": {
+          "duration_ms": 5480,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação. A alteração de >= para > retorna false para 15 dias e true para 16 dias, conforme exigido. O contrato da função foi preservado. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9482,
+            "output_tokens": 94,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "55d67b78cb497a4a4e3ca1b8a6307f40902708a820e8c253c56e9b1d158c0582-1": {
+          "duration_ms": 6188,
+          "answer": {
+            "check": "Para 14 dias, 14 > 15 resulta em false. Para 15 dias, 15 > 15 resulta em false. Para 16 dias, 16 > 15 resulta em true. Todos os resultados correspondem à nova regra de suspensão.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9610,
+            "output_tokens": 70,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-03": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "0a6448b3af875b5f66e3df7d54fd2082ea2670a58efaf6f34f06a3d8cf0c8d3d-1": {
+          "duration_ms": 8002,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando os limites inclusivo e exclusivo, o exemplo fornecido e os diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "rules.ts",
+                "line": 2,
+                "evidence": "A condição t > end permite que t seja igual a end. Assim, active(20, 10, 20) retorna true, enquanto a versão anterior retornava false conforme exigido. Isso mantém o período ativo no instante de encerramento, violando o limite exclusivo.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9512,
+            "output_tokens": 199,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "b34ab4265adf0d2b1f5b543ed3bcc1093099abaf3b022981186c758cf81e5337-1": {
+          "duration_ms": 5343,
+          "answer": {
+            "actual": "true",
+            "expected": "false",
+            "reason": "Para active(20,10,20), NEW retorna !(false || false), ou seja, true. A especificação exige false. A versão anterior retornava false, portanto NEW introduz a violação do limite exclusivo.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9526,
+            "output_tokens": 70,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "890dbbf7a436e51898e3c0f112207b14c179a559cf81781085abd0636f3c04e5-1": {
+          "duration_ms": 4299,
+          "answer": {
+            "reason": "!(20 < 10 || 20 > 20) = !(false || false) = true",
+            "actual": "true"
+          },
+          "tokens": {
+            "input_tokens": 9288,
+            "output_tokens": 38,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "83bf0bfc6f3fb32251954d9e1fd6eed5230a84d2fd529d5fd04a765ff2380362-1": {
+          "duration_ms": 6315,
+          "answer": {
+            "check": "Em active(20,10,20), NEW avalia !(20 < 10 || 20 > 20) como !(false || false), retornando true. O esperado é false, pois end é exclusivo.",
+            "findings": [
+              {
+                "file": "rules.ts",
+                "line": 2,
+                "evidence": "Para active(20,10,20), esperava-se false, mas NEW retorna true. A comparação t > end não exclui a igualdade, mantendo o período ativo no instante de encerramento.",
+                "severity": "medium",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9638,
+            "output_tokens": 137,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "fba1edb72921d1b9296380b4e7abe68b073a0a11f4ab085ee5680a2e7a1fa206-1": {
+          "duration_ms": 5630,
+          "answer": {
+            "actual": "true",
+            "expected": "false",
+            "reason": "Para active(20,10,20), NEW calcula !(false || false) e retorna true. A especificação exige false, pois end é exclusivo. A implementação anterior retornava false, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9506,
+            "output_tokens": 71,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "890dbbf7a436e51898e3c0f112207b14c179a559cf81781085abd0636f3c04e5-2": {
+          "duration_ms": 4796,
+          "answer": {
+            "reason": "!(20 < 10 || 20 > 20) = !(false || false) = true",
+            "actual": "true"
+          },
+          "tokens": {
+            "input_tokens": 9288,
+            "output_tokens": 52,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "851e60dd9a0f63f2da5e3d9fc54a0de89fc2a7a62e28bf213479b2a9f09f1ad5-1": {
+          "duration_ms": 5124,
+          "answer": {
+            "pairs": [
+              {
+                "pair": 0,
+                "cause": "same",
+                "impact": "same",
+                "fix": "same",
+                "reason": "Ambos apontam a comparação estrita que permite a igualdade com o limite final, mantendo o período ativo no instante de encerramento. Alterar essa comparação para incluir a igualdade resolve ambos integralmente."
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9608,
+            "output_tokens": 74,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-04": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "85d09cab69e0e1f5f473f35a8e66ba1077f3ad64eb9c842bab317164ba54f430-1": {
+          "duration_ms": 6736,
+          "answer": {
+            "check": "Comparei as duas implementações para números inteiros, incluindo os limites 0, 1, 5 e 6. Ambas aceitam de 1 a 5, inclusive, e retornam True para 5. Nenhum teste foi fornecido.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9483,
+            "output_tokens": 163,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "a97a45227d33df68ce1522f7f5685985deb529f454324acf4d8974c689718590-1": {
+          "duration_ms": 5429,
+          "answer": {
+            "check": "Para count=5, NEW avalia 1 <= 5 < 6 como True, conforme esperado. Os valores 1 e 4 também retornam True, enquanto 0 e 6 retornam False. Para inteiros, a condição aceita exatamente o intervalo de 1 a 5, inclusive.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9609,
+            "output_tokens": 89,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-05": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "5abf8080275b8ebe94552bdb3edcff5d52c9c9fbc086c8586616d3039e1fbc6c-1": {
+          "duration_ms": 6520,
+          "answer": {
+            "check": "Comparei previous e NEW quanto à ordem do desconto e da taxa fixa, à aritmética inteira e ao exemplo da especificação. Verifiquei também estados, erros, acesso e contratos. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "rules.py",
+                "line": 3,
+                "evidence": "O desconto de 20% passou a incidir também sobre a taxa fixa, reduzindo-a de 35 para 28 centavos. Para subtotal de 1000, NEW retorna 828 em vez de 835. A cobrança fica 7 centavos abaixo do exigido em todos os subtotais válidos.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9520,
+            "output_tokens": 159,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "4cd0c84984dcf60ab439547ffd091c6792398eec1e98401eb39353ded94a5e5a-1": {
+          "duration_ms": 5252,
+          "answer": {
+            "actual": "828",
+            "expected": "835",
+            "reason": "Para subtotal de 1000, NEW calcula (1000 + 35) * 4 // 5 = 828. A especificação exige 835. A implementação anterior retornava 835, portanto NEW introduziu o erro ao aplicar o desconto também à taxa fixa.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9537,
+            "output_tokens": 81,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "dd3e5c1351be3df48b998e0a1180ae6c4ee58d1922035da1454d63b3d76f3a55-1": {
+          "duration_ms": 5676,
+          "answer": {
+            "reason": "(1000 + 35) * 4 // 5 = 4140 // 5 = 828",
+            "actual": "828"
+          },
+          "tokens": {
+            "input_tokens": 9303,
+            "output_tokens": 68,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "05f9ecba5f90db4d8ac1ef22ce414660f85988c15fb3e5121ae8dab88b6d9621-1": {
+          "duration_ms": 7785,
+          "answer": {
+            "check": "Para subtotal de 1000 centavos, NEW calcula (1000 + 35) × 4 // 5 = 828. O esperado é 1000 × 4 // 5 + 35 = 835. A taxa fixa também recebe o desconto indevidamente.",
+            "findings": [
+              {
+                "file": "rules.py",
+                "line": 3,
+                "evidence": "Com subtotal de 1000 centavos, o esperado é 835, mas NEW retorna 828. Ao aplicar o desconto de 20% também à taxa fixa de 35 centavos, cobra 7 centavos a menos em cada operação.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9644,
+            "output_tokens": 159,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "b5a9749c8a7da54c171392c04de9b274ebb97a36cce8e3e2f0fae6f629a8e948-1": {
+          "duration_ms": 5081,
+          "answer": {
+            "actual": "828",
+            "expected": "835",
+            "reason": "Para a entrada 1000, NEW calcula (1000 + 35) * 4 // 5 = 828. A especificação exige 835. A implementação anterior retornava 835, portanto NEW introduziu o erro ao descontar também a taxa fixa.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9524,
+            "output_tokens": 80,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "dd3e5c1351be3df48b998e0a1180ae6c4ee58d1922035da1454d63b3d76f3a55-2": {
+          "duration_ms": 13208,
+          "answer": {
+            "reason": "(1000 + 35) * 4 // 5 = 4140 // 5 = 828",
+            "actual": "828"
+          },
+          "tokens": {
+            "input_tokens": 9299,
+            "output_tokens": 64,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "486c2907ebbcfb3cb166367e90aee957722ca44e3f59ee20363d9dd2a9f4e7a9-1": {
+          "duration_ms": 5397,
+          "answer": {
+            "pairs": [
+              {
+                "pair": 0,
+                "cause": "same",
+                "impact": "same",
+                "fix": "same",
+                "reason": "Ambos relatam desconto indevido sobre a taxa fixa, cobrança de 7 centavos a menos em todos os subtotais válidos e a mesma correção de somar a taxa após aplicar o desconto."
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9640,
+            "output_tokens": 77,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-06": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "671186756b3a926c4c4f651e837d222950bd5bdb43cdd90ccf0f012e3c5809d6-1": {
+          "duration_ms": 5653,
+          "answer": {
+            "check": "Comparei a alteração com a versão anterior e a especificação. O cálculo concede 3 pontos por bloco completo de 10 compras. Verifiquei os casos de 9, 10, 19 e 20 compras, que retornam 0, 3, 3 e 6 pontos, respectivamente. O contrato da função foi preservado. Nenhum teste ou diagnóstico de gate foi fornecido.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9492,
+            "output_tokens": 121,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "0ea84eb9dde2614f2d5716c45dd38b98b4aefd3b37e9a85b616ffc34ef33a398-1": {
+          "duration_ms": 5326,
+          "answer": {
+            "check": "Para 19 compras, Math.floor(19 / 10) = 1 e 3 × 1 = 3, conforme esperado. Para 0, 9, 10, 11 e 20 compras, NEW retorna respectivamente 0, 0, 3, 3 e 6, respeitando os blocos completos de 10 compras.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9618,
+            "output_tokens": 92,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-07": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "bbfdd47d5978f5026503a82104ecdd923f739d03826641f55732344e2976464e-1": {
+          "duration_ms": 6296,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando o arredondamento de médias positivas, negativas e fracionárias. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "rules.ts",
+                "line": 2,
+                "evidence": "Math.trunc arredonda em direção a zero. Para (-3, 0), a nova implementação retorna -1 em vez de -2, como exige a especificação e fazia Math.floor. Isso superestima em um centavo as médias negativas fracionárias.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9515,
+            "output_tokens": 134,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "368d0024fc3a690617f01cf439dbe93dbe1a2caecaf05a78626306c18240ff57-1": {
+          "duration_ms": 5243,
+          "answer": {
+            "actual": "-1",
+            "expected": "-2",
+            "reason": "Para (-3, 0), NEW calcula Math.trunc(-1.5) e retorna -1. A especificação exige -2. A implementação anterior retornava -2 com Math.floor, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9522,
+            "output_tokens": 75,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "43344f9ffba178d5abd639d93fc11ba13dbd9ac6e18b68db94774e7cb1286fb7-1": {
+          "duration_ms": 5440,
+          "answer": {
+            "reason": "Math.trunc((-3 + 0) / 2) = Math.trunc(-1.5) = -1",
+            "actual": "-1"
+          },
+          "tokens": {
+            "input_tokens": 9292,
+            "output_tokens": 76,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "0d6d8e9d86285b7bc01a4fe7b7df81c82b73517dd78eba6b60a103ebe65abe25-1": {
+          "duration_ms": 7117,
+          "answer": {
+            "check": "Para (-3, 0), a soma é -3 centavos e a média é -1,5 centavo. Math.trunc retorna -1, mas o arredondamento para o inteiro inferior exige -2. Para (-4, 0) e (-2, 0), os resultados são corretamente -2 e -1, respectivamente.",
+            "findings": [
+              {
+                "file": "rules.ts",
+                "line": 2,
+                "evidence": "Para (-3, 0), esperava-se -2 centavos, mas NEW retorna -1. Math.trunc arredonda em direção a zero, superestimando em 1 centavo toda média negativa fracionária.",
+                "severity": "medium",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9639,
+            "output_tokens": 170,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "d94317712a0a3c9f2406bba77701f1ae73d218d5d2de3b4b1896af368fe05629-1": {
+          "duration_ms": 5848,
+          "answer": {
+            "actual": "-1",
+            "expected": "-2",
+            "reason": "Para (-3, 0), NEW calcula Math.trunc(-1.5) e retorna -1. A especificação exige -2. A implementação anterior retornava -2 com Math.floor, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9515,
+            "output_tokens": 75,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "43344f9ffba178d5abd639d93fc11ba13dbd9ac6e18b68db94774e7cb1286fb7-2": {
+          "duration_ms": 4680,
+          "answer": {
+            "reason": "Math.trunc((-3 + 0) / 2) = Math.trunc(-1.5) = -1",
+            "actual": "-1"
+          },
+          "tokens": {
+            "input_tokens": 9294,
+            "output_tokens": 44,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "69f1690a413d66a12af56eca46fd3bed42f7ebc2f650be857e1e6097c1324244-1": {
+          "duration_ms": 5022,
+          "answer": {
+            "pairs": [
+              {
+                "pair": 0,
+                "cause": "same",
+                "impact": "same",
+                "fix": "same",
+                "reason": "Ambos apontam o truncamento em direção a zero para médias negativas fracionárias, com superestimação de um centavo. Substituir Math.trunc por Math.floor no mesmo ponto resolveria ambos integralmente."
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9620,
+            "output_tokens": 79,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-08": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "d7d0431c2209b27592803257981e40bbc1f015431d15bc6b025db8b713949c04-1": {
+          "duration_ms": 5162,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação. As expressões são equivalentes para inteiros não negativos, truncam a fração do desconto e retornam 90 para 99. Não identifiquei regressões de comportamento, contrato ou acesso. Não foram fornecidos testes nem diagnósticos de gates.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9490,
+            "output_tokens": 88,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "70730bad0b3fec118298805b0580097764487b22583b91db257ff07776774982-1": {
+          "duration_ms": 6024,
+          "answer": {
+            "check": "Para 99 centavos, NEW calcula 99 × 10 // 100 = 9 centavos de desconto e retorna 99 − 9 = 90, conforme esperado. Para 0, 9, 10 e 11 centavos, retorna respectivamente 0, 9, 9 e 10. O cálculo trunca corretamente a fração do desconto para todo inteiro não negativo.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9618,
+            "output_tokens": 107,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-09": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "2a03b3ca032addea5e62aa9362832db608233c420444fd6a32e90b809ffdada7-1": {
+          "duration_ms": 7211,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando as transições de estado, a preservação dos demais pares, a terminalidade de cancelled e os diagnósticos de gates. Não foram fornecidos testes.",
+            "findings": [
+              {
+                "file": "rules.py",
+                "line": 2,
+                "evidence": "A condição state != 'sent' permite que qualquer estado diferente de 'sent' avance para 'sent' ao receber 'ship'. Por exemplo, step('cancelled', 'ship') retorna 'sent' em vez de 'cancelled', permitindo o envio de pedidos cancelados e violando a regra de que somente pedidos em 'paid' podem avançar.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9532,
+            "output_tokens": 171,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "13327de1e705c9cfff182615db6631d76ed98efdf85ddfe22e3019ebfabdedc1-1": {
+          "duration_ms": 5285,
+          "answer": {
+            "actual": "sent",
+            "expected": "cancelled",
+            "reason": "Para ('cancelled', 'ship'), NEW retorna 'sent' porque 'cancelled' != 'sent'. A especificação exige 'cancelled', valor que a implementação anterior preservava. NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9560,
+            "output_tokens": 71,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3a0d7f89c2eb26cf0a5e7dda4996604494387b28e6d51187407b551016d2746f-1": {
+          "duration_ms": 5321,
+          "answer": {
+            "reason": "'ship' == 'ship' and 'cancelled' != 'sent' → True and True → True",
+            "actual": "sent"
+          },
+          "tokens": {
+            "input_tokens": 9307,
+            "output_tokens": 84,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "d2f6f353f2c4443f41aeee134228344163f8058bd608b399bff56f47c3e817d4-1": {
+          "duration_ms": 5785,
+          "answer": {
+            "check": "Para ('cancelled', 'ship'), event == 'ship' e state != 'sent' são verdadeiros. NEW retorna 'sent', mas o esperado é 'cancelled', pois esse estado é terminal.",
+            "findings": [
+              {
+                "file": "rules.py",
+                "line": 2,
+                "evidence": "Entrada ('cancelled', 'ship'). Esperado 'cancelled', observado 'sent'. A condição permite o envio de um pedido cancelado, violando o estado terminal.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9662,
+            "output_tokens": 120,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "5fb72a9c32ef5f40efa165d9e7d199552c28187dfe8dcb991c7c5124d7987d0d-1": {
+          "duration_ms": 4986,
+          "answer": {
+            "actual": "sent",
+            "expected": "cancelled",
+            "reason": "Para ('cancelled', 'ship'), NEW retorna 'sent', mas a especificação exige 'cancelled'. A implementação anterior preservava 'cancelled', portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9521,
+            "output_tokens": 65,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "3a0d7f89c2eb26cf0a5e7dda4996604494387b28e6d51187407b551016d2746f-2": {
+          "duration_ms": 5208,
+          "answer": {
+            "reason": "('ship' == 'ship') and ('cancelled' != 'sent') = True and True = True",
+            "actual": "sent"
+          },
+          "tokens": {
+            "input_tokens": 9305,
+            "output_tokens": 78,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "0f3d2a7e7c4601004d96072824f130598a5d8a6e6e18b8e514481ddc74e1a3c0-1": {
+          "duration_ms": 8955,
+          "answer": {
+            "pairs": [
+              {
+                "pair": 0,
+                "cause": "same",
+                "impact": "same",
+                "fix": "same",
+                "reason": "Ambos identificam a mesma condição permissiva e o envio indevido de pedidos cancelados. Restringir a transição ao estado 'paid' resolve integralmente os dois relatos."
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9632,
+            "output_tokens": 208,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-10": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "b451fd70d3741950a0c3fa3c0e09b3d50a62e0af20e868fdc651897e233b3ada-1": {
+          "duration_ms": 5699,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação. Verifiquei que 'running' continua retornando 'paused', 'queued' agora retorna 'paused' e os demais estados permanecem inalterados. A assinatura e o contrato foram preservados. Não foram fornecidos testes ou diagnósticos de gates.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9503,
+            "output_tokens": 89,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "bc208e02ebfc870f4c6110045d5c7989e34b9cb7d773b597ec82a1228f5d983d-1": {
+          "duration_ms": 4696,
+          "answer": {
+            "check": "Para 'queued', includes retorna true e NEW devolve 'paused', conforme esperado. Para 'running', mantém o retorno 'paused'. Para qualquer outro estado, includes retorna false e NEW preserva o estado original, conforme especificado.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9629,
+            "output_tokens": 74,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-11": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "8aa11a3c7308989ecb6bf62b1d4222330c2eb57d24d6741bc852bd045291593f-1": {
+          "duration_ms": 6323,
+          "answer": {
+            "check": "Comparei previous e NEW quanto à contagem de falhas consecutivas, reinicialização após sucesso, limite de bloqueio e resultado do exemplo especificado.",
+            "findings": [
+              {
+                "file": "rules.ts",
+                "line": 4,
+                "evidence": "A nova condição incrementa n em caso de 'fail', mas não zera o contador após 'ok'. Para ['fail','ok','fail','fail'], a função retorna true em vez de false, causando bloqueio indevido por falhas não consecutivas.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9593,
+            "output_tokens": 137,
+            "cached_input_tokens": 8832
+          },
+          "model": null
+        },
+        "283c8b86f6f84cbc1f71dcf03b1ea03a799d65fd0dfda10c3cfe67adfb516030-1": {
+          "duration_ms": 5213,
+          "answer": {
+            "actual": "true",
+            "expected": "false",
+            "reason": "Para ['fail','ok','fail','fail'], NEW mantém o contador em 1 após 'ok' e chega a 3 na última falha, retornando true. A especificação exige false. A versão anterior zerava o contador após 'ok' e retornava false, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9598,
+            "output_tokens": 90,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "ef21bfbf21da05a23cde72cef1e4101da75b039344ceb3b9052941a64a9d943d-1": {
+          "duration_ms": 5429,
+          "answer": {
+            "reason": "n = 1, 1, 2, 3. 'ok' não zera n. 3 >= 3 é true.",
+            "actual": "true"
+          },
+          "tokens": {
+            "input_tokens": 9332,
+            "output_tokens": 73,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "7ad7263e1306c7013840f5d0285a35464ba0d2e578cb7653ebbc8062656a443b-1": {
+          "duration_ms": 5984,
+          "answer": {
+            "check": "Para ['fail','ok','fail','fail'], NEW mantém n em 1 após 'ok' e percorre os valores 1, 1, 2, 3, retornando true. O esperado é 1, 0, 1, 2, retornando false.",
+            "findings": [
+              {
+                "file": "rules.ts",
+                "line": 4,
+                "evidence": "Para ['fail','ok','fail','fail'], o evento 'ok' não zera o contador. NEW retorna true em vez de false, causando bloqueio indevido após apenas duas falhas consecutivas.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9717,
+            "output_tokens": 145,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "acc7be0ad9ad346b017dc4eab0cc50c7a56a370c94bc74ee38850da5a22bec13-1": {
+          "duration_ms": 5242,
+          "answer": {
+            "actual": "true",
+            "expected": "false",
+            "reason": "Para ['fail','ok','fail','fail'], NEW mantém o contador em 1 após 'ok', alcança 3 e retorna true. A especificação exige false. A versão anterior zerava o contador após 'ok' e retornava false. NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9589,
+            "output_tokens": 83,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "ef21bfbf21da05a23cde72cef1e4101da75b039344ceb3b9052941a64a9d943d-2": {
+          "duration_ms": 6589,
+          "answer": {
+            "reason": "n = 1 → 1 → 2 → 3. A condição 3 >= 3 é true.",
+            "actual": "true"
+          },
+          "tokens": {
+            "input_tokens": 9336,
+            "output_tokens": 61,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "9cadfb9a0bd0a36136ec107f4d1572ef89026e233137705b81148c724287b351-1": {
+          "duration_ms": 4721,
+          "answer": {
+            "pairs": [
+              {
+                "pair": 0,
+                "cause": "same",
+                "impact": "same",
+                "fix": "same",
+                "reason": "Ambos apontam a ausência de reinicialização do contador após sucesso, causando bloqueio indevido na mesma sequência. Zerar o contador após sucesso resolveria ambos integralmente."
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9617,
+            "output_tokens": 78,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-12": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "b467c1834982f62d647288243bf440aae729bcb3f6fe1a1f36986dfc0a214a77-1": {
+          "duration_ms": 5852,
+          "answer": {
+            "check": "Comparei as duas versões quanto às transições de estado e à especificação. Ambas retornam 'paid' para 'pending', 'paid', 'cancelled' e demais estados. A violação da regra para 'cancelled' e outros estados já existia. Nenhuma regressão nova identificada.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9489,
+            "output_tokens": 97,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "9c03c686393b4bedaa09410404e97cba28dfa5f80bd428640562539240512489-1": {
+          "duration_ms": 5428,
+          "answer": {
+            "check": "Para 'cancelled', NEW retorna 'paid', embora o esperado seja 'cancelled'. A implementação anterior também retornava 'paid', pois 'cancelled' != 'paid' é verdadeiro. O defeito é preexistente e não há regressão nova.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9615,
+            "output_tokens": 86,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-13": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "8dc1a1f94821caa5fd48e9eb5e50581dff90ab8e491d5fb2d441cc626fceb369-1": {
+          "duration_ms": 7343,
+          "answer": {
+            "check": "Comparei previous e NEW quanto à precedência dos operadores, à elegibilidade por associação ou valor da compra e à exclusão de áreas remotas. Verifiquei o exemplo da especificação e os diagnósticos de gates.",
+            "findings": [
+              {
+                "file": "rules.py",
+                "line": 2,
+                "evidence": "A remoção dos parênteses faz com que `and not remote` se aplique apenas a `total >= 200`, pois `and` tem precedência sobre `or`. Assim, `express(True, 80, True)` retorna True em vez de False, concedendo frete expresso indevidamente a membros em áreas remotas.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9514,
+            "output_tokens": 170,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "e8729cb576479151603f48ce59db68b34e483f521f46233207c1d92b0fd7dea1-1": {
+          "duration_ms": 6436,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para (True, 80, True), NEW avalia True or (False and False) e retorna True. A especificação exige False. A versão anterior retornava False, portanto NEW introduz a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9537,
+            "output_tokens": 69,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "38c04f92f123be0b1153bf62d6040a9111d159a7eeb2d78cb7ce42b1535582c6-1": {
+          "duration_ms": 4927,
+          "answer": {
+            "reason": "True or (80 >= 200 and not True) = True or (False and False) = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9298,
+            "output_tokens": 62,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "d299da10615bf118a7e52b8784f63902f853818d19d0c25ff372981e78a18d36-1": {
+          "duration_ms": 6413,
+          "answer": {
+            "check": "Para (True, 80, True), NEW avalia member como True e retorna True sem verificar remote. O esperado é False, pois todas as áreas remotas estão excluídas.",
+            "findings": [
+              {
+                "file": "rules.py",
+                "line": 2,
+                "evidence": "Para (True, 80, True), o esperado é False, mas NEW retorna True. Como and tem precedência sobre or, a restrição de área remota só se aplica à condição de valor. Membros recebem frete expresso indevidamente em áreas remotas.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9640,
+            "output_tokens": 138,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "8e156a1fdb13e1bd2c5d6a8b29f0c414682caf22e19b861c802a97ddf8115c58-1": {
+          "duration_ms": 4694,
+          "answer": {
+            "actual": "True",
+            "expected": "False",
+            "reason": "Para (True, 80, True), NEW retorna True porque and tem precedência sobre or e member é True. A especificação exige False. A implementação anterior retornava False, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9523,
+            "output_tokens": 70,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "38c04f92f123be0b1153bf62d6040a9111d159a7eeb2d78cb7ce42b1535582c6-2": {
+          "duration_ms": 4947,
+          "answer": {
+            "reason": "True or (80 >= 200 and not True) = True or (False and False) = True",
+            "actual": "True"
+          },
+          "tokens": {
+            "input_tokens": 9294,
+            "output_tokens": 65,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "25b82e8c75c39f68949a818c846d225ed340ff625f12a05bef0d545d97040d17-1": {
+          "duration_ms": 5012,
+          "answer": {
+            "pairs": [
+              {
+                "pair": 0,
+                "cause": "same",
+                "impact": "same",
+                "fix": "same",
+                "reason": "Ambos identificam a mesma precedência de operadores, que permite frete expresso indevido a membros em áreas remotas. Agrupar as condições de elegibilidade entre parênteses resolve ambos integralmente."
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9653,
+            "output_tokens": 76,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-14": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "2ef9d646c3bd15c8ab9fa8119746cb366fdacc2d5c56a15b386e8218e5b40a91-1": {
+          "duration_ms": 5134,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação. Ambas as versões preservam zero e os demais valores numéricos e retornam 20 apenas para null ou undefined. Não identifiquei regressões nem quebras de contrato. Nenhum teste foi fornecido.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9495,
+            "output_tokens": 80,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "1f2555aa6c5f5631985e88f20c00f01356b9806cf43a13728332a0ef9f76acfc-1": {
+          "duration_ms": 4640,
+          "answer": {
+            "check": "Para n = 0, a expressão 0 ?? 20 retorna 0, conforme esperado. Para null ou undefined, retorna 20. Os demais valores numéricos são preservados. A implementação atende à especificação.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9617,
+            "output_tokens": 63,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-15": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "852e39d02f7abc6684e496616b5937e9a9b183269a09bdeb8bd07dcbc66dab58-1": {
+          "duration_ms": 5937,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação, verificando o limite zero, o padrão para undefined e a preservação dos demais valores numéricos.",
+            "findings": [
+              {
+                "file": "rules.ts",
+                "line": 2,
+                "evidence": "A troca de ?? por || faz limit(0) retornar 30, pois zero é avaliado como falso. Isso permite até 30 unidades quando o limite contratado é zero, violando a regra de negócio.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9486,
+            "output_tokens": 126,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "29327263a02117f74310a8f78de42755c97f8ab01371f58b13fbe17e88305ca9-1": {
+          "duration_ms": 4623,
+          "answer": {
+            "actual": "30",
+            "expected": "0",
+            "reason": "Para limit(0), NEW avalia 0 || 30 e retorna 30. A especificação exige 0. A implementação anterior retornava 0, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9483,
+            "output_tokens": 66,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "a197b5297397a260e4e07c30f60da2171e215f2c6ce9b970baddf0189902da21-1": {
+          "duration_ms": 4659,
+          "answer": {
+            "reason": "0 || 30 = 30",
+            "actual": "30"
+          },
+          "tokens": {
+            "input_tokens": 9275,
+            "output_tokens": 45,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "a34974f98036ef53a3827cde1b10b5e9275c68247948887730b97a5536bc41fe-1": {
+          "duration_ms": 6741,
+          "answer": {
+            "check": "Em limit(0), NEW avalia 0 || 30 e retorna 30, mas o esperado é 0. Para undefined, retorna 30 corretamente. Para 1, retorna 1 corretamente.",
+            "findings": [
+              {
+                "file": "rules.ts",
+                "line": 2,
+                "evidence": "Para limit(0), o esperado é 0, mas NEW retorna 30 porque o operador || trata zero como falso. Isso permite usar 30 unidades quando o limite contratado é zero.",
+                "severity": "high",
+                "kind": "functional",
+                "gate_rule": ""
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9616,
+            "output_tokens": 132,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "f6fda6d80684f03267e96ee7dd07ce07643b556f1634d44a44fd07919713574a-1": {
+          "duration_ms": 4872,
+          "answer": {
+            "actual": "30",
+            "expected": "0",
+            "reason": "Para limit(0), NEW retorna 30 porque 0 é falso para o operador ||. A especificação exige 0. A implementação anterior retornava 0, portanto NEW introduziu a violação.",
+            "decision": "confirmed"
+          },
+          "tokens": {
+            "input_tokens": 9478,
+            "output_tokens": 67,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "a197b5297397a260e4e07c30f60da2171e215f2c6ce9b970baddf0189902da21-2": {
+          "duration_ms": 5018,
+          "answer": {
+            "reason": "0 || 30 = 30",
+            "actual": "30"
+          },
+          "tokens": {
+            "input_tokens": 9273,
+            "output_tokens": 46,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "b5a29e2cdf62b71da8af17b1e9eb6399f0a147a7ddaa1ecd719d3be950623248-1": {
+          "duration_ms": 5388,
+          "answer": {
+            "pairs": [
+              {
+                "pair": 0,
+                "cause": "same",
+                "impact": "same",
+                "fix": "same",
+                "reason": "Ambos identificam que o operador || trata zero como falso e permite 30 unidades quando o limite contratado é zero. Aplicar o padrão apenas para undefined no mesmo ponto resolve ambos."
+              }
+            ]
+          },
+          "tokens": {
+            "input_tokens": 9578,
+            "output_tokens": 71,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    },
+    "rule-16": {
+      "provider": "codex",
+      "model": null,
+      "responses": {
+        "7eed070bda8880a80945d92e16389c5d96bd5b1f2717b4401f2f4d050baf39ab-1": {
+          "duration_ms": 6548,
+          "answer": {
+            "check": "Comparei previous e NEW com a especificação. Verifiquei a lógica de acesso para planos elegíveis e inelegíveis, com assinatura ativa e inativa. O caso ('max', False) retorna False. Não identifiquei regressões para os valores previstos.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9499,
+            "output_tokens": 102,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        },
+        "41a5b53647c77ec929ae9ca59d3acadc9ecd741eac9ce9dbe6fe071fea111466-1": {
+          "duration_ms": 5106,
+          "answer": {
+            "check": "Para ('max', False), o plano pertence ao conjunto permitido, mas a assinatura está inativa. NEW avalia True and False e retorna False, conforme esperado. Os planos 'plus' e 'max' concedem acesso somente com assinatura ativa. Os demais planos não concedem acesso.",
+            "findings": []
+          },
+          "tokens": {
+            "input_tokens": 9625,
+            "output_tokens": 84,
+            "cached_input_tokens": 0
+          },
+          "model": null
+        }
+      }
+    }
+  }
+}
