@@ -1,7 +1,7 @@
 # Roadmap do kit de engenharia até a v2.0
 
 A [auditoria da v1](auditoria-ureview.md) é o ponto de partida. A candidata
-`1.3.0rc2` inclui as etapas 10, 11 e 12. **Próxima entrega 13 — seleção por risco.**
+`1.4.0rc1` inclui as etapas 10 a 13. **Próxima entrega 14 — benchmark de 100 casos.**
 A linha estável permanece na v1.0.0.
 
 ## Objetivo e critérios comuns
@@ -15,7 +15,7 @@ As versões representam objetivos de planejamento. A publicação de tags é uma
 | [x] | 10 | v1.1.0 | [Deduplicação semântica](deduplicacao-semantica.md) na candidata 1.1.0rc1 | Paráfrases consolidadas, evidências preservadas, maior gravidade mantida, problemas distintos separados e chamadas medidas |
 | [x] | 11 | v1.2.0 | [Arquitetura de revisores especializados](revisores.md) na candidata 1.2.0rc1 | Registro modular com responsabilidades, entradas, critérios de ativação, saídas e testes próprios |
 | [x] | 12 | v1.3.0 | [Especialistas (9 de 9)](especialistas.md) | Entregas 12.1 a 12.9 com casos por domínio e medição do ganho adicional |
-| [ ] | 13 | v1.4.0 | Seleção por risco | Ativar apenas os revisores relevantes conforme arquivos, alteração, política do projeto e risco. Registrar decisões e consumo |
+| [x] | 13 | v1.4.0 | [Seleção por risco](selecao-por-risco.md) | Seleção local por arquivos, linhas alteradas, política e risco. Prévia, motivos e consumo por modo |
 | [ ] | 14 | v1.5.0 | Benchmark de 100 casos | Separar desenvolvimento, regressão e avaliação inédita. Reservar exemplos específicos para os especialistas |
 | [ ] | 15 | v1.6.0 | Calibração por especialista | Comparar precisão, recall, falsos positivos, custo, latência e defeitos exclusivos em amostras equivalentes |
 | [ ] | 16 | v1.7.0 | Contexto entre arquivos | Usar CodeGraph para localizar chamadores, contratos e testes impactados, limitando volume de contexto |
@@ -40,7 +40,7 @@ dois sentidos de revisão e nos três modos de deduplicação. A etapa 12 mediu 
 
 ## Etapas 12 e 13 — papéis e ativação
 
-Os nove módulos têm instruções, contexto, categorias, testes e métricas por domínio. A ativação atual exige uma escolha explícita e uma especificação. A etapa 13 tratará da seleção automática.
+Os nove módulos têm instruções, contexto, categorias, testes e métricas por domínio. O projeto define quais perfis ficam fixos e quais podem ser escolhidos pelo kit. Os especialistas exigem especificação.
 
 | Subetapa | Especialista | Foco |
 |---|---|---|
@@ -58,7 +58,7 @@ Na [comparação da etapa 12.1](especialista-logica.md#comparação-inicial), o 
 
 A [comparação das etapas 12.2 a 12.9](especialistas.md#comparação-por-domínio) cobre 32 casos sintéticos. As métricas mostram a contribuição e o consumo de cada dupla em relação ao generalista.
 
-Exemplos de seleção a validar com os consumidores. Uma mudança de texto pode dispensar especialistas adicionais. Para React, avaliar testes. Para SQL, integridade e desempenho. Para endpoints, contratos, segurança e testes. Para pagamentos, lógica, integridade e segurança. Para prompts, engenharia de IA. Para infraestrutura, arquitetura e revisão defensiva.
+A [etapa 13](selecao-por-risco.md) preserva o generalista por padrão e a lista manual. A seleção automática é opcional. No [ensaio de regressão](selecao-por-risco.md#comparação-com-a-etapa-12) de 48 casos, manteve 20 confirmações distintas com 169 chamadas frente a 192 da escolha manual de um especialista por caso. Em 13 mudanças não identificou o domínio. A etapa 14 deve incluir casos inéditos e alterações em múltiplos arquivos.
 
 ## Etapas 14 a 19 — medição e evolução
 

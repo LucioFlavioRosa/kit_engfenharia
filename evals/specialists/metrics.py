@@ -108,19 +108,23 @@ def capture(raw):
     return records
 
 
-def cli(dataset, reference, modules, summarize):
-    parser = argparse.ArgumentParser(description="Reprodução offline de comparações pareadas.")
-    parser.add_argument("--capture", type=Path, help="JSON exportado pelo Promptfoo")
-    parser.add_argument("--save", type=Path, help="Nova referência, sem sobrescrever")
-    args = parser.parse_args()
-    cases = json.loads(dataset.read_text(encoding="utf-8"))
-    versions = {
+def versions_for(cases, modules):
+    return {
         "dataset": benchmark.digest(cases),
         "general": GENERAL.version,
         **{module.id: module.version for module in modules},
         "prompts": benchmark.versions(),
         "semantic": semantic_dedup.PROMPT_ID,
     }
+
+
+def cli(dataset, reference, modules, summarize):
+    parser = argparse.ArgumentParser(description="Reprodução offline de comparações pareadas.")
+    parser.add_argument("--capture", type=Path, help="JSON exportado pelo Promptfoo")
+    parser.add_argument("--save", type=Path, help="Nova referência, sem sobrescrever")
+    args = parser.parse_args()
+    cases = json.loads(dataset.read_text(encoding="utf-8"))
+    versions = versions_for(cases, modules)
     if args.capture:
         records = capture(json.loads(args.capture.read_text(encoding="utf-8")))
     else:

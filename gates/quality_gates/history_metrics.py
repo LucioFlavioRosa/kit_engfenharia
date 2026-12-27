@@ -117,9 +117,13 @@ def issue_groups(row):
 def _review_modules(rows, rates):
     """Atribui apenas a chamada de geração ao módulo, sem repetir custos do Judge."""
     states, calls, issues = defaultdict(Counter), defaultdict(list), defaultdict(list)
+    signals, reasons = defaultdict(Counter), defaultdict(Counter)
     for row in rows:
         for key, entry in row.get("reviewers", {}).items():
             states[key][entry["status"]] += 1
+            signals[key].update(entry.get("signals", []))
+            if "reason" in entry:
+                reasons[key][entry["reason"]] += 1
         for item in row["issues"]:
             if "reviewer_id" in item:
                 issues[item["reviewer_id"]].append(item)
@@ -129,6 +133,9 @@ def _review_modules(rows, rates):
     return {
         key: {
             **{s: counts[s] for s in (*STATES, "not_run")},
+            "signals": dict(signals[key]),
+            "skip_reasons": dict(reasons[key]),
+            "generation_ms": sum(c["ms"] for c in calls[key]),
             "candidates": len(issues[key]),
             "confirmed": sum(i["decision"] == "confirmed" for i in issues[key]),
             "duplicates": sum(i["route"] == "duplicate" for i in issues[key]),
@@ -157,8 +164,13 @@ def _groups(rows):
         )
         if "semantic_mode" in row:
             keys["version"] += f"/{row['semantic_mode']}/{row['prompts']['semantic'][:12]}"
+        if "selection" in row:
+            keys["selection"] = row["selection"]
+            keys["version"] += f"/selection-{row['selection_version']}"
         for module, entry in sorted(row.get("reviewers", {}).items()):
-            keys["version"] += f"/{module}/{entry['version'][:12]}"
+            if entry.get("selection") != "disabled":
+                mode = entry.get("selection", "")
+                keys["version"] += f"/{mode + '-' if mode else ''}{module}/{entry['version'][:12]}"
         for name, key in keys.items():
             groups[name][key].append((row, row["issues"]))
         for name, by_key in issue_groups(row).items():

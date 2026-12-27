@@ -74,6 +74,16 @@ ou o campo `review_modules` da saída JSON. A seção agrupa por ID do
   local guarda identificadores e estados, sem texto dos pareceres ou IDs dos
   achados. Registros antigos continuam nos totais sem atribuição retroativa.
 
+## Seleção por risco
+
+A partir da candidata `1.4.0rc1`, o relatório agrupa o consumo integral por
+[modo de seleção](selecao-por-risco.md#auditoria) em `selection`. Cada modo
+inclui também a comparação semântica, o Judge e a verificação cega, quando usados.
+`review_modules` detalha `signals`, `skip_reasons` e `generation_ms` por módulo.
+Um sinal pode aparecer em vários módulos, inclusive em dispensas por risco
+crítico exigido ou falta de especificação. Os registros anteriores continuam
+nos totais sem atribuição retroativa. A prévia `--plan` não cria entradas.
+
 ## Agrupamento de achados
 
 Na candidata `1.1.0rc1`, a [deduplicação semântica](deduplicacao-semantica.md) ativa

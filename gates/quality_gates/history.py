@@ -15,6 +15,7 @@ from uuid import uuid4
 from .ai_review import read_ai_review
 from .common import SetupError, git
 from .redaction import sanitize
+from .reviewers import selection
 
 LANGUAGES = {
     ".py": "Python",
@@ -119,16 +120,44 @@ def _issues(audit, data):
     return issues, {indices[f.finding_id]: f for f in review.findings}
 
 
+def _selection(entry, audit):
+    """Permite apenas códigos fechados do seletor, inclusive nas importações."""
+    if "selection" not in audit:
+        return {}
+    origin, signals = entry["selection"], entry["signals"]
+    if origin not in selection.SOURCES or not isinstance(signals, list):
+        raise ValueError("Seleção inválida.")
+    if any(signal not in selection.RULES for signal in signals) or signals != sorted(set(signals)):
+        raise ValueError("Sinais inválidos.")
+    result = {"selection": origin, "signals": signals}
+    if entry["status"] == "skipped":
+        if entry["reason"] not in selection.REASONS:
+            raise ValueError("Motivo de dispensa inválido.")
+        result["reason"] = entry["reason"]
+    return result
+
+
+def _selection_metadata(audit, metrics):
+    if "selection" in audit:
+        plan = audit["selection"]
+        if plan["mode"] not in selection.MODES or _num(plan["version"]) != selection.VERSION:
+            raise ValueError("Política de seleção inválida.")
+        metrics["selection"] = plan["mode"]
+        metrics["selection_version"] = plan["version"]
+        metrics["planned_calls"] = _num(plan["planned_calls"])
+
+
 def _reviewers(audit, metrics):
     """Salva só identificadores e estados. Nunca persiste check, caminhos ou IDs de achados."""
     modules, owners = {}, {}
+    _selection_metadata(audit, metrics)
     for entry in audit["reviewers"]:
         key, version, state = entry["id"], entry["version"], entry["status"]
         if not re.fullmatch("[a-z][a-z0-9_]{0,39}", key) or key in modules:
             raise ValueError("ID de revisor inválido ou repetido.")
         if not re.fullmatch("[a-f0-9]{64}", version) or state not in (*STATES, "not_run"):
             raise ValueError("Versão ou estado do revisor inválido.")
-        modules[key] = {"version": version, "status": state}
+        modules[key] = {"version": version, "status": state, **_selection(entry, audit)}
         for finding in entry["finding_ids"]:
             if finding in owners or state != "completed":
                 raise ValueError("Origem de achado inconsistente.")

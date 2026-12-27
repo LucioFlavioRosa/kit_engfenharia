@@ -54,8 +54,9 @@ class PairedClient:
         return record["answer"]
 
 
-def _run(case, client, names, *, apply=False):
+def _run(case, client, names, *, apply=False, auto=(), risk="critical"):
     audit = {"reviewer": client.provider, "calls": [], "decisions": [], "counts": Counter()}
+    audit["risk"] = risk
     if apply:
         audit["semantic_dedup"] = {
             "mode": "apply",
@@ -73,6 +74,7 @@ def _run(case, client, names, *, apply=False):
         client,
         gates=case.get("gates", []),
         specialists=names,
+        auto_specialists=auto,
     )
     if apply and audit["semantic_dedup"]["status"] == "fallback":
         raise ValueError("Faltou uma comparação semântica válida para a medição.")
