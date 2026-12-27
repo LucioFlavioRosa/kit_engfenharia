@@ -1,8 +1,8 @@
 # Roadmap do kit de engenharia até a v2.0
 
-A [auditoria da v1](auditoria-ureview.md) é o ponto de partida. A etapa 10 está
-implementada para avaliação na candidata `1.1.0rc1`. A próxima entrega prevista
-é a arquitetura de revisores especializados. A linha estável permanece na v1.0.0.
+A [auditoria da v1](auditoria-ureview.md) é o ponto de partida. A candidata
+`1.2.0rc1` inclui as etapas 10 e 11. **Próxima entrega 12.1 — especialista de lógica.**
+A linha estável permanece na v1.0.0.
 
 ## Objetivo e critérios comuns
 
@@ -13,7 +13,7 @@ As versões representam objetivos de planejamento. A publicação de tags é uma
 | Feito | Etapa | Versão sugerida | Entrega | Evidência esperada |
 |---|---|---|---|---|
 | [x] | 10 | v1.1.0 | [Deduplicação semântica](deduplicacao-semantica.md) na candidata 1.1.0rc1 | Paráfrases consolidadas, evidências preservadas, maior gravidade mantida, problemas distintos separados e chamadas medidas |
-| [ ] | 11 | v1.2.0 | Arquitetura de revisores especializados | Registro modular com responsabilidades, entradas, critérios de ativação, saídas e testes próprios |
+| [x] | 11 | v1.2.0 | [Arquitetura de revisores especializados](revisores.md) na candidata 1.2.0rc1 | Registro modular com responsabilidades, entradas, critérios de ativação, saídas e testes próprios |
 | [ ] | 12 | v1.3.0 | Especialistas | Entregas 12.1 a 12.9 com casos por domínio e medição do ganho adicional |
 | [ ] | 13 | v1.4.0 | Seleção por risco | Ativar apenas os revisores relevantes conforme arquivos, alteração, política do projeto e risco. Registrar decisões e consumo |
 | [ ] | 14 | v1.5.0 | Benchmark de 100 casos | Separar desenvolvimento, regressão e avaliação inédita. Reservar exemplos específicos para os especialistas |
@@ -31,7 +31,15 @@ As versões representam objetivos de planejamento. A publicação de tags é uma
 4. Evitar agrupamentos por semelhança superficial, transitividade ou mascaramento de segredos. Na dúvida ou indisponibilidade, manter avaliações individuais.
 5. Medir o custo da comparação e as avaliações evitadas. A vantagem depende dos achados do PR. Usar dados sintéticos no piloto e não enviar código de clientes em testes.
 
-## Etapas 11 a 13 — papéis e ativação
+## Etapa 11 — arquitetura entregue
+
+O [registro](revisores.md) inclui o revisor geral, contratos de entrada e saída,
+requisitos de ativação, rastreamento de origem e consumo por módulo. A revisão
+continua usando apenas o generalista. Os testes combinam módulos sintéticos nos
+dois sentidos de revisão e nos três modos de deduplicação. A etapa 12 deve medir o
+ganho de cada especialista frente ao generalista e o custo incremental.
+
+## Etapas 12 e 13 — papéis e ativação
 
 Cada especialista terá instruções, contexto, critérios de ativação, categorias, testes, benchmark e métricas de contribuição próprios. Reutilizar as capacidades já existentes de lógica, padrões, especificação e revisão defensiva.
 

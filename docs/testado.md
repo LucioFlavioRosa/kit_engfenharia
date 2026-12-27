@@ -1,5 +1,20 @@
 # O que foi testado e o que não foi
 
+## Registro de revisores da candidata 1.2.0rc1
+
+Os [testes do registro](../gates/tests/test_reviewers.py) usam dois perfis
+sintéticos para exercitar seleção, restrições de contexto, respostas inválidas,
+falha parcial, agrupamento, atribuição e consumo por módulo. O CLI de catálogo
+também foi verificado fora do checkout, com o wheel instalado.
+
+Em seis execuções de um projeto temporário, com os dois CLIs simulados e nos
+três modos de deduplicação, os achados, as decisões e a quantidade de chamadas
+coincidiram com a etapa 10. O resultado dos gates foi preservado.
+O [Promptfoo](../evals/cross/promptfooconfig.yaml) com Codex autenticado
+identificou a regressão de preço e aceitou a mudança intencional nos dois
+casos do generalista. O prompt e o esquema do generalista permaneceram iguais.
+Claude autenticado e o ganho de especialistas em projetos reais seguem pendentes.
+
 ## Deduplicação da candidata 1.1.0rc1
 
 O [piloto sintético](deduplicacao-semantica.md#reproduzir-a-validação) avaliou

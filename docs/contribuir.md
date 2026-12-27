@@ -32,6 +32,12 @@ Antes de publicar um módulo:
 3. Acrescente um `examples/quality-gates.<linguagem>.toml`.
 4. Documente o módulo em `docs/` e ponha o link no README.
 
+## Adicionar um módulo de revisão
+
+Consulte o [contrato dos revisores](revisores.md#como-adicionar-um-módulo-ao-kit).
+Ele descreve os campos permitidos, o registro, as regras de ativação e os
+testes de integração com a revisão cruzada e o histórico.
+
 ## Lançar uma versão do kit
 
 Mudanças na `main` chegam aos consumidores conforme a referência escolhida por cada projeto.

@@ -55,6 +55,25 @@ cruzada. O JSON fica disponível para inspeção e não entra no banco, nem por 
   Compare tarefas semelhantes e considere o autor da alteração. A utilidade entre
   respondentes não mede defeitos ignorados. Use o benchmark para medir recall.
 
+## Módulos de revisão
+
+A partir da candidata `1.2.0rc1`, consulte `quality-history report --days 30`
+ou o campo `review_modules` da saída JSON. A seção agrupa por ID do
+[módulo](revisores.md). O campo `reviewer` continua agrupando por provedor.
+
+- Os estados indicam quantas vezes o módulo concluiu, falhou, foi dispensado
+  ou ficou sem executar. O generalista pode concluir mesmo quando outro módulo
+  falha. Candidatos, confirmações e cópias contam apenas revisões concluídas.
+- Cada ocorrência pertence a um módulo. Se o filtro agrupar relatos, a cópia conta
+  no módulo de origem e a confirmação conta no módulo do representante. Essa
+  atribuição não mede sozinha a qualidade de um especialista.
+- Chamadas, tokens e custo por módulo cobrem apenas a geração dos candidatos.
+  O comparador, o Judge e a verificação cega continuam em `roles`. Não some
+  esses subtotais ao total da revisão.
+- `version` separa os conjuntos e versões de módulos selecionados. O histórico
+  local guarda identificadores e estados, sem texto dos pareceres ou IDs dos
+  achados. Registros antigos continuam nos totais sem atribuição retroativa.
+
 ## Agrupamento de achados
 
 Na candidata `1.1.0rc1`, a [deduplicação semântica](deduplicacao-semantica.md) ativa
