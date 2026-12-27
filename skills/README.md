@@ -1,5 +1,9 @@
 # Skills em piloto
 
+O [guia de primeiro uso](../docs/inicio-rapido.md) mostra como a candidata
+2.0.0rc2 prepara `entrega`, `rodada`, `tdd` e `code-review` para Claude Code e
+Codex. Os demais itens do catálogo continuam opcionais.
+
 Cópias fixadas, sem alteração, de skills de outros projetos de código aberto (`mattpocock/` e
 `cloudflare/`), mais uma skill própria do kit (`kit/`). Cada cópia traz a licença original e
 um `ORIGEM.md` com o commit copiado e como atualizar. O kit não depende de nenhuma: retirar é

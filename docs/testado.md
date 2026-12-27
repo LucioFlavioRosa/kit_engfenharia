@@ -1,5 +1,20 @@
 # O que foi testado e o que não foi
 
+## Etapas 20 a 25 na candidata 2.0.0rc2
+
+O [guia de primeiro uso](inicio-rapido.md) acompanha o [roadmap de adoção](roadmap-adocao.md).
+As verificações abaixo usam ambientes temporários. Os projetos consumidores
+mantêm suas versões e configurações.
+
+| Cenário | Verificação |
+|---|---|
+| Pacote | Construção do wheel e do pacote fonte, instalação fora do checkout, licenças, repetição de `init` e preservação de edições em `update`. O [teste de aceitação](../gates/tests/ci_adoption.py) também roda no CI. |
+| Python | Projeto com Pytest e índice do CodeGraph. Seleção por impacto, propagação de falhas e retorno ao caminho completo em caso de incerteza. |
+| TypeScript | Projeto com Vitest declarado no `package.json`. O teste alterado rodou junto com as verificações estáticas. Sem a dependência declarada, o Knip sinalizou o arquivo de teste como sem uso. |
+| Migração | Em cópia de um projeto Python existente, instalação da 1.0.0, migração para a candidata e reinstalação da 1.0.0 em ambiente virtual. Verificação das dependências e preservação dos arquivos versionados. A reversão dos arquivos gerados é separada. |
+| Revisão cruzada | Prévia local e testes automatizados das duas direções com respostas simuladas. A execução com Claude Code autenticado e a publicação do novo resumo em PRs reais continuam pendentes. |
+| Calibração | Reprodução das três partições com 100 casos gravados. Os resultados coincidiram com as referências. Não houve nova medição de qualidade dos provedores. |
+
 ## Etapas 14 a 19 na candidata 2.0.0rc1
 
 Consulte a [auditoria](auditoria-v2.md) e a [calibração por especialista](benchmark-v2.md).

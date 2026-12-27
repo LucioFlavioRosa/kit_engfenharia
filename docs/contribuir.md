@@ -42,6 +42,13 @@ testes de integração com a revisão cruzada e o histórico.
 
 Mudanças na `main` chegam aos consumidores conforme a referência escolhida por cada projeto.
 
+Gere o wheel com `python -m pip wheel --no-deps ./gates` na raiz de um checkout
+completo. [O empacotamento](../gates/setup.py) inclui skills, licenças, exemplos e
+dados das avaliações. Copiar somente a pasta `gates/` antes da construção perde
+essas fontes. Para testar em outro diretório, instale o wheel em um ambiente
+limpo e execute `python /caminho/do/kit/gates/tests/ci_adoption.py` com esse
+ambiente ativo. Veja os [critérios de promoção](roadmap-adocao.md#critérios-para-promover-a-candidata).
+
 1. Atribua um número novo a `VERSION` em `gates/quality_gates/__init__.py` quando
    mudar o pacote. A instalação pode manter o wheel anterior se o número se repetir.
 2. Para uma candidata como `1.0.0rc1`, grave primeiro o pacote e a Action em um commit.
