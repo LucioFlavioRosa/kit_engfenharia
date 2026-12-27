@@ -1,5 +1,11 @@
 # O que foi testado e o que não foi
 
+## Estabilização da candidata 1.0.0rc1
+
+A [auditoria da etapa 9](auditoria-ureview.md) registra os commits de dois consumidores,
+a troca e a reversão do wheel, o teste sem provedores e os resultados do benchmark.
+A cobertura de validação varia por plataforma e por provedor.
+
 ## Comentários por achado
 
 O [PR 47 do kit](https://github.com/LucioFlavioRosa/kit_engfenharia/pull/47) recebeu um
@@ -68,7 +74,7 @@ cobre os dois primeiros cenários da tabela.
 |---|---|---|
 | GitHub Actions no próprio kit | Passou | Suíte de regressão, construção e instalação do wheel em Python 3.11 e 3.12, comandos instalados fora do checkout e análise dos YAMLs do GitHub com `actionlint`. |
 | Consumidor de teste no mesmo workflow | Passou | A Action local (`./gates`) produziu o resultado e o relatório JSON esperados para sucesso, violação e configuração inválida. O teste lê o arquivo no runner. |
-| PR real em outro repositório GitHub | Pendente de confirmação | Chamada ao workflow reutilizável, acesso entre repositórios privados e nome do check para a proteção da branch. |
+| PR real em outro repositório GitHub | [PR 178](https://github.com/LucioFlavioRosa/back-reputacional/pull/178) e [três jobs aprovados](https://github.com/LucioFlavioRosa/back-reputacional/actions/runs/52035860110) | Repositórios públicos. `piloto / gates` chamou o workflow da candidata. Dois controles executaram a Action com falhas intencionais. Três JSONs baixados e conferidos. Acesso privado e proteção de branch seguem fora do piloto. |
 | PR real com Azure Pipelines | Pendente de confirmação | Conexão de serviço, execução do template e filtro de caminhos do revisor obrigatório no Azure Repos. |
 
 Antes de exigir o check, siga o [guia de adoção](adocao.md) em cada plataforma.
@@ -320,8 +326,8 @@ Registre o link do PR e da execução, a versão do kit e o resultado observado.
 - Módulo Java.
 - Comando próprio do projeto como gate adicional.
 - Mais de um projeto por repositório (por exemplo, front e back em linguagens diferentes).
-- Orçamento por ponto de BCP, abstração de uso único e revisão por agente: dependem de
-  histórico para calibrar.
+- Orçamento por ponto de BCP, abstração de uso único e bloqueio automático por achado
+  de IA. A revisão assistida é opcional e a decisão permanece humana.
 - Varredura de segurança (SAST, segredos, dependências vulneráveis).
 - Configuração de MCP para o Codex (`.codex/config.toml`) gerada pelo `anti-duplicacao`.
 - Gate de docstring para TypeScript (o módulo de front não o tem). A busca por comentário `/** */` e `//` acima da declaração foi medida e funciona; falta só o gate.

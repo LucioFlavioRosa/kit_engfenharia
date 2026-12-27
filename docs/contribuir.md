@@ -34,29 +34,21 @@ Antes de publicar um módulo:
 
 ## Lançar uma versão do kit
 
-Toda mudança no kit atinge todos os projetos no próximo pull request deles.
+Mudanças na `main` chegam aos consumidores conforme a referência escolhida por cada projeto.
 
-1. Abra um PR no kit. O CI roda a suíte de regressão (`pytest gates/tests -q`), verifica
-   os workflows, instala o wheel em Python 3.11 e 3.12 e exercita a Action composta nos
-   três cenários do consumidor de teste.
-2. No mesmo PR, suba o número da versão em dois lugares: `VERSION` em
-   `gates/quality_gates/__init__.py` e a linha `uses: .../gates@vX.Y.Z` em
-   `.github/workflows/quality-gates.yml`. A suíte falha se os dois divergirem.
-3. Depois do merge, **atualize a `main` local** e crie a tag exata e mova a tag do major:
-
-   ```
-   git checkout main && git pull
-   git tag v0.7.12 && git tag -f v0
-   git push origin v0.7.12 && git push -f origin v0
-   ```
-
-   A tag marca o commit em que você está: sem o `git pull` antes, ela aponta para o commit
-   anterior ao merge. Confira com `git ls-remote --tags origin v0 v0.7.12`: os dois devem
-   mostrar o mesmo commit, o do merge.
-
-Projetos em `@v0` (GitHub) ou `refs/tags/v0` (Azure) passam a usar a versão nova. Para
-segurar um projeto em uma versão, aponte para a tag exata (`@v0.7.12`). Mudança
-incompatível vira `v1`, e os projetos migram quando trocarem a referência.
+1. Atribua um número novo a `VERSION` em `gates/quality_gates/__init__.py` quando
+   mudar o pacote. A instalação pode manter o wheel anterior se o número se repetir.
+2. Para uma candidata como `1.0.0rc1`, grave primeiro o pacote e a Action em um commit.
+   Em outro commit, fixe o SHA completo dele em `.github/workflows/quality-gates.yml`.
+   O CI exige que esse commit seja ancestral e que o código do pacote, o manifesto e
+   a Action sejam idênticos aos da revisão. Preserve o histórico no merge. Ao alterar
+   esses arquivos prepare outra candidata e atualize o SHA.
+3. Para uma versão estável, use o número final no pacote e `gates@vX.Y.Z` no
+   workflow. A suíte exige a correspondência. Valide os checks do PR e da `main`,
+   inclusive os wheels em Python 3.11 e 3.12 e os três cenários da Action.
+4. Publique a tag exata só após decidir pelo lançamento. Teste a chamada externa
+   dessa tag e confira os artefatos antes de promover uma referência de major.
+   O lançamento de v1 preserva a linha v0. Consulte [adoção e reversão](adocao.md#piloto-e-reversão).
 
 Ao atualizar as ferramentas em `gates/pyproject.toml`, atualize todas juntas e deixe a
 suíte dizer o que mudou de comportamento. A versão do jscpd (`core.py`) e a do CodeGraph

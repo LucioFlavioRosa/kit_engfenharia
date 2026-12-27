@@ -1,41 +1,47 @@
-# Publicar o kit e adotá-lo em um projeto
+# Adotar o kit em um projeto
 
-Três passos, em ordem: publicar o kit (uma vez), adotar em cada projeto e, se quiser,
-rodar na máquina de quem desenvolve.
+## Escolher a versão
 
-## Publicar o kit (uma vez)
+Os exemplos usam a linha estável `v0`. Para fixar o resultado da auditoria da
+linha estável use `v0.7.14`. A [candidata 1.0.0rc1](auditoria-ureview.md) é
+distribuída no piloto pelos commits abaixo. O consumidor não precisa criar tags.
+A preparação de uma versão é tarefa dos [mantenedores do kit](contribuir.md#lançar-uma-versão-do-kit).
 
-1. Crie as duas tags na `main`, a exata e a móvel:
+No GitHub, confira as permissões de leitura e as políticas de Actions do consumidor.
+O piloto cobriu dois repositórios públicos. Valide o acesso separadamente em ambientes
+privados. No Azure DevOps, crie no projeto uma conexão de serviço GitHub de leitura
+chamada `github-kit-engenharia` e autorize seu uso pelo pipeline. A execução real
+desse caminho continua pendente.
 
-   ```
-   git checkout main && git pull
-   git tag v0.7.6 && git tag v0
-   git push origin v0.7.6 v0
-   ```
+## Piloto e reversão
 
-   Faça o `git pull` **antes** de criar as tags: a tag marca o commit em que você está.
+1. Registre a referência atual, o commit do projeto e a base. Guarde o JSON dos
+   gates fora da árvore de trabalho. Use um ambiente virtual descartável com as
+   dependências do projeto. Na raiz do checkout do kit, construa o wheel com
+   `python -m pip wheel --no-deps ./gates -w dist` e instale o arquivo específico
+   com `python -m pip install dist/quality_gates-1.0.0rc1-py3-none-any.whl`.
+2. Para repetir o piloto GitHub, troque apenas a referência do workflow reutilizável
+   em uma branch de teste. A chamada validada foi
+   `LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@b6edad4d3e650d214b9d2df1564eabe519792882`.
+   Para o exemplo com serviços, a Action correspondente é
+   `LucioFlavioRosa/kit_engfenharia/gates@7b455e1cd517c92f6ed371b8c1733a67aa1a2af4`.
+   Confira o artefato, o commit e os códigos de saída antes de exigir o check.
+3. Para reverter, restaure a referência anterior no CI e no ambiente local. Para a
+   versão estável auditada use `@v0.7.14` no GitHub, `refs/tags/v0.7.14` no Azure e
+   o comando abaixo em um ambiente virtual. Se já houver um pacote de desenvolvimento
+   antigo com o mesmo número, reinstale pelo wheel conhecido ou use um ambiente novo.
 
-2. Em Settings > Actions > General > Access, libere o uso por outros repositórios. Sem
-   isso, os projetos não conseguem chamar o workflow.
-3. Proteja a `main`: pull request obrigatório, check `gates-tests` obrigatório e revisão do
-   dono do kit (`.github/CODEOWNERS`).
-
-Para projetos no Azure DevOps, em cada projeto do Azure DevOps que for usar o kit:
-
-4. Em Project settings > Service connections, crie uma conexão do tipo GitHub chamada
-   `github-kit-engenharia`, autenticada com acesso de leitura ao repositório do kit. Na
-   primeira execução, o pipeline pede autorização para usar a conexão.
-
-**Atenção ao dono do repositório.** Enquanto o kit for privado em uma conta pessoal, só
-repositórios privados dessa mesma conta conseguem chamar o workflow e a action. Para
-projetos que ficam em uma organização do GitHub, mova o kit para essa organização e troque
-o caminho em todos os arquivos:
-
+```bash
+python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v0.7.14#subdirectory=gates"
+python -m pip check
+python -c 'from quality_gates import VERSION; print(VERSION)'
 ```
-grep -rl "LucioFlavioRosa/kit_engfenharia" . | xargs sed -i 's#LucioFlavioRosa/kit_engfenharia#ORG/REPO#g'
-```
 
-O consumo pelo Azure Pipelines não tem essa restrição: depende só da service connection.
+Rode novamente com a mesma base, commit, configuração e suíte de testes. Compare
+`head_sha`, `base_sha`, `exit_code`, `gates` e `error`. A restauração do pacote
+não reverte edições no projeto, skills copiadas ou comentários publicados. Guarde
+os JSONs e o histórico local. Para voltar ao fluxo estável desative os passos opcionais
+que dependem dos comandos novos e restaure a configuração e as skills anteriores.
 
 ## Adotar em um projeto
 
@@ -143,8 +149,12 @@ O GitHub Actions publica um artefato `quality-gates.*` e o Azure Pipelines publi
 é gerado pelo CLI, então falhas anteriores à sua inicialização, como instalação ou checkout,
 aparecem no log do pipeline.
 
-O artefato associa o resultado ao SHA avaliado e à base da comparação. Em um PR do GitHub,
-o SHA avaliado pode ser o commit de merge que o runner fez checkout. Ao reproduzir a falha,
+O artefato associa o resultado ao SHA avaliado e à base da comparação. O
+[checkout padrão do GitHub](https://github.com/actions/checkout#checkout-pull-request-head-commit-instead-of-merge-commit)
+pode gerar um relatório do merge temporário, inclusive na linha v0. Na candidata,
+o workflow reutilizável e o exemplo com serviços escolhem o commit da branch do PR.
+Isso permite validar o SHA antes de comentar. Mantenha no CI do projeto uma verificação
+da integração com a base. Para reproduzir a falha,
 use a versão do Kit e a revisão indicadas no relatório. Leia as linhas de evidência como
 saída das ferramentas do projeto. O campo `reproduce` contém os argumentos do comando
 reprodutível do Kit.

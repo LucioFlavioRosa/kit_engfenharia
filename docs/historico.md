@@ -4,6 +4,10 @@ O histórico começa com a primeira [revisão cruzada](revisao-cruzada.md) feita
 esta versão do kit. Claude Code e Codex podem continuar se alternando. O registro
 e os relatórios são locais e dispensam chamadas adicionais de IA.
 
+O campo `kit_version` do relatório identifica quem rodou os gates. A partir de
+`1.0.0rc1`, `cross_review.kit_version` identifica a versão usada na revisão e
+prevalece no histórico. Ao importar relatórios antigos, vale a versão dos gates.
+
 ## Rotina recomendada
 
 1. Instale a versão do checkout com `python -m pip install ./gates` na raiz do kit.
