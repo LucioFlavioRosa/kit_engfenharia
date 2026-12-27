@@ -171,4 +171,4 @@ sinalizado as 24 regressões antes do julgamento.
 **Limite da evidência.** Os casos eram conhecidos durante o desenvolvimento
 das regras. Este ensaio de regressão não mede a qualidade em novos projetos.
 O resultado também não isola o efeito de uma segunda tentativa de confirmação.
-A etapa 14 deve reservar exemplos inéditos e incluir diffs com vários domínios.
+A [avaliação da etapa 14](benchmark-v2.md) inclui uma reserva e diffs com vários domínios.

@@ -1,5 +1,11 @@
 # O que foi testado e o que não foi
 
+## Etapas 14 a 19 na candidata 2.0.0rc1
+
+Consulte a [auditoria](auditoria-v2.md) e a [calibração por especialista](benchmark-v2.md).
+A primeira avaliação da reserva já ocorreu. O guia separa testes reais, simulações e
+pendências de validação em produção. As seções abaixo descrevem as versões anteriores.
+
 ## Seleção por risco na candidata 1.4.0rc1
 
 O pacote instalado foi exercitado com os dois autores e os três modos de

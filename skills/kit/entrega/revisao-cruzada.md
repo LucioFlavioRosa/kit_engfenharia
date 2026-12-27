@@ -29,6 +29,15 @@ python -m quality_gates.cross_review <gates.json> <novo.json> --spec <texto> --a
   seleção local do kit. Não amplie a lista durante a revisão. Para conferir o custo antes
   da execução, substitua `<novo.json>` por `--plan`. A prévia não substitui a revisão.
   Confira os módulos e as dispensas em `cross_review.reviewers` no relatório final.
+- A partir da candidata `2.0.0rc1`, se a política aprovada inclui `codegraph_paths`,
+  confirme o escopo dos trechos adicionais antes de chamar os provedores. Confira
+  `codegraph` na prévia e `cross_review.codegraph` no resultado. Quando o índice
+  estiver indisponível, informe que a revisão seguiu apenas com o contexto normal.
+- Ao verificar uma correção, preserve o relatório anterior e a mesma base. Com
+  um exemplo reproduzível, use `quality-regression verify --help` para conferir
+  o novo commit. A ausência de alerta ou um voto de resolução não prova a correção.
+  `quality-comments summary <relatorio.json>` gera uma prévia local para conferência.
+  A publicação exige autorização do projeto. O benchmark é uma avaliação separada.
 - Na `rodada`, preserve a revisão única da pilha pelo pacote da seção 1. Não duplique a revisão
   cruzada por tarefa normal ou leve.
 - Leia `cross_review.status`. Em `skipped`, registre a dispensa. Em `incomplete` ou falha do comando,

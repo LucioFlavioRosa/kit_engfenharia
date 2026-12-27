@@ -1,5 +1,7 @@
 # Testes de regressão por achado
 
+Para testar o mesmo comportamento em um commit de correção, consulte [quality-regression verify](fluxo-v2.md#2-verificar-se-uma-correção-funciona).
+
 Use `quality-regression` para verificar um achado confirmado da [revisão cruzada](revisao-cruzada.md)
 ou da [revisão de lógica](revisao-logica.md). O teste usa o comportamento exigido pela
 especificação atual. A versão anterior serve de controle.

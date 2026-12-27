@@ -1,5 +1,7 @@
 # Benchmark dos revisores
 
+Para comparar o generalista, a escolha manual e a automática, use o [benchmark de 100 casos](benchmark-v2.md). Este guia preserva a avaliação original.
+
 O benchmark usa o mesmo revisor, a mesma triagem seletiva e o mesmo avaliador da
 [revisão cruzada](revisao-cruzada.md). O comando é independente do fluxo diário.
 Nenhum PR de projeto consumidor dispara a avaliação. A suíte do kit testa a leitura

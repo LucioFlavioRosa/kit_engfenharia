@@ -1,7 +1,7 @@
 # Roadmap do kit de engenharia até a v2.0
 
 A [auditoria da v1](auditoria-ureview.md) é o ponto de partida. A candidata
-`1.4.0rc1` inclui as etapas 10 a 13. **Próxima entrega 14 — benchmark de 100 casos.**
+`2.0.0rc1` inclui as etapas 10 a 19. Veja a [auditoria da candidata](auditoria-v2.md).
 A linha estável permanece na v1.0.0.
 
 ## Objetivo e critérios comuns
@@ -16,12 +16,12 @@ As versões representam objetivos de planejamento. A publicação de tags é uma
 | [x] | 11 | v1.2.0 | [Arquitetura de revisores especializados](revisores.md) na candidata 1.2.0rc1 | Registro modular com responsabilidades, entradas, critérios de ativação, saídas e testes próprios |
 | [x] | 12 | v1.3.0 | [Especialistas (9 de 9)](especialistas.md) | Entregas 12.1 a 12.9 com casos por domínio e medição do ganho adicional |
 | [x] | 13 | v1.4.0 | [Seleção por risco](selecao-por-risco.md) | Seleção local por arquivos, linhas alteradas, política e risco. Prévia, motivos e consumo por modo |
-| [ ] | 14 | v1.5.0 | Benchmark de 100 casos | Separar desenvolvimento, regressão e avaliação inédita. Reservar exemplos específicos para os especialistas |
-| [ ] | 15 | v1.6.0 | Calibração por especialista | Comparar precisão, recall, falsos positivos, custo, latência e defeitos exclusivos em amostras equivalentes |
-| [ ] | 16 | v1.7.0 | Contexto entre arquivos | Usar CodeGraph para localizar chamadores, contratos e testes impactados, limitando volume de contexto |
-| [ ] | 17 | v1.8.0 | Verificação de correções | Reavaliar achados em novo commit, priorizar testes reproduzíveis e distinguir resolvido, pendente e inconclusivo |
-| [ ] | 18 | v1.9.0 | Relatório consolidado no PR | Mostrar risco, autor e revisor, gates, cobertura, achados por especialista, duplicatas, correções verificadas, pendências, tempo e consumo |
-| [ ] | 19 | v2.0.0 | Estabilização e auditoria | Revalidar consumidores, reversão, compatibilidade, custos, indisponibilidade, regressões e comparação com o uReview. Reavaliar maturidade |
+| [x] | 14 | v1.5.0 | Benchmark de 100 casos | Separar desenvolvimento, regressão e avaliação inédita. Reservar exemplos específicos para os especialistas |
+| [x] | 15 | v1.6.0 | Calibração por especialista | Comparar precisão, recall, falsos positivos, custo, latência e defeitos exclusivos em amostras equivalentes |
+| [x] | 16 | v1.7.0 | Contexto entre arquivos | Usar CodeGraph para localizar chamadores, contratos e testes impactados, limitando volume de contexto |
+| [x] | 17 | v1.8.0 | Verificação de correções | Reavaliar achados em novo commit, priorizar testes reproduzíveis e distinguir resolvido, pendente e inconclusivo |
+| [x] | 18 | v1.9.0 | Relatório consolidado no PR | Mostrar risco, autor e revisor, gates, cobertura, achados por especialista, duplicatas, correções verificadas, pendências, tempo e consumo |
+| [x] | 19 | v2.0.0 | Estabilização e auditoria | Revalidar consumidores, reversão, compatibilidade, custos, indisponibilidade, regressões e comparação com o uReview. Reavaliar maturidade |
 
 ## Etapa 10 — critérios de aceitação
 
@@ -58,14 +58,14 @@ Na [comparação da etapa 12.1](especialista-logica.md#comparação-inicial), o 
 
 A [comparação das etapas 12.2 a 12.9](especialistas.md#comparação-por-domínio) cobre 32 casos sintéticos. As métricas mostram a contribuição e o consumo de cada dupla em relação ao generalista.
 
-A [etapa 13](selecao-por-risco.md) preserva o generalista por padrão e a lista manual. A seleção automática é opcional. No [ensaio de regressão](selecao-por-risco.md#comparação-com-a-etapa-12) de 48 casos, manteve 20 confirmações distintas com 169 chamadas frente a 192 da escolha manual de um especialista por caso. Em 13 mudanças não identificou o domínio. A etapa 14 deve incluir casos inéditos e alterações em múltiplos arquivos.
+A [etapa 13](selecao-por-risco.md) preserva o generalista por padrão e a lista manual. A seleção automática é opcional. No [ensaio de regressão](selecao-por-risco.md#comparação-com-a-etapa-12) de 48 casos, manteve 20 confirmações distintas com 169 chamadas frente a 192 da escolha manual de um especialista por caso. Em 13 mudanças não identificou o domínio. A [etapa 14](benchmark-v2.md) acrescentou uma reserva e alterações em múltiplos arquivos.
 
-## Etapas 14 a 19 — medição e evolução
+## Etapas 14 a 19 — entregas
 
-O ponto de partida tem 30 casos principais e 4 adicionais. A proposta de 100 casos inclui 20 bugs funcionais, 15 de autorização e segurança, 15 de integridade, 10 de arquitetura, 10 de testes, 20 mudanças corretas e 10 falsos positivos históricos. Pares para deduplicação complementam a avaliação e não contam como defeitos novos. Avaliar ganho por especialista em relação ao fluxo anterior e levar em conta o tamanho da amostra.
+- **14 e 15** — [Base de 100 casos e calibração](benchmark-v2.md). Três partições e três modos comparáveis. Na reserva, 16 confirmações no generalista, 18 na escolha manual e 17 na automática, de 23 defeitos previstos. A seleção por risco permanece opcional.
+- **16** — [Contexto local](fluxo-v2.md#1-incluir-contexto-de-outros-arquivos). Diretórios e volume definidos pelo projeto. O diff continua disponível quando falta o índice.
+- **17** — [Verificação de correções](fluxo-v2.md#2-verificar-se-uma-correção-funciona). O mesmo teste é repetido na base, na mudança e na correção. Sem prova suficiente o resultado é inconclusivo.
+- **18** — [Resumo de PR](fluxo-v2.md#3-conferir-o-resumo-antes-de-publicar). Prévia local e publicação explícita. Separa achados originais, duplicatas, confirmações, declarações de resolução e evidência reproduzível.
+- **19** — [Estabilização e auditoria](auditoria-v2.md). Compatibilidade, reversão, limitações dos testes e comparação com o uReview.
 
-Fluxo pretendido — planejamento e especificação → CodeGraph e prevenção → TDD e implementação → gates → seleção por risco → contexto e revisão especializada → deduplicação → Judge seletivo → reprodução quando aplicável → correções e nova verificação → relatório no PR → decisão humana → histórico e feedback locais.
-
-O relatório da etapa 18 deve distinguir achados originais de consolidados,
-correção comprovada de resolução declarada, indisponibilidade de dispensa e
-custo estimado de medição ausente.
+A adoção em cada projeto e a publicação de uma tag estável são decisões independentes.
