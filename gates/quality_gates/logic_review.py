@@ -211,7 +211,8 @@ def _judge(judge: Model, context: dict, item: Finding, has_spec: bool) -> Decisi
         return replace(original, decision="inconclusive", reason="Confirmação sem diferença demonstrada.")
     blind = judge(
         PROBE,
-        {"code": context["NEW"], "spec": context["spec"], "file": item.file, "line": item.line},
+        {"code": context["NEW"], "spec": context["spec"], "file": item.file, "line": item.line,
+         **({"related": context["related"]} if "related" in context else {})},
         _object(reason=TEXT, actual=TEXT),
     )
     if not isinstance(blind, dict) or "actual" not in blind:

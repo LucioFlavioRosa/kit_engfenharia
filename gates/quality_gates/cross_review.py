@@ -11,7 +11,7 @@ import tomllib
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from . import VERSION, history, reviewers, semantic_dedup
+from . import VERSION, graph_context, history, reviewers, semantic_dedup
 from .ai_review import AIReview, Finding, read_ai_review
 from .common import CONFIG_FILE, SetupError
 from .logic_review import (
@@ -42,6 +42,8 @@ class Policy:
     semantic_dedup: str = "off"
     specialists: tuple[str, ...] = ()
     auto_specialists: tuple[str, ...] = ()
+    codegraph_paths: tuple[str, ...] = ()
+    codegraph_bytes: int = 6000
 
     def __post_init__(self) -> None:
         if type(self.timeout) is not int or not 1 <= self.timeout <= 1800 or type(self.judge) is not bool:
@@ -50,6 +52,7 @@ class Policy:
             raise ValueError("semantic_dedup deve ser off, observe ou apply.")
         reviewers.REGISTRY.select(self.specialists)
         reviewers.REGISTRY.select(self.auto_specialists)
+        graph_context.validate(self.codegraph_paths, self.codegraph_bytes)
         for value in (self.claude_model, self.codex_model):
             if value is not None and (
                 not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]*", value)
@@ -61,10 +64,10 @@ class Policy:
         """Lê apenas a tabela cross_review do TOML."""
         with path.open("rb") as source:
             options = tomllib.load(source).get("cross_review", {})
-        for key in ("specialists", "auto_specialists"):
+        for key in ("specialists", "auto_specialists", "codegraph_paths"):
             if key in options:
                 if not isinstance(options[key], list):
-                    raise ValueError(f"{key} deve ser uma lista de IDs.")
+                    raise ValueError(f"{key} deve ser uma lista.")
                 options[key] = tuple(options[key])
         return cls(**options)
 
@@ -227,7 +230,7 @@ def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple
     result = review_diff(diff, spec, audit, policy.client(audit["reviewer"]),
                          policy.client(audit["author"]) if policy.judge else None,
                          gates=_diagnostics(data), disputes=disputes, specialists=policy.specialists,
-                         auto_specialists=policy.auto_specialists)
+                         auto_specialists=policy.auto_specialists, graph_policy=policy, head=data["head_sha"])
     data["ai_review"] = result.to_dict()
     audit["status"] = "completed"
 
@@ -286,11 +289,19 @@ def _inputs(diff: str, spec: str, gates: list[dict]) -> tuple[str, dict, reviewe
 
 def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_client: CLI | None,
                 *, gates: list[dict], disputes: tuple[str, ...] = (),
-                specialists: tuple[str, ...] = (), auto_specialists: tuple[str, ...] = ()) -> AIReview:
+                specialists: tuple[str, ...] = (), auto_specialists: tuple[str, ...] = (),
+                graph_policy: Policy | None = None, head: str = "") -> AIReview:
     """Executa a mesma revisão nos commits reais e nos cenários do benchmark."""
     clean_diff, context, source = _inputs(diff, spec, gates)
     choices = selection.plan(specialists, auto_specialists, critical=audit.get("risk") == "critical",
                              source=source, diff=clean_diff)
+    if graph_policy and graph_policy.codegraph_paths:
+        related, audit["codegraph"] = graph_context.load(
+            head, source.added_lines, graph_policy.codegraph_paths, graph_policy.codegraph_bytes
+        )
+        if related:
+            source = replace(source, related=related)
+            context["related"] = related
     original, rows = _collect(source, audit, reviewer_client, choices)
     seen = {f"{item.file}:{item.line}" for item in original.findings}
     audit["unmatched_disputes"] = [sanitize(loc) for loc in disputes if loc not in seen]
@@ -323,8 +334,13 @@ def preview(path: Path, spec: str, *, author: str, risk: str, grave: bool = Fals
         diff, _, source = _inputs(_report_diff(data), spec, _diagnostics(data))
     choices = selection.plan(policy.specialists, policy.auto_specialists, critical=risk == "critical",
                              source=source, diff=diff)
+    details = {}
+    if source and policy.codegraph_paths:
+        _, details["codegraph"] = graph_context.load(
+            data["head_sha"], source.added_lines, policy.codegraph_paths, policy.codegraph_bytes
+        )
     return {
-        "risk": risk, "reviewer": OTHER[author], "selection": selection.summary(choices),
+        **details, "risk": risk, "reviewer": OTHER[author], "selection": selection.summary(choices),
         "reviewers": [{**c.describe(), "selected": c.reason is None} for c in choices],
     }
 
