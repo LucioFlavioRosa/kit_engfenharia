@@ -11,7 +11,7 @@ import tomllib
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from . import history
+from . import VERSION, history
 from .ai_review import AIReview, Finding, read_ai_review
 from .common import CONFIG_FILE, SetupError
 from .logic_review import (
@@ -257,6 +257,7 @@ def run(
     data = _load(path, output, author, risk, disputes)
     audit = {
         **history.stamp(sample),
+        "kit_version": VERSION,
         "schema_version": 1,
         "author": author,
         "reviewer": OTHER[author],

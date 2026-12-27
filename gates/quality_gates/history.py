@@ -123,7 +123,7 @@ def _record(data):
         raise ValueError("Execução inválida.")
     issues, confirmed = _issues(audit, data)
     metrics = {
-        "kit": _label(data["kit_version"]),
+        "kit": _label(audit.get("kit_version", data["kit_version"])),
         "filter": _num(audit.get("filter_version", 0)),
         "prompts": {k: _label(audit["prompts"][k]) for k in ("reviewer", "judge", "probe")},
         **{k: _label(audit[k]) for k in ("author", "reviewer", "risk", "status")},

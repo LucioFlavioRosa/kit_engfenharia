@@ -237,3 +237,11 @@ def test_fewer_than_ten_does_not_trigger(db):
     for i in range(9):
         h.save(db, response(sample(i), {"false_positive": True}, thread=f"{i:064x}"))
     assert stats(db)["suggestions"] == []
+
+
+def test_history_attributes_review_to_running_kit_and_preserves_legacy(db):
+    new, legacy = sample(1), sample(2)
+    new["cross_review"]["kit_version"] = "1.0.0rc1"
+    h.save(db, new)
+    h.save(db, legacy)
+    assert [row["kit"] for row in h.load(db, NOW, NOW)] == ["1.0.0rc1", "0.7.14"]

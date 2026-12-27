@@ -149,6 +149,9 @@ def test_isolated_cli_protocol(provider, monkeypatch, tmp_path):
         assert options["cwd"] != Path.cwd() and options["timeout"] == 30
         assert "secret-demo" not in options["input"] and "dados" in options["input"]
         assert "dados" not in str(argv)
+        assert "GH_TOKEN" not in options["env"] and "AZURE_DEVOPS_EXT_PAT" not in options["env"]
+        assert ("OPENAI_API_KEY" in options["env"]) == (provider == "codex")
+        assert ("ANTHROPIC_API_KEY" in options["env"]) == (provider == "claude")
         if provider == "codex":
             assert "--ephemeral" in argv and "read-only" in argv
             Path(argv[argv.index("--output-last-message") + 1]).write_text(json.dumps(answer()))
@@ -165,6 +168,8 @@ def test_isolated_cli_protocol(provider, monkeypatch, tmp_path):
         return subprocess.CompletedProcess(argv, 0, stdout, "")
 
     monkeypatch.setenv("TEST_TOKEN", "secret-demo")
+    for name in ("GH_TOKEN", "AZURE_DEVOPS_EXT_PAT", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
+        monkeypatch.setenv(name, "placeholder")
     monkeypatch.setattr(subprocess, "run", fake)
     client = CLI(provider=provider, model="example", timeout=30)
     assert client("instrução", {"dados": "secret-demo"}, {}) == answer()
@@ -382,3 +387,29 @@ def test_cross_history_source(inputs,monkeypatch,tmp_path,sample):
     if not sample:
         assert rows[0]["issues"][0]["decision"]=="confirmed"
         assert [c["role"] for c in rows[0]["calls"]]==["reviewer","judge","probe"]
+
+
+@pytest.mark.parametrize("author", ["codex", "claude"])
+def test_missing_executable_with_legacy_report(inputs, monkeypatch, author):
+    from quality_gates import VERSION
+
+    source, output = inputs
+    legacy = json.loads(source.read_text())
+    legacy["kit_version"] = "0.7.14"
+    source.write_text(json.dumps(legacy))
+    monkeypatch.setenv("PATH", str(source.parent))
+    assert run(source, output, "limite", author=author, risk="critical") == 2
+    data = json.loads(output.read_text())
+    assert json.loads(source.read_text()) == legacy
+    audit = data.pop("cross_review")
+    assert data == legacy
+    assert audit["status"] == "incomplete" and audit["kit_version"] == VERSION
+    assert [call["status"] for call in audit["calls"]] == ["unavailable"]
+
+
+@pytest.mark.parametrize("provider", ["codex", "claude"])
+def test_invalid_nesting_in_provider_output(provider, monkeypatch):
+    raw = "[" * 20000 + "]" * 20000
+    monkeypatch.setattr(subprocess, "run", Mock(return_value=subprocess.CompletedProcess([], 0, raw, "")))
+    with pytest.raises(ValueError):
+        CLI(provider=provider, model=None, timeout=20)("test", {}, {})

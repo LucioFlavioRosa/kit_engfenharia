@@ -7,6 +7,7 @@ metricas de um arquivo.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -163,7 +164,10 @@ def test_sample_in_the_tests_folder_still_has_a_size_limit(repo):
     assert "tests/amostras/grande.csv" in output and "acima do limite" in output
 
 
-def test_file_tracked_by_git_lfs_passes(repo):
+def test_file_tracked_by_git_lfs_passes(repo, monkeypatch):
+    # O gate consulta git check-attr. O filtro global da máquina pode exigir o binário
+    # git-lfs já no git add, antes de o gate receber o ponteiro sintético do teste.
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     write(repo, ".gitattributes", "*.pkl filter=lfs diff=lfs merge=lfs -text\n")
     write(repo, "modelos/classificador.pkl", "version https://git-lfs.github.com/spec/v1\n")
     code, statuses, output = run_gates(repo)

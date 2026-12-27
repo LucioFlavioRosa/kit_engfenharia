@@ -7,6 +7,11 @@ O comando também funciona manualmente. Os gates normais, o CI e o
 
 ## Preparar o projeto
 
+Na candidata, o adaptador dos CLIs retira do subprocesso `GH_TOKEN`, `GITHUB_TOKEN`,
+`AZURE_DEVOPS_EXT_PAT` e as variáveis conhecidas de autenticação do outro provedor
+([lista](../gates/quality_gates/review_cli.py)). Outras variáveis e arquivos de
+credenciais locais podem continuar acessíveis. Use um ambiente com acesso mínimo.
+
 Use os dois CLIs instalados e autenticados, com suporte às opções de isolamento descritas
 abaixo. Verifique se a política do projeto permite compartilhar o diff, as regras e os
 diagnósticos com os provedores. A sanitização do kit cobre credenciais conhecidas, mas

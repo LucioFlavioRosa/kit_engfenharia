@@ -8,9 +8,21 @@ from helpers import GATES_DIR, KIT_ROOT, make_repo, run_gates
 
 def test_reusable_workflow_points_to_this_version():
     init = (GATES_DIR / "quality_gates" / "__init__.py").read_text()
-    version = re.search(r'^VERSION = "(.+)"$', init, re.M).group(1)
+    version = re.search(r'^VERSION = "(.+)"$', init, re.MULTILINE).group(1)
     workflow = (KIT_ROOT / ".github/workflows/quality-gates.yml").read_text()
-    assert f"/gates@v{version}\n" in workflow
+    refs = re.findall(r"^ *- uses: LucioFlavioRosa/kit_engfenharia/gates@(\S+)$", workflow, re.MULTILINE)
+    if re.fullmatch(r"\d+\.\d+\.\d+rc\d+", version):
+        assert len(refs) == 1 and re.fullmatch("[0-9a-f]{40}", refs[0])
+    else:
+        assert refs == [f"v{version}"]
+
+
+def test_reusable_workflow_and_service_example_check_out_the_pr_head():
+    for name in (".github/workflows/quality-gates.yml", "examples/github-workflow.com-servicos.yml"):
+        workflow = (KIT_ROOT / name).read_text()
+        assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in workflow
+        assert "fetch-depth: 0" in workflow
+        assert "persist-credentials: false" in workflow
 
 
 def test_missing_config_file_is_a_setup_error(tmp_path):

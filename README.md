@@ -1,4 +1,11 @@
-# Kit de engenharia: gates de qualidade (v0.7.14)
+# Kit de engenharia — gates de qualidade e revisão assistida
+
+**Versões** · A linha publicada `v0` oferece os gates da `v0.7.14`. A candidata
+`1.0.0rc1` inclui os comandos de revisão, comentários, histórico, benchmark e regressão.
+Para testar a candidata em um ambiente virtual, execute `python -m pip install ./gates`
+na raiz deste checkout. Os exemplos com `@v0` continuam na linha estável.
+Veja a [auditoria e comparação com o uReview](docs/auditoria-ureview.md) e o
+[procedimento de adoção e reversão](docs/adocao.md#piloto-e-reversão).
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito
 por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório só, no GitHub,
@@ -30,7 +37,8 @@ quality-gates        # roda os gates localmente, comparando com origin/main
 ```
 
 Para ligar os gates no CI de um projeto, siga [a adoção](docs/adocao.md). Precisa de
-Python 3.11+ e Node.js.
+Python 3.11+ e Node.js. Para o [perfil de front](docs/modulo-front.md#arquitetura),
+use a linha 22 do Node.js para reproduzir o CI.
 
 Para revisão automatizada, `quality-gates --report-json <arquivo>` registra a revisão,
 os resultados e mudanças na política. O GitHub Actions e o Azure Pipelines publicam
@@ -130,10 +138,8 @@ código e o comando de teste.
 
 ## Status
 
-A [execução 86 do CI do kit](https://github.com/LucioFlavioRosa/kit_engfenharia/actions/runs/49535789777) passou no GitHub Actions.
-Ela validou a suíte de regressão, a instalação do wheel, a sintaxe dos workflows do GitHub
-e a Action local em um consumidor de teste com três cenários.
-
-Ainda falta confirmar o workflow reutilizável em outro repositório GitHub e o template
-do Azure Pipelines em PRs reais. Antes de exigir o check, valide também a publicação e
-o download do relatório em cada plataforma. Veja [o que foi testado](docs/testado.md).
+O [piloto em outro repositório público](https://github.com/LucioFlavioRosa/back-reputacional/actions/runs/52035860110)
+validou o workflow reutilizável da candidata e o download dos relatórios. O teste
+incluiu controles para falha de teste e erro de configuração com a mesma Action.
+O Azure DevOps, a chamada autenticada ao Claude Code e o acesso entre repositórios
+privados continuam pendentes de validação real. Consulte [as evidências](docs/testado.md).
