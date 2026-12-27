@@ -18,6 +18,16 @@ SPLITS = ("development", "regression", "holdout")
 
 
 def _diff(case: dict) -> str:
+    """Permite arquivos auxiliares sem usar rótulos na construção do contexto."""
+    if not case.get("files"):
+        return _file_diff(case)
+    return "\n".join(
+        f"diff --git a/{item['file']} b/{item['file']}\n{_file_diff(item)}"
+        for item in (case, *case["files"])
+    )
+
+
+def _file_diff(case: dict) -> str:
     return "\n".join(
         unified_diff(
             case["before"].splitlines(),
