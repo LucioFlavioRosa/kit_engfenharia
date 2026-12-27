@@ -6,6 +6,22 @@ Roda **uma vez por entrega**, depois que o `code-review` próprio e as correçõ
 
 **O revisor não executa nada.** Ele recebe tudo pela entrada padrão, num único pacote. No piloto, no Windows, o sandbox somente leitura do Codex recusou qualquer comando, até ler um arquivo ou rodar `git status`, e um pedido do tipo "leia o arquivo e rode o `git diff`" nunca funciona ali. Com o pacote inteiro na entrada, o revisor não precisa de comando nenhum, o sandbox continua somente leitura e o resultado não depende de como cada máquina o configura. Vale nos dois sentidos.
 
+## Projetos com .quality-kit.json
+
+A partir da candidata `2.0.0rc2`, leia o perfil do projeto. No Essencial ou sem
+`[cross_review]` aprovado, a revisão externa fica inativa. Registre essa condição
+e não use outra rota de envio. Em um projeto habilitado, Claude Code e Codex usam
+a mesma entrada. Confira antes a autoria, o risco, os trechos permitidos e a base.
+
+```
+quality-gates review <gates.json> --author <autor> --risk <risco> --spec <texto> --plan
+```
+
+Para executar, substitua `--plan` por `--run --output <novo.json>`. Use as
+opções de gravidade e divergência do modo estruturado quando aplicáveis. O kit
+seleciona o outro CLI. Confira o resultado conforme a seção abaixo e não execute
+a revisão uma segunda vez. A instalação das skills não autoriza enviar código.
+
 ## Modo estruturado
 
 Use esta rota quando a política aprovada do projeto tiver `[cross_review]` em `quality-gates.toml`

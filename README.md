@@ -5,7 +5,21 @@ fixar esta versão. Os projetos em `@v0` continuam na linha anterior. A migraç�
 explícita e os gates continuam sem chamadas de IA. A v1 inclui os comandos opcionais
 de revisão, comentários, histórico, benchmark e regressão.
 
-A candidata `2.0.0rc1` permite [selecionar por risco](docs/selecao-por-risco.md)
+**Primeiro uso da candidata 2.0.0rc2** · Consulte o [guia de instalação](docs/inicio-rapido.md)
+e o [roadmap das etapas 20 a 25](docs/roadmap-adocao.md). Depois de instalar a candidata,
+execute na raiz do projeto os comandos abaixo. Se a equipe já preparou os arquivos,
+comece por `quality-gates doctor`.
+
+```bash
+quality-gates init --dry-run
+quality-gates init
+quality-gates doctor
+```
+
+Use `quality-gates quick` durante uma edição e `quality-gates` para o controle
+completo. A revisão cruzada e a calibração são opcionais.
+
+A candidata também permite [selecionar por risco](docs/selecao-por-risco.md)
 os [nove especialistas opcionais](docs/especialistas.md) e prever as chamadas com `--plan`.
 O [registro de revisores](docs/revisores.md) mantém apenas o generalista ativo por padrão.
 A [deduplicação semântica](docs/deduplicacao-semantica.md) continua opcional.
@@ -20,7 +34,7 @@ Consulte também a [auditoria da v1 e comparação com o uReview](docs/auditoria
 
 Verificações que rodam em todo pull request, com o mesmo resultado seja o código escrito
 por uma pessoa, pelo Claude Code ou pelo Codex. O kit mora em um repositório só, no GitHub,
-e os projetos o referenciam por versão: nenhum projeto guarda cópia.
+e os projetos o referenciam por versão. Cada projeto mantém sua configuração local.
 
 ```
 LucioFlavioRosa/kit_engfenharia (GitHub)
@@ -38,6 +52,9 @@ LucioFlavioRosa/kit_engfenharia (GitHub)
 | **No pull request** | Os gates bloqueiam o que piora o código, medido contra a branch de destino | Comando `quality-gates`: [núcleo](docs/nucleo.md) e módulos abaixo |
 
 ## Começar
+
+Para usar a versão estável v1, siga a [configuração do projeto](docs/adocao.md#adotar-em-um-projeto).
+Prepare `quality-gates.toml` e a regra de arquitetura do módulo antes de rodar os gates.
 
 ```
 pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v1#subdirectory=gates"

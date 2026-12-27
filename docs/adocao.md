@@ -1,5 +1,9 @@
 # Adotar o kit em um projeto
 
+Para testar a configuração automática de Claude Code e Codex, consulte o
+[primeiro uso da 2.0.0rc2](inicio-rapido.md). O procedimento manual a seguir
+continua disponível para os projetos na versão estável.
+
 ## Escolher a versão
 
 Os exemplos usam a tag móvel `v1`. Para fixar a versão estável, use `v1.0.0`.

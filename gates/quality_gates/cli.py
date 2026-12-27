@@ -202,7 +202,11 @@ def tolerate_console() -> None:
 
 def main() -> int:
     tolerate_console()
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    from .adoption.commands import ACTIONS, dispatch
+    if sys.argv[1:2] and sys.argv[1] in ACTIONS:
+        return dispatch(sys.argv[1], sys.argv[2:])
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0],
+        epilog="Comandos adicionais: " + ", ".join(ACTIONS) + ". Use quality-gates COMANDO --help.")
     parser.add_argument("--base", help="ref da branch de destino (padrao: detecta no CI, senao origin/main)")
     parser.add_argument("--report-json", type=Path, metavar="ARQUIVO", help="grava os resultados em JSON")
     parser.add_argument("--skip", metavar="GATES",

@@ -11,6 +11,15 @@ Entrega o pedido (dito na conversa ou em `/entrega <pedido>`) até o PR em rascu
 
 Pedido com várias fases dependentes entre si, ou que deve andar sem a pessoa por perto ("siga sozinho", "vou dormir"): use a skill `rodada`, se estiver instalada: ela mantém o estado em arquivo e chama estes passos por tarefa. Sem ela, siga os passos abaixo tratando cada fase como uma fatia do plano (passo 3).
 
+## Uso local com o kit instalado
+
+Nos projetos com `.quality-kit.json`, use `quality-gates doctor` no primeiro
+acesso ao ambiente. Para retorno durante a edição, `quality-gates quick --plan`
+prevê a seleção e `quality-gates quick` executa as verificações locais. Se a
+mudança for crítica, informe `--risk critical`. Resultado parcial não substitui
+os gates completos exigidos pelo projeto. Siga a política de revisão em
+[revisão cruzada](revisao-cruzada.md). O benchmark é uma atividade separada.
+
 ## Caminho curto
 
 Mudança em um só arquivo que não altera comportamento (texto, nome, comentário, formatação): faça direto, rode os gates e relate em duas linhas, sem plano e sem PR, a menos que a pessoa peça o PR. Na dúvida se altera comportamento, siga os passos abaixo.

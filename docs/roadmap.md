@@ -2,6 +2,7 @@
 
 A [auditoria da v1](auditoria-ureview.md) é o ponto de partida. A candidata
 `2.0.0rc1` inclui as etapas 10 a 19. Veja a [auditoria da candidata](auditoria-v2.md).
+A [continuação do roadmap](roadmap-adocao.md) cobre as etapas 20 a 25 na `2.0.0rc2`.
 A linha estável permanece na v1.0.0.
 
 ## Objetivo e critérios comuns

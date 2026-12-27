@@ -28,7 +28,7 @@ quality-gates = "quality_gates.cli:cli"
 anti-duplicacao = "quality_gates.anti_duplicacao:main"
 
 [tool.setuptools]
-packages = ["quality_gates", "quality_gates.profiles", "quality_gates.reviewers"]
+packages = ["quality_gates", "quality_gates.profiles", "quality_gates.reviewers", "quality_gates.adoption"]
 
 [tool.setuptools.dynamic]
 version = { attr = "quality_gates.VERSION" }

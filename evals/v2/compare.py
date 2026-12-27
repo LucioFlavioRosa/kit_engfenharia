@@ -11,14 +11,19 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "gates"))
+INSTALLED = __package__ == "quality_gates.adoption._evals"
+ROOT = Path(__file__).resolve().parents[1 if INSTALLED else 2]
+if not INSTALLED:
+    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "gates"))
 from quality_gates import benchmark, reviewers
 from quality_gates.review_cli import CLI
 from quality_gates.reviewers import selection
 
-from evals.specialists import metrics, paired
+if INSTALLED:
+    from . import metrics, paired
+else:
+    from evals.specialists import metrics, paired
 
 DB = ROOT / "benchmarks"
 NAMES = tuple(m.id for m in reviewers.REGISTRY.specialists)
