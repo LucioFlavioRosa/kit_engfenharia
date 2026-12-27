@@ -97,21 +97,33 @@ def test_no_labels_in_payload(api, monkeypatch):
         api["runs"](case, damaged)
 
 
-def test_offline_same_cases(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("split", "size", "expected", "results"),
+    [
+        ("regression", 46, 24, [(17, 0, 96), (20, 0, 190), (20, 0, 167)]),
+        ("development", 27, 23, [(17, 1, 73), (18, 1, 142), (18, 1, 136)]),
+        ("holdout", 27, 23, [(16, 2, 77), (18, 3, 148), (17, 4, 143)]),
+    ],
+)
+def test_offline_same_cases(tmp_path, monkeypatch, split, size, expected, results):
     monkeypatch.setenv("PATH", "")
     output = subprocess.run(
-        [sys.executable, str(SCRIPT), "--split", "holdout"],
+        [sys.executable, str(SCRIPT), "--split", split],
         cwd=tmp_path,
         capture_output=True,
         text=True,
         check=True,
     )
     result = json.loads(output.stdout)
-    assert result["split"] == "holdout"
-    assert result["cases"] == 27 and len(result["modules"]) == 9
-    for mode in ("general", "manual", "auto"):
+    assert result["split"] == split
+    assert result["cases"] == size and len(result["modules"]) == 9
+    for mode, values in zip(("general", "manual", "auto"), results, strict=True):
         stats = result["conditions"][mode]
-        assert stats["confirmed"]["tp"] + stats["confirmed"]["fn"] == 23
-        assert stats["usage"]["calls"] >= 27
-    assert sum(m["cases"] for m in result["modules"].values()) == 27
+        final = stats["confirmed"]
+        assert final["tp"] + final["fn"] == expected
+        assert (final["tp"], final["fp"], stats["usage"]["calls"]) == values
+        assert final["precision"] == pytest.approx(values[0] / sum(values[:2]))
+        assert final["recall"] == pytest.approx(values[0] / expected)
+        assert final["f1"] == pytest.approx(2 * values[0] / (expected + sum(values[:2])))
+    assert sum(m["cases"] for m in result["modules"].values()) == size
     assert all(m["manual"]["usd"] is None for m in result["modules"].values())

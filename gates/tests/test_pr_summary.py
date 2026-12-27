@@ -133,6 +133,7 @@ def test_states(report, state, label):
         report.pop("cross_review")
     report["gates"] = []
     text = summary.render(report, {})
+    assert "Revisão sem revisão" not in text
     assert label in text and "não informada" in text and "USD 0" not in text
 
 

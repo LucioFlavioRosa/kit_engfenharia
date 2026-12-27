@@ -194,7 +194,7 @@ def render(data, rates):
         " · ".join(f"{_safe(g['gate'])} {_safe(g['status'])}" for g in gates)
         or "Sem gates registrados.",
         "",
-        f"Revisão {state} · Risco {_safe(audit.get('risk', '—'))} · Autor {_safe(audit.get('author', '—'))} · Revisor {_safe(audit.get('reviewer', '—'))}",
+        f"Estado · {state} · Risco {_safe(audit.get('risk', '—'))} · Autor {_safe(audit.get('author', '—'))} · Revisor {_safe(audit.get('reviewer', '—'))}",
     ]
     for key, field, title in (
         ("selection", "mode", "Seleção"),
