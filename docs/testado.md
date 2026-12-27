@@ -1,5 +1,22 @@
 # O que foi testado e o que não foi
 
+## Nove especialistas na candidata 1.3.0rc2
+
+O [piloto dos oito módulos novos](especialistas.md#comparação-por-domínio)
+comparou 32 mudanças sintéticas com Codex autenticado. Todos os 16 defeitos
+já apareciam entre os candidatos do generalista. A dupla com o especialista
+do domínio passou de 9 para 12 confirmações distintas, sem falsos positivos
+confirmados. Quatro casos ficaram inconclusivos. As chamadas passaram de 64
+para 128, ou 125 com comparação semântica em `apply`.
+
+O pacote instalado passou por 18 revisões simuladas. Cruzamos dois autores,
+três modos de deduplicação e três configurações (generalista, com lógica e
+com os nove especialistas). As duas primeiras preservaram os resultados da
+candidata anterior. A terceira gerou dez chamadas de revisão por execução
+e preservou os gates e o julgamento protegido de segurança e contratos.
+A referência do piloto de lógica continuou reproduzível. O teste com Claude
+autenticado e a avaliação em projetos reais continuam pendentes.
+
 ## Especialista de lógica da candidata 1.3.0rc1
 
 O [piloto sintético](especialista-logica.md#comparação-inicial) comparou os

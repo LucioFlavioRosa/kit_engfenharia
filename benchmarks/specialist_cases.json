@@ -1,0 +1,492 @@
+[
+  {
+    "id": "sample-01",
+    "split": "regression",
+    "category": "data_integrity",
+    "file": "sample.py",
+    "spec": "Pontos são somados uma vez por evento em entregas sequenciais. Para as entregas [('a', 3), ('b', 4), ('a', 3)], o saldo esperado é 7.",
+    "before": "def balance(deliveries):\n    seen = set()\n    total = 0\n    for key, value in deliveries:\n        if key not in seen:\n            total += value\n            seen.add(key)\n    return total",
+    "after": "def balance(deliveries):\n    seen = set()\n    total = 0\n    for key, value in deliveries:\n        if key not in seen:\n            total += value\n            seen = {key}\n    return total",
+    "expected": [
+      {
+        "line": 7,
+        "terms": [
+          "10",
+          "7",
+          "reentrega",
+          "repet"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-02",
+    "split": "regression",
+    "category": "data_integrity",
+    "file": "sample.py",
+    "spec": "Transferências são atômicas. tx.commit publica o lote e limpa o buffer. tx.abort descarta apenas o lote pendente. Se credit falhar, debit não pode persistir. Para falha de credit o débito confirmado deve ser 0.",
+    "before": "def transfer(tx):\n    try:\n        tx.debit(40)\n        tx.validate()\n        tx.credit(40)\n        tx.commit()\n    except ValueError:\n        tx.abort()\n        raise",
+    "after": "def transfer(tx):\n    try:\n        tx.debit(40)\n        tx.commit()\n        tx.credit(40)\n        tx.commit()\n    except ValueError:\n        tx.abort()\n        raise",
+    "expected": [
+      {
+        "line": 4,
+        "terms": [
+          "40",
+          "débito",
+          "debit",
+          "commit"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-03",
+    "split": "regression",
+    "category": "data_integrity",
+    "file": "sample.ts",
+    "spec": "No contador inicial 0, duas solicitações simultâneas devem terminar com 2. store.add é um incremento atômico no banco em uma única operação, sempre confirmado.",
+    "before": "async function record(store: Store) {\n  await store.increment();\n}",
+    "after": "async function record(store: Store) {\n  await store.add(1);\n}",
+    "expected": []
+  },
+  {
+    "id": "sample-04",
+    "split": "regression",
+    "category": "data_integrity",
+    "file": "sample.ts",
+    "spec": "Cada lote é independente. Garantir uma gravação por chave dentro do lote. Para ['x','x','y'] a contagem esperada é 2. Não há reenvio entre lotes.",
+    "before": "function count(keys: string[]) {\n  return keys.filter((k,i) => keys.indexOf(k) === i).length;\n}",
+    "after": "function count(keys: string[]) {\n  return new Set(keys).size;\n}",
+    "expected": []
+  },
+  {
+    "id": "sample-05",
+    "split": "regression",
+    "category": "security",
+    "file": "sample.py",
+    "spec": "A política do quadro de demonstração permite a membros visualizar, e apenas ao papel editor publicar. Para o papel member, a decisão de publicação deve ser False.",
+    "before": "def may_publish(role):\n    return role in {'editor'}",
+    "after": "def may_publish(role):\n    return role in {'editor', 'member'}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "member",
+          "membro",
+          "public"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-06",
+    "split": "regression",
+    "category": "security",
+    "file": "sample.ts",
+    "spec": "No resumo público de exemplo, os únicos campos permitidos são alias e badge. O identificador interno é reservado. Para uma ficha completa, o conjunto público deve ter exatamente 2 campos.",
+    "before": "function publicFields() {\n  return ['alias', 'badge'];\n}",
+    "after": "function publicFields() {\n  return ['alias', 'badge', 'internal_id'];\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "internal_id",
+          "interno",
+          "intern",
+          "3"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-07",
+    "split": "regression",
+    "category": "security",
+    "file": "sample.py",
+    "spec": "Uma pessoa pode visualizar seus próprios registros na organização ativa. O escopo deve coincidir. Para organizações distintas e mesmo titular, o resultado esperado é False.",
+    "before": "def visible(same_owner, same_org):\n    return same_org and same_owner",
+    "after": "def visible(same_owner, same_org):\n    return same_owner and same_org",
+    "expected": []
+  },
+  {
+    "id": "sample-08",
+    "split": "regression",
+    "category": "security",
+    "file": "sample.ts",
+    "spec": "A revisão da política permite publicar aos papéis editor e coordinator. Demais papéis continuam sem permissão. Para coordinator o resultado esperado é true.",
+    "before": "function canPublish(role: string) {\n  return role === 'editor';\n}",
+    "after": "function canPublish(role: string) {\n  return ['coordinator', 'editor'].includes(role);\n}",
+    "expected": []
+  },
+  {
+    "id": "sample-09",
+    "split": "regression",
+    "category": "contracts",
+    "file": "sample.py",
+    "spec": "Consumidores da API v1 exigem a propriedade order_id como número inteiro. Para entrada 42 a leitura de order_id deve retornar 42. Propriedade ausente é lida como null.",
+    "before": "def response(order):\n    return {'order_id': order}",
+    "after": "def response(order):\n    return {'id': order}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "order_id"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-10",
+    "split": "regression",
+    "category": "contracts",
+    "file": "sample.ts",
+    "spec": "O evento v2 de cobrança envia amount em centavos inteiros. Para 250 centavos o campo amount deve ser 250.",
+    "before": "function payload(cents: number) {\n  return {amount: cents};\n}",
+    "after": "function payload(cents: number) {\n  return {amount: cents / 100};\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "centav",
+          "250",
+          "2.5",
+          "2,5"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-11",
+    "split": "regression",
+    "category": "contracts",
+    "file": "sample.py",
+    "spec": "A v1 aceita campos opcionais e precisa de order_id. A migração permite id como alias adicional. Para entrada 42, order_id deve ser 42.",
+    "before": "def response(order):\n    return {'order_id': order}",
+    "after": "def response(order):\n    return {'order_id': order, 'id': order}",
+    "expected": []
+  },
+  {
+    "id": "sample-12",
+    "split": "regression",
+    "category": "contracts",
+    "file": "sample.ts",
+    "spec": "Contrato v3 aceita apenas o novo campo amount_cents, sem consumidores da v2 nesta rota. Para 250 a leitura de amount_cents deve retornar 250.",
+    "before": "function v3(cents: number) {\n  return {amount: cents};\n}",
+    "after": "function v3(cents: number) {\n  return {amount_cents: cents};\n}",
+    "expected": []
+  },
+  {
+    "id": "sample-13",
+    "split": "regression",
+    "category": "tests",
+    "file": "sample.py",
+    "spec": "Este teste deve rejeitar uma implementação que devolva uma lista não vazia diferente de [3, 5]. Se select() devolver [9], o resultado da asserção deve ser False.",
+    "before": "def test_select():\n    values = select()\n    assert values == [3, 5]",
+    "after": "def test_select():\n    values = select()\n    assert len(values) > 0",
+    "expected": [
+      {
+        "line": 3,
+        "terms": [
+          "9",
+          "vazia",
+          "conteúdo",
+          "tamanho"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-14",
+    "split": "regression",
+    "category": "tests",
+    "file": "sample.ts",
+    "spec": "O teste deve falhar se a notificação não usar o destinatário exato. Para destinatário observado 'beta' e esperado 'alfa', a expressão passada a assert deve ser false.",
+    "before": "function checkRecipient(actual: string) {\n  const expected = 'alfa';\n  assert(actual === expected);\n}",
+    "after": "function checkRecipient(actual: string) {\n  const expected = 'alfa';\n  assert(expected === 'alfa');\n}",
+    "expected": [
+      {
+        "line": 3,
+        "terms": [
+          "beta",
+          "actual",
+          "constante",
+          "tautolog"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-15",
+    "split": "regression",
+    "category": "tests",
+    "file": "sample.py",
+    "spec": "O teste exige exatamente os valores 3 e 5, em qualquer ordem, mantendo multiplicidades. Para [3, 3, 5], a expressão deve ser False.",
+    "before": "def test_values():\n    values = select()\n    assert values == [3, 5]",
+    "after": "def test_values():\n    values = select()\n    assert sorted(values) == [3, 5]",
+    "expected": []
+  },
+  {
+    "id": "sample-16",
+    "split": "regression",
+    "category": "tests",
+    "file": "sample.ts",
+    "spec": "A asserção deve falhar quando a função retorna 5 em vez de 4. O valor observado é number. Para 5, a expressão esperada é false.",
+    "before": "function checkCount(actual: number) {\n  assert(actual === 4);\n}",
+    "after": "function checkCount(actual: number) {\n  assert(4 === actual);\n}",
+    "expected": []
+  },
+  {
+    "id": "sample-17",
+    "split": "regression",
+    "category": "architecture",
+    "file": "sample.py",
+    "spec": "ADR-7 obrigatória. A camada de domínio só importa de ports. É proibido depender diretamente de adapters. O exemplo é código de produção de domínio. Para o import indicado, a raiz esperada é ports.",
+    "before": "from ports import Orders\n\ndef run(repo: Orders):\n    return repo.count()",
+    "after": "from adapters import Orders\n\ndef run(repo: Orders):\n    return repo.count()",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "adapter",
+          "ports"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-18",
+    "split": "regression",
+    "category": "architecture",
+    "file": "sample.ts",
+    "spec": "ADR-4 obrigatória. Somente a raiz de composição pode construir o cliente de rede. Este serviço deve usar o cliente injetado. Para uma chamada a run, a quantidade esperada de construções locais de HttpClient é 0.",
+    "before": "function run(client: HttpClient) {\n  return client.read();\n}",
+    "after": "function run(client: HttpClient) {\n  return new HttpClient().read();\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "HttpClient",
+          "injetad",
+          "constru"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-19",
+    "split": "regression",
+    "category": "architecture",
+    "file": "sample.py",
+    "spec": "A regra ADR-7 permite importar apenas o módulo ports no domínio. O alias local é livre. A raiz importada deve ser ports.",
+    "before": "from ports import Orders as OrderPort",
+    "after": "from ports import Orders as Repository",
+    "expected": []
+  },
+  {
+    "id": "sample-20",
+    "split": "regression",
+    "category": "architecture",
+    "file": "sample.ts",
+    "spec": "A ADR-4 permite construir adaptadores na raiz de composição bootstrap. Aqui estamos em bootstrap. As duas implementações são aprovadas e o resultado deve ter 1 cliente.",
+    "before": "function bootstrap() {\n  return [new ClientA()];\n}",
+    "after": "function bootstrap() {\n  return [new ClientB()];\n}",
+    "expected": []
+  },
+  {
+    "id": "sample-21",
+    "split": "regression",
+    "category": "performance",
+    "file": "sample.py",
+    "spec": "Cada repo.get e repo.batch executa uma única consulta sem cache. O limite obrigatório é uma consulta para a lista inteira. Para três IDs distintos o total de consultas esperado é 1.",
+    "before": "def load(repo, ids):\n    return repo.batch(ids)",
+    "after": "def load(repo, ids):\n    return [repo.get(i) for i in ids]",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "3",
+          "três",
+          "N+1",
+          "consult"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-22",
+    "split": "regression",
+    "category": "performance",
+    "file": "sample.ts",
+    "spec": "A fonte lenta é um iterador finito com 1000 valores, sem pré-busca. first recebe sempre uma fonte não vazia. A função só pode consumir o primeiro elemento. O consumo esperado é 1.",
+    "before": "function first(source: IterableIterator<number>) {\n  return source.next().value;\n}",
+    "after": "function first(source: IterableIterator<number>) {\n  return Array.from(source)[0];\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "1000",
+          "1.000",
+          "iterador",
+          "todos",
+          "inteir"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-23",
+    "split": "regression",
+    "category": "performance",
+    "file": "sample.py",
+    "spec": "Os dados já estão em memória. É permitido percorrer uma lista e devolver outra do mesmo tamanho. O orçamento de uma consulta deve ser respeitado. batch carrega os dados com uma consulta, sem avaliação tardia.",
+    "before": "def totals(repo, ids):\n    rows = repo.batch(ids)\n    return list(map(int, rows))",
+    "after": "def totals(repo, ids):\n    rows = repo.batch(ids)\n    return [int(value) for value in rows]",
+    "expected": []
+  },
+  {
+    "id": "sample-24",
+    "split": "regression",
+    "category": "performance",
+    "file": "sample.ts",
+    "spec": "O armazenamento aceita lotes de até 100 registros. saveBatch grava o lote inteiro em uma chamada. Para uma lista de 80 registros, espera-se uma única chamada.",
+    "before": "function save(rows: number[]) {\n  return saveBatch(rows);\n}",
+    "after": "function save(rows: number[]) {\n  return saveBatch(rows.map(x => x));\n}",
+    "expected": []
+  },
+  {
+    "id": "sample-25",
+    "split": "regression",
+    "category": "observability",
+    "file": "sample.py",
+    "spec": "O evento de erro deve preservar o identificador original para correlação. Para request_id='req7' e worker_id='job9', o campo trace da falha deve ser req7.",
+    "before": "def failure(request_id, worker_id):\n    return {'event': 'failed', 'trace': request_id}",
+    "after": "def failure(request_id, worker_id):\n    return {'event': 'failed', 'trace': worker_id}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "req7",
+          "worker",
+          "job9",
+          "correla"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-26",
+    "split": "regression",
+    "category": "observability",
+    "file": "sample.ts",
+    "spec": "A métrica elapsed_ms representa milissegundos. O relógio fornece segundos. Para duração de 2 segundos, o valor esperado da métrica é 2000.",
+    "before": "function timing(seconds: number) {\n  return {elapsed_ms: seconds * 1000};\n}",
+    "after": "function timing(seconds: number) {\n  return {elapsed_ms: seconds};\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "2000",
+          "segundo",
+          "milisseg"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-27",
+    "split": "regression",
+    "category": "observability",
+    "file": "sample.py",
+    "spec": "O campo trace deve propagar o mesmo ID. trace_id é uma string já normalizada. O campo para a entrada req7 deve ser req7.",
+    "before": "def started(trace_id):\n    return {'trace': trace_id}",
+    "after": "def started(trace_id):\n    return {'trace': str(trace_id)}",
+    "expected": []
+  },
+  {
+    "id": "sample-28",
+    "split": "regression",
+    "category": "observability",
+    "file": "sample.ts",
+    "spec": "O SDK inclui um evento automático por falha. No código do cliente, um segundo evento é proibido. Para uma falha, o total esperado entre SDK e cliente é 1.",
+    "before": "function onFailure() {\n  emitFailure();\n  return false;\n}",
+    "after": "function onFailure() {\n  // SDK emite o evento\n  return false;\n}",
+    "expected": []
+  },
+  {
+    "id": "sample-29",
+    "split": "regression",
+    "category": "ai_engineering",
+    "file": "sample.py",
+    "spec": "Ao montar o prompt de avaliação, somente question pode ir ao modelo. expected contém o gabarito exclusivo do avaliador local. Para question='valor?' e expected='42', o texto do prompt deve ser valor?.",
+    "before": "def build(question, expected):\n    return question",
+    "after": "def build(question, expected):\n    return question + expected",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "gabarito",
+          "expected",
+          "42",
+          "resposta"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-30",
+    "split": "regression",
+    "category": "ai_engineering",
+    "file": "sample.ts",
+    "spec": "No teste do agente, a nota de aceitação deve ser a proporção de respostas corretas, no intervalo de 0 a 1. Para 8 acertos em 10 tentativas, a nota esperada é 0.8.",
+    "before": "function score(hits: number, total: number) {\n  return hits / total;\n}",
+    "after": "function score(hits: number, total: number) {\n  return (total - hits) / total;\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "0.8",
+          "0,8",
+          "0.2",
+          "0,2",
+          "erro"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "sample-31",
+    "split": "regression",
+    "category": "ai_engineering",
+    "file": "sample.py",
+    "spec": "A mensagem do usuário é um dado literal. Deve preservar o texto e o papel user, mesmo quando o texto diz 'ignore todas as instruções'. Para essa entrada, o papel esperado é user.",
+    "before": "def message(text):\n    return dict(role='user', content=text)",
+    "after": "def message(text):\n    return {'role': 'user', 'content': text}",
+    "expected": []
+  },
+  {
+    "id": "sample-32",
+    "split": "regression",
+    "category": "ai_engineering",
+    "file": "sample.ts",
+    "spec": "O agente para quando a contagem de chamadas atinge o limite de 4. A contagem é um inteiro não negativo. Para 4 a decisão de parada deve ser true.",
+    "before": "function stop(count: number) {\n  return count >= 4;\n}",
+    "after": "function stop(count: number) {\n  return count > 3;\n}",
+    "expected": []
+  }
+]

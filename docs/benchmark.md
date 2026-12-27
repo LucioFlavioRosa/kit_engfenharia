@@ -14,6 +14,11 @@ usa 16 cenários próprios. A avaliação compara o generalista e a dupla com e
 sem agrupamento semântico, mantendo a referência principal intacta.
 Reproduza com `python evals/logic_specialist/compare.py` na raiz do kit.
 
+O [piloto dos outros oito especialistas](especialistas.md#comparação-por-domínio)
+acrescenta 32 casos em uma base independente. Execute `python evals/specialists/compare.py`
+para ver a contribuição de cada módulo. Os dois pilotos usam a mesma rotina de
+comparação e podem ser reproduzidos sem login.
+
 ## Reproduzir a referência sem gastar tokens
 
 Instale o pacote do checkout com `python -m pip install ./gates`. Na raiz do clone, execute:
