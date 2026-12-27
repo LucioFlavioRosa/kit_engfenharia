@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +21,15 @@ class CLI:
     timeout: int
     usage: dict = field(default_factory=dict, init=False)
     observed_model: str | None = field(default=None, init=False)
+
+    def _environment(self) -> dict[str, str]:
+        """Retira credenciais de publicação e do outro revisor antes de iniciar o CLI."""
+        omit = {"GH_TOKEN", "GITHUB_TOKEN", "AZURE_DEVOPS_EXT_PAT"}
+        if self.provider == "claude":
+            omit.update({"OPENAI_API_KEY", "CODEX_API_KEY"})
+        else:
+            omit.update({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"})
+        return {k: v for k, v in os.environ.items() if k.upper() not in omit}
 
     def _command(self, directory: Path, schema: dict) -> list[str]:
         model = ["--model", self.model] if self.model else []
@@ -128,7 +138,11 @@ class CLI:
                 capture_output=True,
                 encoding="utf-8",
                 cwd=directory,
+                env=self._environment(),
                 timeout=self.timeout,
                 check=True,
             )
-            return self._read(directory, result.stdout)
+            try:
+                return self._read(directory, result.stdout)
+            except RecursionError as exc:
+                raise ValueError("Resposta do provedor excede o limite de aninhamento.") from exc
