@@ -114,6 +114,30 @@ def issue_groups(row):
     return grouped
 
 
+def _review_modules(rows, rates):
+    """Atribui apenas a chamada de geração ao módulo, sem repetir custos do Judge."""
+    states, calls, issues = defaultdict(Counter), defaultdict(list), defaultdict(list)
+    for row in rows:
+        for key, entry in row.get("reviewers", {}).items():
+            states[key][entry["status"]] += 1
+        for item in row["issues"]:
+            if "reviewer_id" in item:
+                issues[item["reviewer_id"]].append(item)
+        for call in row["calls"]:
+            if "reviewer_id" in call:
+                calls[call["reviewer_id"]].append(call)
+    return {
+        key: {
+            **{s: counts[s] for s in (*STATES, "not_run")},
+            "candidates": len(issues[key]),
+            "confirmed": sum(i["decision"] == "confirmed" for i in issues[key]),
+            "duplicates": sum(i["route"] == "duplicate" for i in issues[key]),
+            **usage(calls[key], rates),
+        }
+        for key, counts in states.items()
+    }
+
+
 def _groups(rows):
     groups = defaultdict(lambda: defaultdict(list))
     by_role = defaultdict(list)
@@ -133,6 +157,8 @@ def _groups(rows):
         )
         if "semantic_mode" in row:
             keys["version"] += f"/{row['semantic_mode']}/{row['prompts']['semantic'][:12]}"
+        for module, entry in sorted(row.get("reviewers", {}).items()):
+            keys["version"] += f"/{module}/{entry['version'][:12]}"
         for name, key in keys.items():
             groups[name][key].append((row, row["issues"]))
         for name, by_key in issue_groups(row).items():
@@ -153,5 +179,6 @@ def summarize(rows, rates):
         k: {**usage(calls, rates), "median_ms": median(c["ms"] for c in calls)}
         for k, calls in by_role.items()
     }
+    result["review_modules"] = _review_modules(rows, rates)
     result["suggestions"] = suggestions(result.get("category", {}))
     return result

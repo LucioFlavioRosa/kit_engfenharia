@@ -62,6 +62,16 @@ def markdown(summary, days):
     ):
         for name, v in sorted(summary.get(field, {}).items()):
             lines.append(table_row(f"{label} · {name}", v))
+    if summary.get("review_modules"):
+        lines.extend([
+            "", "## Módulos de revisão", "",
+            "Achados de revisões concluídas. O consumo inclui apenas a geração de candidatos.",
+            "", "| Módulo | Concluído | Incompleto | Dispensado | Não iniciado | Chamadas | Candidatos | Confirmados | Cópias |",
+            "|" + "---|" * 9,
+        ])
+        for name, stats in sorted(summary["review_modules"].items()):
+            fields = ("completed", "incomplete", "skipped", "not_run", "calls", "candidates", "confirmed", "duplicates")
+            lines.append("| " + name + " | " + " | ".join(str(stats[k]) for k in fields) + " |")
     if summary["roles"]:
         lines.extend(
             [

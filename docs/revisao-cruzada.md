@@ -34,6 +34,10 @@ A partir da candidata `1.1.0rc1`, a chave opcional `semantic_dedup` aceita `off`
 (padrão), `observe` e `apply`. Veja [quando comparar paráfrases e como medir o custo](deduplicacao-semantica.md).
 Em versões anteriores, omita a chave.
 
+A candidata `1.2.0rc1` usa o [registro de revisores](revisores.md). Consulte
+`python -m quality_gates.reviewers` para ver o catálogo local. O único módulo
+instalado nesta etapa é `general`. A chave `specialists` pode ser omitida.
+
 ## Executar
 
 Na raiz do projeto, depois de fazer commit das alterações, use uma pasta nova e um arquivo
@@ -97,6 +101,8 @@ A seção `cross_review` contém a política aplicada, os candidatos originais e
 de tokens por chamada quando disponível. Valor nulo significa informação indisponível.
 `counts` resume os candidatos, as dispensas e os resultados. Cada ocorrência tem ID próprio.
 A decisão `skipped` com rota `duplicate` aponta para o ID mantido em `duplicate_of`.
+A lista `reviewers` informa os módulos executados ou dispensados, as versões e a
+origem de cada ocorrência. Veja [como ler os estados](revisores.md#como-auditar).
 A versão da política fica em `filter_version`. Não há benchmark nesse fluxo.
 
 | Status | Saída do comando | Interpretação |

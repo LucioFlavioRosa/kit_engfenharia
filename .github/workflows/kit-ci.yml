@@ -75,6 +75,7 @@ jobs:
           quality-benchmark --help
           python -m quality_gates.logic_review --help
           python -m quality_gates.cross_review --help
+          python -m quality_gates.reviewers
 
   workflows:
     runs-on: ubuntu-latest
