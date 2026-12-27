@@ -1,0 +1,14 @@
+description: Paráfrases e problemas parecidos com correções distintas
+prompts:
+  - "{{batch}}"
+providers:
+  - file://provider.py
+defaultTest:
+  assert:
+    - type: javascript
+      value: JSON.parse(output).merged.join(',') === context.vars.expected
+tests:
+  - vars: {batch: alpha, expected: "p01,p04"}
+  - vars: {batch: beta, expected: "p06,p07"}
+  - vars: {batch: gamma, expected: "p09,p12"}
+  - vars: {batch: delta, expected: "p14,p16"}

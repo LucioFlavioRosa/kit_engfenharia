@@ -11,7 +11,7 @@ import tomllib
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from . import VERSION, history
+from . import VERSION, history, semantic_dedup
 from .ai_review import AIReview, Finding, read_ai_review
 from .common import CONFIG_FILE, SetupError
 from .logic_review import (
@@ -53,10 +53,13 @@ class Policy:
     claude_model: str | None = None
     codex_model: str | None = None
     judge: bool = True
+    semantic_dedup: str = "off"
 
     def __post_init__(self) -> None:
         if type(self.timeout) is not int or not 1 <= self.timeout <= 1800 or type(self.judge) is not bool:
             raise ValueError("Política inválida.")
+        if self.semantic_dedup not in semantic_dedup.MODES:
+            raise ValueError("semantic_dedup deve ser off, observe ou apply.")
         for value in (self.claude_model, self.codex_model):
             if value is not None and (
                 not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]*", value)
@@ -162,6 +165,14 @@ def _routes(original: AIReview, rows: list[dict], gates: list, disputes: tuple[s
     return routes
 
 
+def _assess(item: Finding, route: str, judge: Tracked | None, context: dict, has_spec: bool) -> dict:
+    if route in ("judge", "disputed") and judge is not None:
+        judge.finding_id = item.finding_id
+        return asdict(_judge(judge, context, item, has_spec))
+    reason = "disabled" if route in ("judge", "disputed") else route
+    return {"finding_id": item.finding_id, "decision": "skipped", "reason": reason}
+
+
 def _evaluate(
     audit: dict,
     context: dict,
@@ -171,32 +182,55 @@ def _evaluate(
     disputes: tuple[str, ...],
     judge_client: CLI | None,
     has_spec: bool,
+    diff: str,
 ) -> AIReview:
     judge = Tracked(judge_client, audit["calls"], "judge") if judge_client else None
-    confirmed = []
     rows = answer["findings"]
     repeated = duplicates(original, rows)
     routes = _routes(original, rows, gates, disputes, repeated)
     audit["filter_version"] = POLICY_VERSION
-    for item, row in zip(original.findings, rows, strict=True):
-        route = routes[item.finding_id]
-        if route in ("judge", "disputed") and judge is not None:
-            judge.finding_id = item.finding_id
-            vote = _judge(judge, context, item, has_spec)
-            entry = asdict(vote)
-            if vote.decision == "confirmed":
-                confirmed.append(replace(item, decision="confirmed", introduced_by_change=True))
-        else:
-            reason = "disabled" if route in ("judge", "disputed") else route
-            entry = {"finding_id": item.finding_id, "decision": "skipped", "reason": reason}
+    proposals = {}
+    if "semantic_dedup" in audit:
+        audit["filter_version"] = semantic_dedup.VERSION
+        compare = Tracked(judge_client, audit["calls"], "semantic") if judge_client else None
+        proposals = semantic_dedup.plan(audit, original, routes, diff, context["spec"] if has_spec else "", compare)
+    confirmed = set()
+    # Avalia o representante primeiro. Nunca dispensa um relato por hipótese descartada.
+    ordered = sorted(enumerate(original.findings), key=lambda pair: pair[1].finding_id in proposals)
+    for index, item in ordered:
+        key = item.finding_id
+        route = routes[key]
+        if proposals.get(key) in confirmed:
+            route = "duplicate"
+            repeated[key] = proposals[key]
+            audit["semantic_dedup"]["applied"][key] = proposals[key]
+        entry = _assess(item, route, judge, context, has_spec)
         entry["route"] = route
+        if entry["decision"] == "confirmed":
+            confirmed.add(key)
         if route == "duplicate":
-            entry["duplicate_of"] = repeated[item.finding_id]
+            entry["duplicate_of"] = repeated[key]
+            if key in proposals:
+                entry["reason"] = "semantic_duplicate"
         if route == "gate":
-            entry["gate_rule"] = sanitize(row["gate_rule"])
+            entry["gate_rule"] = sanitize(rows[index]["gate_rule"])
         audit["decisions"].append(entry)
         audit["counts"][entry["decision"]] += 1
-    return AIReview(findings=tuple(confirmed))
+    return _finish(audit, original, repeated, confirmed, proposals)
+
+
+def _finish(audit: dict, original: AIReview, repeated: dict, confirmed: set, proposals: dict) -> AIReview:
+    """Restaura a ordem original e vincula as cópias exatas diretamente ao representante."""
+    if proposals:
+        order = {f.finding_id: i for i, f in enumerate(original.findings)}
+        audit["decisions"].sort(key=lambda d: order[d["finding_id"]])
+        for entry in audit["decisions"]:
+            if entry.get("duplicate_of") in repeated:
+                entry["duplicate_of"] = repeated[entry["duplicate_of"]]
+    return AIReview(findings=tuple(
+        replace(item, decision="confirmed", introduced_by_change=True)
+        for item in original.findings if item.finding_id in confirmed
+    ))
 
 
 def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple[str, ...]) -> None:
@@ -213,7 +247,8 @@ def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple
 def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_client: CLI | None,
                 *, gates: list[dict], disputes: tuple[str, ...] = ()) -> AIReview:
     """Executa a mesma revisão nos commits reais e nos cenários do benchmark."""
-    added = _added_lines(sanitize(diff))
+    clean_diff = sanitize(diff)
+    added = _added_lines(clean_diff)
     if not added:
         raise ValueError("Sem linhas adicionadas.")
     context = change_context(diff, spec)
@@ -225,7 +260,7 @@ def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_c
     audit["unmatched_disputes"] = [sanitize(loc) for loc in disputes if loc not in seen]
     audit["original"] = original.to_dict()
     audit["counts"]["candidates"] = len(original.findings)
-    return _evaluate(audit, context, original, answer, gates, disputes, judge_client, bool(spec.strip()))
+    return _evaluate(audit, context, original, answer, gates, disputes, judge_client, bool(spec.strip()), clean_diff)
 
 
 def _load(path: Path, output: Path, author: str, risk: str, disputes: tuple[str, ...]) -> dict:
@@ -269,6 +304,11 @@ def run(
         "decisions": [],
         "counts": dict.fromkeys(("candidates", "confirmed", "rejected", "skipped", "inconclusive"), 0),
     }
+    if policy.semantic_dedup != "off":
+        audit["semantic_dedup"] = {
+            "mode": policy.semantic_dedup, "prompt": semantic_dedup.PROMPT_ID, "status": "not_run",
+            "pairs": [], "proposed": {}, "applied": {},
+        }
     started = time.monotonic()
     data["cross_review"] = audit
     if risk == "light" or (risk == "normal" and not grave and not disputes):

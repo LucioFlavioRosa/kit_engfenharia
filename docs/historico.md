@@ -55,6 +55,16 @@ cruzada. O JSON fica disponível para inspeção e não entra no banco, nem por 
   Compare tarefas semelhantes e considere o autor da alteração. A utilidade entre
   respondentes não mede defeitos ignorados. Use o benchmark para medir recall.
 
+## Agrupamento de achados
+
+Na candidata `1.1.0rc1`, a [deduplicação semântica](deduplicacao-semantica.md) ativa
+acrescenta o modo e o identificador do prompt de comparação à versão do relatório.
+O JSON inclui `semantic_proposed` e `semantic_applied` por grupo e no total.
+Esses campos contam cópias propostas e dispensadas em revisões concluídas.
+Excluem as duplicatas exatas. Registros antigos contribuem com zero. Em `roles`,
+as chamadas `semantic` mostram o consumo da comparação. Os textos e as
+justificativas ficam fora do histórico.
+
 ## Custo opcional
 
 Sem tarifas, acompanhe tokens, chamadas e latência. Para estimar USD informe

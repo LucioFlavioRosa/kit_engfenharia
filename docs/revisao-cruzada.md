@@ -30,6 +30,10 @@ O tempo limite por chamada vai de 1 a 1800 segundos. Com `judge = false` o kit g
 candidatos e registra a dispensa do avaliador. Sem a tabela a skill segue o processo anterior.
 O comando manual aplica os padrões acima mesmo sem a tabela.
 
+A partir da candidata `1.1.0rc1`, a chave opcional `semantic_dedup` aceita `off`
+(padrão), `observe` e `apply`. Veja [quando comparar paráfrases e como medir o custo](deduplicacao-semantica.md).
+Em versões anteriores, omita a chave.
+
 ## Executar
 
 Na raiz do projeto, depois de fazer commit das alterações, use uma pasta nova e um arquivo
@@ -67,14 +71,18 @@ sem linhas adicionadas exigem outra verificação. Use nomes de saída novos.
    Posições sem candidato ficam em `unmatched_disputes` para revisão humana.
 2. O kit agrupa ocorrências com mesmo arquivo, linha, categoria e evidência, ignorando
    apenas espaços nas extremidades do texto. A comparação precede o mascaramento de dados.
-   Mantém a maior gravidade e, em empate, a primeira ocorrência. Paráfrases, categorias
-   distintas e diferenças internas permanecem separadas.
+   Mantém a maior gravidade e, em empate, a primeira ocorrência. Nesse filtro exato, paráfrases,
+   categorias distintas e diferenças internas permanecem separadas.
 3. Críticos e categorias de segurança e contrato seguem para o Judge mesmo com indicação
    de gate. Nos demais casos, a dispensa por gate exige coincidência de arquivo, linha e
    regra. Achados baixos e sugestões ou convenções médias também dispensam o Judge.
    Se uma ocorrência requer avaliação, o grupo inteiro recebe um único parecer.
    Com o Judge desativado, a seleção fica registrada e nenhum parecer é solicitado.
-4. Uma confirmação com resultado diferente do esperado dispara uma simulação adicional
+4. Com o [comparador semântico](deduplicacao-semantica.md) habilitado, o CLI do
+   Judge pode receber uma consulta adicional em lote sobre candidatos elegíveis.
+   Em `observe` os pareceres continuam individuais. Em `apply` um parecer confirmado
+   pode dispensar as paráfrases do mesmo grupo.
+5. Uma confirmação com resultado diferente do esperado dispara uma simulação adicional
    sem a hipótese. Divergência nessa etapa gera decisão inconclusiva. Para resultados JSON
    válidos sem chaves repetidas, o kit ignora formatação e ordem de chaves de objetos.
    Preserva a ordem de listas, espaços em strings, tipos e grafia numérica. Outros textos

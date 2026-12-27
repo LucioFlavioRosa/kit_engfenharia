@@ -5,6 +5,10 @@ O benchmark usa o mesmo revisor, a mesma triagem seletiva e o mesmo avaliador da
 Nenhum PR de projeto consumidor dispara a avaliação. A suíte do kit testa a leitura
 dos dados gravados sem abrir sessões de IA.
 
+A referência principal mantém o filtro exato. A partir de `1.1.0rc1`, os
+[pares para deduplicação semântica](deduplicacao-semantica.md#reproduzir-a-validação)
+têm avaliação separada. Seus acertos ficam fora do cálculo de detecção de defeitos.
+
 ## Reproduzir a referência sem gastar tokens
 
 Instale o pacote do checkout com `python -m pip install ./gates`. Na raiz do clone, execute:

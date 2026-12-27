@@ -1,5 +1,13 @@
 # O que foi testado e o que não foi
 
+## Deduplicação da candidata 1.1.0rc1
+
+O [piloto sintético](deduplicacao-semantica.md#reproduzir-a-validação) avaliou
+16 pares com o Codex autenticado. Os testes locais simulam os dois sentidos de
+revisão, os modos de operação, falhas, preservação de evidências e métricas.
+A qualidade em projetos reais e a comparação autenticada com Claude ainda
+precisam de validação.
+
 ## Estabilização da candidata 1.0.0rc1
 
 A [auditoria da etapa 9](auditoria-ureview.md) registra os commits de dois consumidores,

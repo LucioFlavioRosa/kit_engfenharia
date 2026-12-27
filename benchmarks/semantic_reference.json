@@ -1,0 +1,249 @@
+{
+  "kit": "1.1.0rc1",
+  "cli": "codex-cli 0.180.0-alpha.5.1",
+  "promptfoo": "0.128.0",
+  "prompt": "c589e647478059d8c9ba5b7fe60a08cb564fde77ce94117877016a29d1079543",
+  "dataset_sha256": "a450ca15b147a638de1e11c10ab1239b9b3e86e8a317abdaccfef392d4cb304c",
+  "batches": {
+    "alpha": {
+      "merged": [
+        "p01",
+        "p04"
+      ],
+      "pairs": [
+        {
+          "ids": [
+            "p01-a",
+            "p01-b"
+          ],
+          "cause": "same",
+          "impact": "same",
+          "fix": "same",
+          "reason": "Ambos atribuem a cobrança duplicada na repetição do mesmo pedido à ausência da chave de idempotência na cobrança. Passar a chave ao provedor resolve ambos."
+        },
+        {
+          "ids": [
+            "p02-a",
+            "p02-b"
+          ],
+          "cause": "different",
+          "impact": "different",
+          "fix": "different",
+          "reason": "A ausência de idempotência afeta operações distintas, com débito duplicado em um relato e envio duplicado de e-mail no outro. Cada operação exige sua própria correção."
+        },
+        {
+          "ids": [
+            "p03-a",
+            "p03-b"
+          ],
+          "cause": "different",
+          "impact": "different",
+          "fix": "different",
+          "reason": "Um relato descreve erro de escala da alíquota e o outro descreve frações de centavo. Converter a taxa e arredondar o valor monetário são correções independentes."
+        },
+        {
+          "ids": [
+            "p04-a",
+            "p04-b"
+          ],
+          "cause": "same",
+          "impact": "same",
+          "fix": "same",
+          "reason": "Ambos descrevem a exclusão do pedido exatamente no limite do frete grátis pela comparação estrita. Tornar a comparação inclusiva resolve ambos."
+        }
+      ],
+      "call": {
+        "provider": "codex",
+        "role": "semantic",
+        "model": null,
+        "status": "completed",
+        "duration_ms": 9609,
+        "tokens": {
+          "input_tokens": 9888,
+          "output_tokens": 232,
+          "cached_input_tokens": 0
+        }
+      }
+    },
+    "beta": {
+      "merged": [
+        "p06",
+        "p07"
+      ],
+      "pairs": [
+        {
+          "ids": [
+            "p05-a",
+            "p05-b"
+          ],
+          "cause": "different",
+          "impact": "different",
+          "fix": "different",
+          "reason": "Um relato trata do acesso a uma lista vazia e da interrupção do processamento. O outro trata da seleção incorreta entre vários registros. Validar a ausência de itens e alterar o critério de seleção são correções distintas."
+        },
+        {
+          "ids": [
+            "p06-a",
+            "p06-b"
+          ],
+          "cause": "same",
+          "impact": "same",
+          "fix": "same",
+          "reason": "Ambos descrevem a falha ao acessar o primeiro elemento quando a consulta não retorna registros. A mesma verificação de lista vazia resolve os dois."
+        },
+        {
+          "ids": [
+            "p07-a",
+            "p07-b"
+          ],
+          "cause": "same",
+          "impact": "same",
+          "fix": "same",
+          "reason": "Ambos descrevem a substituição indevida de zero válido pelo padrão devido ao teste de valor lógico. Verificar explicitamente a ausência do valor resolve os dois."
+        },
+        {
+          "ids": [
+            "p08-a",
+            "p08-b"
+          ],
+          "cause": "different",
+          "impact": "different",
+          "fix": "different",
+          "reason": "Um relato descreve o descarte de zero válido pelo operador lógico. O outro descreve a aceitação de números negativos por falta de validação de faixa. Cada comportamento exige uma correção distinta."
+        }
+      ],
+      "call": {
+        "provider": "codex",
+        "role": "semantic",
+        "model": null,
+        "status": "completed",
+        "duration_ms": 8678,
+        "tokens": {
+          "input_tokens": 9844,
+          "output_tokens": 263,
+          "cached_input_tokens": 0
+        }
+      }
+    },
+    "gamma": {
+      "merged": [
+        "p09",
+        "p12"
+      ],
+      "pairs": [
+        {
+          "ids": [
+            "p09-a",
+            "p09-b"
+          ],
+          "cause": "same",
+          "impact": "same",
+          "fix": "same",
+          "reason": "Ambos atribuem o deslocamento do dia à extração da data em UTC e indicam a mesma conversão prévia para o fuso de São Paulo."
+        },
+        {
+          "ids": [
+            "p10-a",
+            "p10-b"
+          ],
+          "cause": "different",
+          "impact": "different",
+          "fix": "different",
+          "reason": "Um relato trata da exclusão do instante inicial e o outro da exclusão do final. Cada limite exige alterar uma comparação distinta."
+        },
+        {
+          "ids": [
+            "p11-a",
+            "p11-b"
+          ],
+          "cause": "uncertain",
+          "impact": "uncertain",
+          "fix": "uncertain",
+          "reason": "O primeiro relato não especifica o mecanismo, o efeito nem a correção, impedindo confirmar ou distinguir a perda do último item descrita no segundo."
+        },
+        {
+          "ids": [
+            "p12-a",
+            "p12-b"
+          ],
+          "cause": "same",
+          "impact": "same",
+          "fix": "same",
+          "reason": "Ambos descrevem o mesmo índice inicial incorreto, a omissão do antepenúltimo registro e a correção do início do corte para -3."
+        }
+      ],
+      "call": {
+        "provider": "codex",
+        "role": "semantic",
+        "model": null,
+        "status": "completed",
+        "duration_ms": 7999,
+        "tokens": {
+          "input_tokens": 9870,
+          "output_tokens": 216,
+          "cached_input_tokens": 0
+        }
+      }
+    },
+    "delta": {
+      "merged": [
+        "p14",
+        "p16"
+      ],
+      "pairs": [
+        {
+          "ids": [
+            "p13-a",
+            "p13-b"
+          ],
+          "cause": "different",
+          "impact": "different",
+          "fix": "different",
+          "reason": "A ausência do destinatário e a ausência do recibo afetam casos distintos de envio e exigem validações independentes."
+        },
+        {
+          "ids": [
+            "p14-a",
+            "p14-b"
+          ],
+          "cause": "same",
+          "impact": "same",
+          "fix": "same",
+          "reason": "Ambos atribuem à ordenação alfabética a perda da sequência original das tags. Uma deduplicação que preserve a primeira ocorrência resolve ambos."
+        },
+        {
+          "ids": [
+            "p15-a",
+            "p15-b"
+          ],
+          "cause": "different",
+          "impact": "different",
+          "fix": "different",
+          "reason": "Um relato aponta exceção indevida para entrada vazia e o outro aponta diagnóstico incompleto para texto malformado. Cada caso exige tratamento próprio."
+        },
+        {
+          "ids": [
+            "p16-a",
+            "p16-b"
+          ],
+          "cause": "same",
+          "impact": "same",
+          "fix": "same",
+          "reason": "Ambos descrevem divisão por zero ao calcular a média de uma coleção vazia. Retornar zero antes da divisão resolve os dois relatos."
+        }
+      ],
+      "call": {
+        "provider": "codex",
+        "role": "semantic",
+        "model": null,
+        "status": "completed",
+        "duration_ms": 8014,
+        "tokens": {
+          "input_tokens": 9879,
+          "output_tokens": 223,
+          "cached_input_tokens": 0
+        }
+      }
+    }
+  }
+}

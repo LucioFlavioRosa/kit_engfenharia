@@ -1,0 +1,98 @@
+[
+  {
+    "id": "p01", "batch": "alpha", "same": true,
+    "code": "charge(order_id, total)",
+    "a": "Reenviar o mesmo pedido volta a debitar o cliente porque a cobrança ignora a chave de idempotência.",
+    "b": "O retry da requisição cobra duas vezes a mesma compra. Falta passar o identificador idempotente ao provedor."
+  },
+  {
+    "id": "p02", "batch": "alpha", "same": false,
+    "code": "charge(order); notify(order)",
+    "a": "Ao repetir o pedido o cartão é debitado novamente. Falta idempotência na cobrança.",
+    "b": "Em uma repetição, o cliente recebe o e-mail duas vezes. O envio precisa de uma chave única."
+  },
+  {
+    "id": "p03", "batch": "alpha", "same": false,
+    "code": "return price * rate",
+    "a": "O preço fica errado para uma alíquota expressa como 10 em vez de 0,10. É preciso converter a taxa.",
+    "b": "O preço final pode ficar com frações de centavo por falta do arredondamento monetário."
+  },
+  {
+    "id": "p04", "batch": "alpha", "same": true,
+    "code": "return total > 100",
+    "a": "A compra de exatamente 100 perdeu o frete grátis. O limite é inclusivo.",
+    "b": "A condição estrita exclui indevidamente o pedido no piso de cem reais da isenção de entrega."
+  },
+  {
+    "id": "p05", "batch": "beta", "same": false,
+    "code": "return records[0]",
+    "a": "Uma lista vazia interrompe o processamento ao acessar o primeiro item.",
+    "b": "Quando há vários registros o sistema deve pegar o último, mas seleciona o primeiro."
+  },
+  {
+    "id": "p06", "batch": "beta", "same": true,
+    "code": "return records[0]",
+    "a": "A consulta sem resultados lança IndexError na leitura da posição zero. Tratar lista vazia.",
+    "b": "Se nenhum registro for encontrado, buscar o primeiro elemento quebra a requisição. Falta verificar se há itens."
+  },
+  {
+    "id": "p07", "batch": "beta", "same": true,
+    "code": "return value or DEFAULT",
+    "a": "A configuração zero é válida e foi substituída pelo valor padrão porque o teste considera qualquer valor falso.",
+    "b": "O operador or descarta o limite 0 configurado. Só ausência deveria acionar o fallback."
+  },
+  {
+    "id": "p08", "batch": "beta", "same": false,
+    "code": "return value or DEFAULT",
+    "a": "O limite zero é descartado pelo uso de or.",
+    "b": "O limite fornecido como número negativo é aceito sem validação de faixa."
+  },
+  {
+    "id": "p09", "batch": "gamma", "same": true,
+    "code": "return created_at.date()",
+    "a": "Eventos de madrugada UTC são atribuídos ao dia seguinte em São Paulo porque falta conversão de fuso antes de extrair a data.",
+    "b": "O agrupamento diário usa diretamente o calendário UTC. Converta para o horário paulistano antes de obter o dia para evitar deslocar os eventos noturnos."
+  },
+  {
+    "id": "p10", "batch": "gamma", "same": false,
+    "code": "return start < now < end",
+    "a": "A janela exclui o instante inicial embora a abertura deva ser inclusiva.",
+    "b": "A janela exclui o instante final embora o fechamento deva ser inclusivo."
+  },
+  {
+    "id": "p11", "batch": "gamma", "same": false,
+    "code": "return map_rows(rows)",
+    "a": "Este mapeamento pode estar errado.",
+    "b": "Há risco de perder o último item porque o iterador termina uma posição antes."
+  },
+  {
+    "id": "p12", "batch": "gamma", "same": true,
+    "code": "return items[-2:]",
+    "a": "Com quatro elementos a lista de três recentes só devolve os dois últimos devido ao índice -2.",
+    "b": "O corte começa uma posição tarde demais. Trocar o início para -3 evita omitir o antepenúltimo registro."
+  },
+  {
+    "id": "p13", "batch": "delta", "same": false,
+    "code": "send(receipt, email)",
+    "a": "O envio do recibo falha quando o endereço está ausente. Valide o destinatário antes de enviar.",
+    "b": "O envio do recibo falha quando falta o documento. Valide o recibo antes de enviar."
+  },
+  {
+    "id": "p14", "batch": "delta", "same": true,
+    "code": "return sorted(set(tags))",
+    "a": "A classificação alfabética de tags perde a ordem de chegada. Remova repetições mantendo a primeira aparição.",
+    "b": "Tags distintas aparecem reordenadas pelo sorted. É necessário deduplicar preservando a sequência original."
+  },
+  {
+    "id": "p15", "batch": "delta", "same": false,
+    "code": "return parse(text)",
+    "a": "A leitura de uma string vazia deveria retornar um objeto vazio. O parser lança uma exceção.",
+    "b": "A leitura de texto malformado lança uma exceção sem a indicação da coluna inválida."
+  },
+  {
+    "id": "p16", "batch": "delta", "same": true,
+    "code": "return value / len(rows)",
+    "a": "Calcular a média de uma coleção vazia causa divisão por zero. Retorne zero quando não houver linhas.",
+    "b": "Sem registros o denominador se anula e o cálculo da média quebra. É preciso devolver 0 antes da divisão."
+  }
+]
