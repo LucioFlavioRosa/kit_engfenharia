@@ -5,9 +5,10 @@ fixar esta versão. Os projetos em `@v0` continuam na linha anterior. A migraç�
 explícita e os gates continuam sem chamadas de IA. A v1 inclui os comandos opcionais
 de revisão, comentários, histórico, benchmark e regressão.
 
-A candidata `1.2.0rc1` acrescenta o [registro de revisores](docs/revisores.md).
-O revisor geral continua como único módulo instalado e a [deduplicação semântica](docs/deduplicacao-semantica.md)
-segue desligada por padrão. Veja o [roadmap até a v2.0](docs/roadmap.md).
+A candidata `1.3.0rc1` acrescenta o [especialista opcional de lógica](docs/especialista-logica.md).
+O [registro de revisores](docs/revisores.md) mantém apenas o generalista ativo por padrão.
+A [deduplicação semântica](docs/deduplicacao-semantica.md) continua opcional.
+Veja o [roadmap até a v2.0](docs/roadmap.md).
 
 Veja a [auditoria e comparação com o uReview](docs/auditoria-ureview.md) e o
 [procedimento de adoção e reversão](docs/adocao.md#piloto-e-reversão).

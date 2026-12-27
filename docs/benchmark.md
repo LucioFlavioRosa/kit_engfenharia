@@ -9,6 +9,11 @@ A referência principal mantém o filtro exato. A partir de `1.1.0rc1`, os
 [pares para deduplicação semântica](deduplicacao-semantica.md#reproduzir-a-validação)
 têm avaliação separada. Seus acertos ficam fora do cálculo de detecção de defeitos.
 
+O [piloto do especialista de lógica](especialista-logica.md#comparação-inicial)
+usa 16 cenários próprios. A avaliação compara o generalista e a dupla com e
+sem agrupamento semântico, mantendo a referência principal intacta.
+Reproduza com `python evals/logic_specialist/compare.py` na raiz do kit.
+
 ## Reproduzir a referência sem gastar tokens
 
 Instale o pacote do checkout com `python -m pip install ./gates`. Na raiz do clone, execute:

@@ -1,8 +1,8 @@
 # Registro de revisores
 
-A candidata `1.2.0rc1` implementa a etapa 11 do [roadmap](roadmap.md). O módulo
-`general` executa a revisão atual. O catálogo desta candidata contém **somente esse
-módulo**. A etapa 12 começa pelo especialista de lógica. A seleção automática por
+O registro da etapa 11 do [roadmap](roadmap.md) mantém `general` ativo por padrão.
+A candidata `1.3.0rc1` inclui também o [especialista de lógica](especialista-logica.md),
+de ativação explícita e com especificação obrigatória. A seleção automática por
 risco, tipo de arquivo e domínio fica para a etapa 13.
 
 ## No dia a dia
@@ -36,7 +36,8 @@ specialists = []
 Não repita a tabela se ela já existir. O kit inclui `general` automaticamente.
 IDs desconhecidos, repetidos ou reservados interrompem a leitura da configuração antes
 da primeira chamada. A lista não aceita comandos, caminhos, instruções ou código externo.
-Para voltar à candidata anterior, remova a chave `specialists` antes de trocar o pacote.
+Para experimentar lógica, use `specialists = ["logic"]`. Ao voltar à etapa 11,
+retire esse ID da lista. Para versões anteriores à etapa 11, remova a chave.
 
 ## Como o kit revisa uma mudança
 
@@ -93,7 +94,8 @@ dispensas, falhas, candidatos, confirmações, duplicatas e consumo por módulo.
 ## Como adicionar um módulo ao kit
 
 O [registro](../gates/quality_gates/reviewers/__init__.py) contém definições
-estáticas distribuídas no wheel. O [generalista](../gates/quality_gates/reviewers/general.py)
+estáticas distribuídas no wheel. O [generalista](../gates/quality_gates/reviewers/general.py),
+o [especialista de lógica](../gates/quality_gates/reviewers/logic.py)
 e os [perfis sintéticos dos testes](../gates/tests/test_reviewers.py) exemplificam
 o [contrato](../gates/quality_gates/reviewers/contract.py).
 

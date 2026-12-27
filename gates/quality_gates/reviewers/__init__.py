@@ -6,8 +6,9 @@ from dataclasses import dataclass
 
 from .contract import Reviewer, ReviewInput, ReviewResult
 from .general import GENERAL
+from .logic import LOGIC
 
-__all__ = ["GENERAL", "REGISTRY", "Registry", "ReviewInput", "ReviewResult", "Reviewer"]
+__all__ = ["GENERAL", "LOGIC", "REGISTRY", "Registry", "ReviewInput", "ReviewResult", "Reviewer"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -48,4 +49,4 @@ class Registry:
         ]
 
 
-REGISTRY = Registry()
+REGISTRY = Registry(specialists=(LOGIC,))

@@ -1,0 +1,26 @@
+description: Contribuição do revisor de lógica em cenários sintéticos
+prompts:
+  - "{{case_id}}"
+providers:
+  - file://provider.py
+defaultTest:
+  assert:
+    - type: javascript
+      value: JSON.parse(output).logic_ok === true
+tests:
+  - vars: {case_id: "rule-01"}
+  - vars: {case_id: "rule-02"}
+  - vars: {case_id: "rule-03"}
+  - vars: {case_id: "rule-04"}
+  - vars: {case_id: "rule-05"}
+  - vars: {case_id: "rule-06"}
+  - vars: {case_id: "rule-07"}
+  - vars: {case_id: "rule-08"}
+  - vars: {case_id: "rule-09"}
+  - vars: {case_id: "rule-10"}
+  - vars: {case_id: "rule-11"}
+  - vars: {case_id: "rule-12"}
+  - vars: {case_id: "rule-13"}
+  - vars: {case_id: "rule-14"}
+  - vars: {case_id: "rule-15"}
+  - vars: {case_id: "rule-16"}

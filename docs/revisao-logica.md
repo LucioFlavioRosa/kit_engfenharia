@@ -1,5 +1,8 @@
 # Revisão de lógica em modo de observação
 
+Este guia descreve o piloto local com Ollama. Para usar o módulo opcional
+`logic` na revisão cruzada com os CLIs, consulte o [especialista de lógica](especialista-logica.md).
+
 O revisor procura erros funcionais nas linhas adicionadas ou modificadas. Para cada hipótese,
 o avaliador recebe a especificação, os trechos anterior e novo, a localização e a evidência.
 Cada consulta começa sem histórico. O avaliador não recebe a gravidade proposta, a análise geral
