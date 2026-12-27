@@ -8,9 +8,9 @@ from helpers import GATES_DIR, KIT_ROOT, make_repo, run_gates
 
 def test_reusable_workflow_points_to_this_version():
     init = (GATES_DIR / "quality_gates" / "__init__.py").read_text()
-    version = re.search(r'^VERSION = "(.+)"$', init, re.M).group(1)
+    version = re.search(r'^VERSION = "(.+)"$', init, re.MULTILINE).group(1)
     workflow = (KIT_ROOT / ".github/workflows/quality-gates.yml").read_text()
-    refs = re.findall(r"^ *- uses: LucioFlavioRosa/kit_engfenharia/gates@(\S+)$", workflow, re.M)
+    refs = re.findall(r"^ *- uses: LucioFlavioRosa/kit_engfenharia/gates@(\S+)$", workflow, re.MULTILINE)
     if re.fullmatch(r"\d+\.\d+\.\d+rc\d+", version):
         assert len(refs) == 1 and re.fullmatch("[0-9a-f]{40}", refs[0])
     else:
