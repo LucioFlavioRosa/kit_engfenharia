@@ -7,7 +7,7 @@ import tomllib
 from .common import CONFIG_FILE, Context, file_at, git
 
 POLICY_NAMES = (
-    CONFIG_FILE, "azure-pipelines.yml", "azure-pipelines.yaml", "pyproject.toml",
+    CONFIG_FILE, ".quality-kit.json", ".mcp.json", "azure-pipelines.yml", "azure-pipelines.yaml", "pyproject.toml",
     "requirements*.txt", "package.json", "package-lock.json", "npm-shrinkwrap.json",
     "pnpm-lock.yaml", "yarn.lock", "bun.lock*", "uv.lock", "poetry.lock", "Pipfile.lock",
     "biome.json*", ".dependency-cruiser*", ".importlinter", "knip.json*", "knip.config.*",
@@ -26,7 +26,7 @@ def policy_changes(ctx: Context) -> list[str]:
         old = tomllib.loads(file_at(ctx.merge_base, CONFIG_FILE) or "")
     except tomllib.TOMLDecodeError:
         old = {}
-    protected = {".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS",
+    protected = {".codex/config.toml", ".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS",
                  ".gitattributes", "metricas/referencia.json"}
     extra_patterns = []
     for config in (ctx.config, old):
