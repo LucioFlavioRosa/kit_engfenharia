@@ -140,7 +140,7 @@ def _selection(entry, audit):
 def _selection_metadata(audit, metrics):
     if "selection" in audit:
         plan = audit["selection"]
-        if plan["mode"] not in selection.MODES or _num(plan["version"]) != selection.VERSION:
+        if plan["mode"] not in selection.MODES or _num(plan["version"]) not in (1, selection.VERSION):
             raise ValueError("Política de seleção inválida.")
         metrics["selection"] = plan["mode"]
         metrics["selection_version"] = plan["version"]

@@ -111,15 +111,15 @@ def runs(case, record, client=None):
 
 
 def collect_case(case, provider, model):
-    record = {"provider": provider, "model": model, "responses": {}}
+    record = {"provider": provider, "model": model, "responses": {}, "pipeline": 2}
     runs(case, record, CLI(provider=provider, model=model, timeout=180))
     return record
 
 
-def versions(cases):
+def versions(cases, *, legacy=False):
     return {
-        **metrics.versions_for(cases, reviewers.REGISTRY.specialists),
-        "selection": selection.VERSION,
+        **metrics.versions_for(cases, reviewers.REGISTRY.specialists, legacy=legacy),
+        "selection": 1 if legacy else selection.VERSION,
     }
 
 
@@ -137,7 +137,7 @@ def collect(cases, directory, provider, model, jobs):
         path = directory / (c["id"] + ".json")
         if path.exists():
             record = read(path)
-            if (record["provider"], record["model"]) != (provider, model):
+            if (record["provider"], record["model"], record.get("pipeline")) != (provider, model, 2):
                 raise ValueError("Modelo divergente na retomada.")
             runs(c, record)
         else:
@@ -244,6 +244,7 @@ def summarize(cases, records, rates):
         for case, row in zip(cases, rows, strict=True)
     }
     return {
+        "pipeline": 1 if metrics.legacy_records(records) else 2,
         "cases": len(cases),
         "split": cases[0]["split"],
         "provider": next(iter(records.values()))["provider"],
@@ -281,7 +282,7 @@ def _records(args, parser, cases):
         if args.model or args.directory or args.save:
             parser.error("Gravação e configuração de modelo exigem --live.")
         saved = read(args.reference or DB / "v2" / (args.split + ".json"))
-        if saved["versions"] != versions(cases):
+        if saved["versions"] != versions(cases, legacy=metrics.legacy_records(saved["records"])):
             raise ValueError("Base, perfis ou regras de seleção divergentes.")
         records = saved["records"]
     return records

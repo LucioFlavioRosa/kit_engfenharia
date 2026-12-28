@@ -1,5 +1,9 @@
 # Benchmark de 100 casos e calibração por especialista
 
+As capturas originais usam a seleção e o Judge da v2.0, inclusive quando
+reproduzidas com o pacote da v2.1. Capturas novas identificam o fluxo por
+`pipeline`. Consulte a [comparação pareada da candidata 2.1.0rc1](roadmap-v2-1.md).
+
 Na primeira avaliação da candidata `2.0.0rc1`, a escolha manual confirmou
 18 dos 23 defeitos da reserva, a automática 17 e o generalista 16. A automática
 quase dobrou o consumo frente ao generalista. Mantemos o generalista como

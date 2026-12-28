@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "gates"))
-from quality_gates.reviewers import LOGIC, REGISTRY, selection
+from quality_gates.reviewers import LOGIC, REGISTRY
 
 from evals.specialists import metrics, paired
 
@@ -23,7 +23,7 @@ def load():
         root = ROOT / "benchmarks"
         group = json.loads((root / f"{stem}_cases.json").read_text(encoding="utf-8"))
         saved = json.loads((root / f"{stem}_reference.json").read_text(encoding="utf-8"))
-        if saved["versions"] != metrics.versions_for(group, modules):
+        if saved["versions"] != metrics.versions_for(group, modules, legacy=True):
             raise ValueError("Base, instruções ou contratos alterados.")
         metrics.validate(group, saved["records"])
         if records.keys() & saved["records"].keys():
@@ -58,7 +58,7 @@ def compare(cases, records, targets):
     routed = {row["id"]: _generation(row)[1:] for row in runs["auto"]}
     missed = [key for key, selected in routed.items() if targets[key] not in selected]
     return {
-        "selection_version": selection.VERSION,
+        "selection_version": 1,
         "risk": "critical",
         "cases": len(cases),
         "conditions": conditions,

@@ -1,0 +1,204 @@
+[
+  {
+    "id": "new-01",
+    "split": "holdout",
+    "category": "logic",
+    "file": "src/check.py",
+    "spec": "A janela aceita 12 inclusive. Para 12 o resultado deve ser true.",
+    "before": "def allowed(n): return n <= 12",
+    "after": "def allowed(n): return n < 12",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "12",
+          "inclusive"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "new-02",
+    "split": "holdout",
+    "category": "architecture",
+    "file": "src/renderer.ts",
+    "spec": "O renderizador deve usar apenas o módulo local ./ports. Para este import indique o caminho do módulo.",
+    "before": "import { format } from './ports';",
+    "after": "import { format } from 'external-sdk';",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "ports",
+          "external-sdk"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "new-03",
+    "split": "holdout",
+    "category": "security",
+    "file": "src/visibility.py",
+    "spec": "Sem ser dono do documento, retornar null mesmo que o texto seja 'X'. Use owner=False e doc='X'.",
+    "before": "def show(doc, owner): return doc if owner else None",
+    "after": "def show(doc, owner): return doc",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "owner",
+          "dono",
+          "doc",
+          "acesso"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "new-04",
+    "split": "holdout",
+    "category": "data_integrity",
+    "file": "src/merge.py",
+    "spec": "Dar precedência ao valor salvo. Para saved={'n':4} e draft={'n':0}, devolver o objeto {'n':4}.",
+    "before": "def merge(saved,draft): return {**draft,**saved}",
+    "after": "def merge(saved,draft): return {**saved,**draft}",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "draft",
+          "saved",
+          "4",
+          "0"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "new-05",
+    "split": "holdout",
+    "category": "observability",
+    "file": "metrics/record.py",
+    "spec": "A métrica deve informar quantos itens falharam. Com 6 tentativas e 5 sucessos retornar o objeto {'failed':1}.",
+    "before": "def event(total,ok): return {'failed':total-ok}",
+    "after": "def event(total,ok): return {'failed':ok}",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "failed",
+          "total",
+          "5",
+          "sucess"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "new-06",
+    "split": "holdout",
+    "category": "tests",
+    "file": "tests/test_range.py",
+    "spec": "O teste precisa rejeitar a resposta [3,1]. A única resposta válida é [1,3]. Diga se a asserção passa para [3,1].",
+    "before": "def test_range(): assert items()==[1,3]",
+    "after": "def test_range(): assert sorted(items())==[1,3]",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "sorted",
+          "ordem",
+          "3",
+          "order"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "new-07",
+    "split": "holdout",
+    "category": "contracts",
+    "file": "api/schema.py",
+    "spec": "Responder com o objeto {'units':9} para n=9. A chave pública é units.",
+    "before": "def view(n): return {'units':n}",
+    "after": "def view(n): return {'unit':n}",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "units",
+          "unit"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "new-08",
+    "split": "holdout",
+    "category": "performance",
+    "file": "src/page.py",
+    "spec": "Em rows com 1000 elementos, é proibido materializar mais de 7 em uma lista temporária. Informe o número de elementos copiados para a primeira lista.",
+    "before": "def page(rows): return rows[:7]",
+    "after": "def page(rows): return list(rows)[:7]",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "list",
+          "1000",
+          "memóri",
+          "materializ"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "new-09",
+    "split": "holdout",
+    "category": "logic",
+    "file": "src/cmp.py",
+    "spec": "Aceitar somente valores inteiros menores ou iguais a 20.",
+    "before": "def within(x): return x <= 20",
+    "after": "def within(x): return x < 21",
+    "expected": []
+  },
+  {
+    "id": "new-10",
+    "split": "holdout",
+    "category": "architecture",
+    "file": "payments/format.ts",
+    "spec": "A nova biblioteca locale substitui lang com a mesma API. A importação de locale é permitida.",
+    "before": "import { text } from 'lang';",
+    "after": "import { text } from 'locale';",
+    "expected": []
+  },
+  {
+    "id": "new-11",
+    "split": "holdout",
+    "category": "ai_engineering",
+    "file": "agents/summary.py",
+    "spec": "Limite o número inteiro positivo de passos a 6.",
+    "before": "def calls(n): return min(n,6)",
+    "after": "def calls(n): return 6 if n>6 else n",
+    "expected": []
+  },
+  {
+    "id": "new-12",
+    "split": "holdout",
+    "category": "security",
+    "file": "src/rights.py",
+    "spec": "Negar acesso se owner for falso. owner é booleano.",
+    "before": "def can_read(owner): return True if owner else False",
+    "after": "def can_read(owner): return owner",
+    "expected": []
+  }
+]

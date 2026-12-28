@@ -104,6 +104,22 @@ genéricos, apelidos de bibliotecas e expressões distribuídas em várias linha
 podem ocultar o domínio. Uma palavra em uma string pode gerar uma ativação
 desnecessária. Use a lista fixa quando a regra do projeto exigir a revisão.
 
+## Seleção versão 2 na candidata 2.1.0rc1
+
+As [regras por trecho](../gates/quality_gates/reviewers/changes.py)
+complementam os sinais da v2.0.0. Uma troca de módulo em imports simples do
+mesmo trecho ativa arquitetura. Se o arquivo só troca imports, o caminho de
+cobrança ou negócios deixa de acionar perfis por si só. Sinais explícitos de
+acesso, infraestrutura e os de outros arquivos continuam valendo.
+
+Em trechos com uma remoção e uma adição, mudanças de guardas de acesso
+podem acionar segurança. A mudança de um operador de limite ou de uma
+exceção para retorno pode acionar lógica. A troca apenas do limite numérico
+é um sinal secundário de risco crítico. Ordem de sobreposição e cálculo
+de sequências podem chamar integridade. Materialização antes de um recorte
+pode chamar desempenho. As regras não fazem análise de tipos ou fluxo.
+Consulte o [resultado por perfil](roadmap-v2-1.md).
+
 ## Auditoria
 
 O relatório traz o modo em `cross_review.selection.mode`, a versão da regra

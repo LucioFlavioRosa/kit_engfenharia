@@ -100,6 +100,20 @@ sem linhas adicionadas exigem outra verificação. Use nomes de saída novos.
    continuam sujeitos à comparação literal após limpeza. A simulação é uma previsão
    do modelo. Confira a evidência antes de corrigir.
 
+### Leitura independente na candidata 2.1.0rc1
+
+As duas leituras usam `NEW`. A segunda recebe o exemplo da especificação,
+sem o voto anterior. Coleções simples também aceitam aspas simples quando
+a conversão é inequívoca. Cada hipótese encaminhada ao Judge recebe seu voto.
+Na mesma revisão, um módulo automático e o generalista, ou dois automáticos,
+podem reutilizar uma leitura cega já confirmada para o mesmo arquivo,
+linha, valor esperado e resultado literal. `probe_reused_from` identifica
+a ocorrência de origem. Apenas as consultas reais aparecem em `calls`.
+
+Achados críticos, de segurança, contrato, contestados e de módulos fixos ficam
+fora do reaproveitamento. A deduplicação semântica em `observe` ou `apply`
+também desativa essa otimização. Veja a [comparação com a v2.0](roadmap-v2-1.md).
+
 ## Ler a cópia
 
 O relatório original, os resultados dos gates e o `exit_code` dos gates são preservados.

@@ -1,5 +1,19 @@
 # O que foi testado e o que não foi
 
+## Etapas 26 e 27 na candidata 2.1.0rc1
+
+- Construção do wheel e do pacote fonte. Instalação isolada do wheel,
+  `pip check`, instalação dos perfis, reexecução, preservação de edições e
+  calibração offline fora do checkout.
+- [Comparação com Codex](roadmap-v2-1.md) em 27 casos conhecidos, 12 novos e
+  uma contraprova externa. O controle ambíguo permanece no placar original.
+- Projeto Python sintético com pacote 0.7.14, troca para 2.0.0 e retorno
+  a 0.7.14. Os gates passaram antes e depois da troca. Na 2.0.0, um teste
+  adicional com falha deliberada bloqueou a execução. A cópia terminou limpa.
+- Prévia dos dois sentidos com a 2.0.0. A revisão real com Claude autenticado
+  e a medição em projetos de clientes seguem pendentes. Consulte o
+  [roteiro de migração e ensaio sintético](validacao-claude.md).
+
 ## Etapas 20 a 25 na candidata 2.0.0rc2
 
 O [guia de primeiro uso](inicio-rapido.md) acompanha o [roadmap de adoção](roadmap-adocao.md).

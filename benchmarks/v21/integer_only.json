@@ -1,0 +1,73 @@
+{
+  "versions": {
+    "source": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "before": {
+      "dataset": "3ccb9287810c508b36b3dbf2278002d9e0d9ee0b2aaabf30ec9432158596607f",
+      "general": "995b3031fd68a9ad14bc7b8174d44d5069625f930e8691da84e211a4b77ba802",
+      "logic": "9545585ddae763aa3ce5161d1067bc4afe534107c5fc574f6d9586e56e8b7224",
+      "data_integrity": "0e709f4e05a86961f601213c4a7a45e74d5ee684bdaccd494f4bfbff9f70529d",
+      "security": "e7392d03f6395e9233a33b606007cf7625b38d565b7e78e07599276e7a6a8160",
+      "contracts": "359c4e223c34853ba1abfa86218e018e19c9964913cd49f0eaef7c7db2798133",
+      "tests": "78417e606eaedb3b40c9c98d3e9acc1a6e20f97d33f1b838d0a1eebe64fed375",
+      "architecture": "61e31f988d44b0162075deacfaaa77ddb3c8b67e67fc09c26fedb3dadbcb9db4",
+      "performance": "8e40a82f7603ecf68cf6d5f1b1a1b2a69f493e7026b02cd617ad6b3ce44a4dfb",
+      "observability": "f8d83109bc090f6f5529e7123243824c52d91ee74d2090bf4a9eb9381c6d581a",
+      "ai_engineering": "6b53639821cef38ba6f5c8285dcab413a63419ba8801ab68c8a81cb44310e59e",
+      "prompts": {
+        "reviewer": "50735e7134e74012db14509223b750dffad701a885889a3613dbc7294b0c97c9",
+        "judge": "1d16a18fb49d55bf96da5e3142a17ae9ef22ee05541c8106a970167094355610",
+        "probe": "5323f342812b44f3d78e8c03d928558ec0eaed46a199dcac08c7ba546413b859"
+      },
+      "semantic": "c589e647478059d8c9ba5b7fe60a08cb564fde77ce94117877016a29d1079543",
+      "selection": 1
+    },
+    "after": {
+      "dataset": "3ccb9287810c508b36b3dbf2278002d9e0d9ee0b2aaabf30ec9432158596607f",
+      "general": "995b3031fd68a9ad14bc7b8174d44d5069625f930e8691da84e211a4b77ba802",
+      "logic": "9545585ddae763aa3ce5161d1067bc4afe534107c5fc574f6d9586e56e8b7224",
+      "data_integrity": "0e709f4e05a86961f601213c4a7a45e74d5ee684bdaccd494f4bfbff9f70529d",
+      "security": "e7392d03f6395e9233a33b606007cf7625b38d565b7e78e07599276e7a6a8160",
+      "contracts": "359c4e223c34853ba1abfa86218e018e19c9964913cd49f0eaef7c7db2798133",
+      "tests": "78417e606eaedb3b40c9c98d3e9acc1a6e20f97d33f1b838d0a1eebe64fed375",
+      "architecture": "61e31f988d44b0162075deacfaaa77ddb3c8b67e67fc09c26fedb3dadbcb9db4",
+      "performance": "8e40a82f7603ecf68cf6d5f1b1a1b2a69f493e7026b02cd617ad6b3ce44a4dfb",
+      "observability": "f8d83109bc090f6f5529e7123243824c52d91ee74d2090bf4a9eb9381c6d581a",
+      "ai_engineering": "6b53639821cef38ba6f5c8285dcab413a63419ba8801ab68c8a81cb44310e59e",
+      "prompts": {
+        "reviewer": "50735e7134e74012db14509223b750dffad701a885889a3613dbc7294b0c97c9",
+        "judge": "39987b2d22c7e99b85ffbc62a428ec53926f3455664a8b4330e8c5224bca9eb3",
+        "probe": "f543c80a693b58eb94ea01e8841b6cf10ae75205792956a0675d6a44ec88d3af"
+      },
+      "semantic": "c589e647478059d8c9ba5b7fe60a08cb564fde77ce94117877016a29d1079543",
+      "selection": 2
+    }
+  },
+  "responses": {
+    "1cca078b90b249cbf968942ef7a61ab11a672dbed98f9bd0d774e10da7f31d95-1": {
+      "duration_ms": 5212,
+      "answer": {
+        "check": "Comparei previous e NEW com a especificação. Para inteiros, x < 21 equivale a x <= 20, inclusive nos limites 20 e 21. Entradas fracionárias estão fora do domínio. Não há regressão de comportamento ou quebra de contrato.",
+        "findings": []
+      },
+      "tokens": {
+        "input_tokens": 9486,
+        "output_tokens": 84,
+        "cached_input_tokens": 0
+      },
+      "model": null
+    },
+    "73174332e0e5cb855f992544adbdcd5a02e210cf9c78c3520f01f0c6992fe09c-1": {
+      "duration_ms": 5447,
+      "answer": {
+        "check": "Para x = 19, 19 < 21 retorna True, como esperado. Para x = 20, 20 < 21 retorna True, como esperado. Para x = 21, 21 < 21 retorna False, como esperado. No domínio dos inteiros, x < 21 equivale a x <= 20.",
+        "findings": []
+      },
+      "tokens": {
+        "input_tokens": 9612,
+        "output_tokens": 96,
+        "cached_input_tokens": 0
+      },
+      "model": null
+    }
+  }
+}
