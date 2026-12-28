@@ -5,32 +5,6 @@ from kit_local import projects as p
 from kit_local.core import Blocked, home
 
 
-@pytest.fixture
-def source(tmp_path, monkeypatch):
-    monkeypatch.setenv("KIT_HOME", str(tmp_path / "privado"))
-    origin = tmp_path / "Cópia fonte"
-    origin.mkdir()
-    (origin / "app").mkdir()
-    (origin / "app/x.py").write_text("value=42")
-    (origin / "tests").mkdir()
-    (origin / "tests/test_x.py").write_text("def test_it(): assert True")
-    for cmd in [
-        ["init", "-qb", "main"],
-        ["add", "."],
-        [
-            "-c",
-            "user.name=test",
-            "-c",
-            "user.email=qa@example.invalid",
-            "commit",
-            "-qm",
-            "init",
-        ],
-    ]:
-        subprocess.run(["git", *cmd], cwd=origin, check=True)
-    return origin
-
-
 @pytest.mark.parametrize(
     "url",
     [

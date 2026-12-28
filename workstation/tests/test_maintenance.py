@@ -3,19 +3,6 @@ from pathlib import Path
 import pytest
 from kit_local import maintenance as m
 from kit_local.core import Blocked
-from kit_local.projects import register, select
-
-
-@pytest.fixture
-def env(source):
-    register(
-        "loja",
-        source.parent / "Cliente",
-        ["api=" + str(source)],
-        local=True,
-        apply=True,
-    )
-    return select("loja")
 
 
 def test_preview_install_idempotent_and_rollback(env):
