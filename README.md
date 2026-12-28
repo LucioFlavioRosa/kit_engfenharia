@@ -5,7 +5,7 @@ para fixar esta versão. Projetos que usam `v0` ou `v1` permanecem nas respectiv
 linhas. A migração é explícita e os gates continuam sem chamadas de IA.
 
 A [candidata local 2.1.0rc4](docs/roadmap-refinamento.md) reúne as correções de
-revisão e o piloto de ambientes. Consulte o [roteiro Windows](docs/validacao-rc4.md)
+revisão e o piloto de ambientes. Consulte o [resultado dos testes](docs/resultado-rc4.md), o [roteiro Windows](docs/validacao-rc4.md)
 e o [histórico das etapas 26 a 29](docs/roadmap-v2-1.md). Para projetos em migração, veja o
 [roteiro de validação com Claude Code e Codex](docs/validacao-claude.md).
 
