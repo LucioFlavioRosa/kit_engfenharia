@@ -1,14 +1,14 @@
 # Roadmap de validação e seleção para a v2.1
 
 A versão estável continua em [v2.0.0](https://github.com/LucioFlavioRosa/kit_engfenharia/releases/tag/v2.0.0).
-A candidata `2.1.0rc1` dá continuidade ao [roadmap de adoção](roadmap-adocao.md).
+A candidata `2.1.0rc2` dá continuidade ao [roadmap de adoção](roadmap-adocao.md).
 Quem usa `v0`, `v1`, `v2` ou uma versão exata mantém a referência atual.
 
 | Etapa | Situação | Entrega e critério |
 |---|---|---|
 | 26 | Implementada na candidata | O Judge e a leitura independente usam a mesma definição do resultado. Preservar incerteza, reproduzir a v2 e medir defeitos e controles novos. |
 | 27 | Implementada na candidata | Selecionar especialistas por mudanças locais, respeitar risco e permissões, evitar verificações repetidas e medir a contribuição efetiva por perfil. |
-| 28 | Pendente | Exercitar Claude Code e Codex autenticados em ambos os papéis. Repetir a regressão e o controle do [roteiro de validação](validacao-claude.md), guardar resultados agregados e separar erros de autenticação de omissões. |
+| 28 | [Em validação](#28-ensaio-no-windows-e-próximos-testes) | Exercitar Claude Code e Codex autenticados em ambos os papéis. Repetir a regressão e o controle do [roteiro de validação](validacao-claude.md), guardar resultados agregados e separar erros de autenticação de omissões. |
 | 29 | Planejada | Durante 30 dias, medir uso e utilidade nos projetos autorizados. Separar PRs elegíveis, revisados e sem alertas. Registrar taxa de resposta, utilidade entre os avaliados, falsos positivos, resolução, tempo e consumo. Amostrar PRs silenciosos para procurar omissões. |
 
 ## Como usar no dia a dia
@@ -21,10 +21,10 @@ automático, com menos chamadas. Os especialistas podem trazer outra evidência
 para a decisão. O ensaio ainda não demonstrou ganho exclusivo de cobertura
 para a candidata.
 
-Para testar a candidata num ambiente virtual isolado, fixe o commit do pacote.
+Para testar o checkout local da candidata, use um ambiente virtual isolado e execute `python -m pip install ./gates`. Depois da publicação do commit, também será possível fixá-lo diretamente.
 
 ```bash
-python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@582d0838838e530f294940d6a144b83af870e571#subdirectory=gates"
+python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@b7fd918097363081ef89a52b497ac9c1b9ebf9e1#subdirectory=gates"
 python -m pip check
 quality-gates doctor
 ```
@@ -58,7 +58,7 @@ locais. Preserva lista aprovada, seleção manual e dispensas por risco. O
 hipóteses elegíveis e equivalentes nos campos auditados, dentro da mesma
 revisão. Cada hipótese elegível continua tendo voto próprio do Judge.
 
-## Resultado pareado com Codex
+## Resultado pareado com Codex na rc1
 
 O ensaio usa risco crítico. `Auto` inclui o generalista e os perfis escolhidos
 entre os nove autorizados. Uma confirmação válida conta uma vez por defeito.
@@ -144,3 +144,54 @@ captura preservada. A suíte com a pré-condição explícita passou nos cinco c
 Para uma coleta nova, use `python evals/v21/compare.py --live codex --work PASTA --save NOVO.json`.
 Isso consome a cota da conta nas chamadas ausentes. Use uma pasta vazia ou
 retome a mesma medição. Guarde a referência histórica intacta.
+
+## 28. Ensaio no Windows e próximos testes
+
+**Resultado de 27/12/2026.** O relatório final do piloto com Claude Code comparou
+as tags 0.7.14 e 2.0.0 em ambientes isolados no Windows 11 com Python 3.13.
+O piloto terminou, mas a validação da candidata continua aberta.
+O exemplo de revisão foi sintético. Nenhum código de cliente foi enviado aos
+revisores e não houve publicação de branches ou comentários.
+
+| Cenário | 0.7.14 | 2.0.0 | Leitura |
+|---|---:|---:|---|
+| Instalação | 12 s | 37 s | Uma instalação por versão. |
+| Gates do backend | 934 s | 844 s | Mesmos controles ativos aprovados. O tempo da 2.0.0 é da segunda execução. A primeira parou à espera do banco. |
+| Gates do frontend | 397 s | 369 s | Inconclusivo em ambas. Node 25 impediu os testes e a verificação de arquitetura. Repetir com Node 22. |
+
+Na 2.0.0, as prévias e o diagnóstico levaram de 2 a 6 s por comando.
+Uma reversão manual removeu os 47 arquivos criados pelo instalador na cópia
+de teste. Os hashes dos 484 originais permaneceram iguais.
+
+A revisão cruzada precisou de ajuste **apenas na cópia de teste** para localizar
+`codex.cmd` e de atualização do Codex de 0.167.0 para 0.180.0.
+O resultado vale para essa combinação. Uma execução por sentido não permite
+estabelecer versão mínima, ganho de desempenho ou superioridade de um agente.
+
+| Autor e Judge | Revisor | Chamadas | Tempo | Defeito sintético |
+|---|---|---:|---:|---|
+| Codex | Claude Code | 9 | 90 s | Detectado, com voto inicial favorável e decisão final inconclusiva. |
+| Claude Code | Codex | 8 | 72 s | Detectado e confirmado. |
+
+### Achados corrigidos na rc2, com homologação pendente
+
+| Item | Evidência | Critério de reteste |
+|---|---|---|
+| 28.1 | O diagnóstico encontra o Codex, mas a revisão não localiza `codex.cmd`. | Verificar o mesmo executável no diagnóstico e na revisão. Testar `.cmd` e `.exe` em caminhos com espaços e acentos. |
+| 28.2 | A segunda leitura devolveu `14.0 e 18.0`. A comparação esperava apenas `14.0`. | Associar cada resultado à entrada correspondente. Testar entradas trocadas e ambíguas sem revelar a hipótese à segunda leitura. |
+| 28.3 | Uma refatoração de uma linha acionou `full` por sensibilidade. O backend usou `full` por falta de índice. | Explicar a decisão de `quick --plan` e testar mudanças inofensivas e críticas com índice atualizado e ausente. Investigar a classificação sem enfraquecer os controles. |
+| 28.4 | O `doctor` não alertou que o Codex 0.167.0 recusava `--no-read-memories`. | Conferir as opções necessárias antes da revisão e distinguir ferramenta ausente, versão incompatível e login pendente. |
+
+Repetir o [roteiro de validação](validacao-claude.md) nas duas direções com
+um defeito e um controle sem defeito em pacote oficial corrigido, sem ajustes
+locais. Registrar versão, decisões, tempo e chamadas por papel. Separar o
+reteste do frontend e a investigação da espera pelo banco da avaliação dos
+agentes. A etapa 29 continua planejada para 30 dias de uso autorizado.
+
+### Evidências da candidata 2.1.0rc2
+
+- **28.1 e 28.4.** O diagnóstico consulta a ajuda local do mesmo executável que a revisão usa. O teste distingue ausência, opção incompatível e falha na consulta, sem assumir login nem uma versão mínima. A matriz de compatibilidade inclui um shim real em diretório com espaço e acento no Windows.
+- **28.2.** O protocolo 3 associa cada resultado à lista de argumentos da chamada. A leitura independente não recebe o voto, o exemplo escolhido pelo avaliador ou a hipótese. A comparação conserva tipos e ordem e recusa entradas duplicadas ou trocadas. As capturas das gerações 1 e 2 continuam com os próprios contratos. A comparação de 39 casos acima pertence à rc1.
+- **28.3.** O plano indica a categoria da regra e sua origem sem imprimir o código. Com o wheel instalado isoladamente no macOS, Node 22.24.0, Vitest e CodeGraph 1.6.7, uma refatoração sintética de uma linha ao lado de um comentário sobre o autor acionou apenas o teste relacionado. Os sete gates do frontend passaram com 100% de cobertura da alteração após configurar LCOV. A ausência de LCOV bloqueou a primeira execução como previsto.
+- **Teste do modelo.** Somente dados sintéticos. Para as quantidades 7 e 9 com preço unitário 3, a implementação incorreta multiplicava por 2. O Codex autenticado confirmou 14 para a primeira entrada e rejeitou a hipótese no controle com a regra correta. Como revisor encontrou um candidato e nenhum no controle. A entrada do avaliador foi simulada. Sem sessão autenticada do Claude, estes resultados não representam uma revisão cruzada real.
+- **Regressão offline.** Executar `pytest gates/tests/test_windows28.py` e `promptfoo eval -c evals/v21/promptfoo28.yaml`. Três casos novos e cinco da configuração de referência passaram localmente. Testar com o ambiente real autorizado antes de concluir a etapa. Os exemplos acima não substituem a repetição no projeto original.

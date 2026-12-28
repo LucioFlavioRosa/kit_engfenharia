@@ -1,11 +1,11 @@
 """Indexação opcional com o CodeGraph local e versão conferida."""
 
 import os
-import shutil
 import subprocess
 
 from .. import graph_context
 from ..common import run
+from ..executables import executable, locate
 from .files import read, target
 
 
@@ -13,8 +13,8 @@ def prepare(plan, dry):
     target(plan.root, ".codegraph")
     plan.notes.append(f"Índice local com CodeGraph {graph_context.VERSION} no PATH.")
     if not dry and (
-        not shutil.which("codegraph")
-        or run(["codegraph", "--version"], timeout=8).stdout.strip()
+        not locate("codegraph")
+        or run([executable("codegraph"), "--version"], timeout=8).stdout.strip()
         != graph_context.VERSION
     ):
         raise ValueError(
@@ -32,7 +32,7 @@ def synchronize(root):
         ["sync"] if (root / ".codegraph").is_dir() else ["init", "-y", "--local-only"]
     )
     result = subprocess.run(
-        ["codegraph", *args],
+        [executable("codegraph"), *args],
         check=False,
         capture_output=True,
         cwd=root,

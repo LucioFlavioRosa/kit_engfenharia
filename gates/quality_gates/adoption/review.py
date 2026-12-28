@@ -91,7 +91,7 @@ def calibrate(argv):
             sys.path.remove(str(data.ROOT))
     cases = [c for c in compare.load_cases() if c["split"] == args.split]
     saved = compare.read(compare.DB / "v2" / (args.split + ".json"))
-    if saved["versions"] != compare.versions(cases, legacy=compare.metrics.legacy_records(saved["records"])):
+    if saved["versions"] != compare.versions(cases, legacy=compare.metrics.legacy_records(saved["records"]), protocol=compare.metrics.pipeline(saved["records"])):
         raise ValueError("Referência incompatível com a versão do kit.")
     rates = compare.read(args.rates) if args.rates else {}
     report = compare.summarize(cases, saved["records"], rates)

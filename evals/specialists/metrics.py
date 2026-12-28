@@ -108,20 +108,24 @@ def capture(raw):
     return records
 
 
-def legacy_records(records):
+def pipeline(records):
     """Capturas anteriores à v2.1 não tinham o campo pipeline."""
     versions = {item.get("pipeline", 1) for item in records.values()}
-    if versions not in ({1}, {2}):
+    if versions not in ({1}, {2}, {3}):
         raise ValueError("Capturas de versões diferentes ou desconhecidas.")
-    return versions == {1}
+    return versions.pop()
 
 
-def versions_for(cases, modules, *, legacy=False):
+def legacy_records(records):
+    return pipeline(records) == 1
+
+
+def versions_for(cases, modules, *, legacy=False, protocol=3):
     return {
         "dataset": benchmark.digest(cases),
         "general": GENERAL.version,
         **{module.id: module.version for module in modules},
-        "prompts": benchmark.versions(legacy=legacy),
+        "prompts": benchmark.versions(legacy=legacy, protocol=protocol),
         "semantic": semantic_dedup.PROMPT_ID,
     }
 
@@ -137,7 +141,7 @@ def cli(dataset, reference, modules, summarize):
     else:
         saved = json.loads(reference.read_text(encoding="utf-8"))
         records = saved["records"]
-    versions = versions_for(cases, modules, legacy=legacy_records(records))
+    versions = versions_for(cases, modules, legacy=legacy_records(records), protocol=pipeline(records))
     if not args.capture and saved["versions"] != versions:
         raise ValueError("Base, instruções ou contratos alterados.")
     summary = summarize(cases, records)

@@ -1,0 +1,21 @@
+description: Associação entre entrada e resultado em leitura independente
+prompts:
+  - "{{caso}}"
+providers:
+  - file://cases28.py
+tests:
+  - vars:
+      caso: correto
+    assert:
+      - type: javascript
+        value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).probe_actual === '14.0'
+  - vars:
+      caso: invertido
+    assert:
+      - type: javascript
+        value: JSON.parse(output).decision === 'inconclusive'
+  - vars:
+      caso: ambiguo
+    assert:
+      - type: javascript
+        value: JSON.parse(output).decision === 'inconclusive'

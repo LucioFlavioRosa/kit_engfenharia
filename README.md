@@ -4,7 +4,7 @@
 para fixar esta versão. Projetos que usam `v0` ou `v1` permanecem nas respectivas
 linhas. A migração é explícita e os gates continuam sem chamadas de IA.
 
-A [candidata 2.1.0rc1 e o roadmap das etapas 26 a 29](docs/roadmap-v2-1.md)
+A [candidata 2.1.0rc2 e o roadmap das etapas 26 a 29](docs/roadmap-v2-1.md)
 incluem a comparação com a v2.0.0. Para projetos em migração, veja o
 [roteiro de validação com Claude Code e Codex](docs/validacao-claude.md).
 
