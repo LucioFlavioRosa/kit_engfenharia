@@ -131,7 +131,10 @@ def _selection(entry, audit):
         raise ValueError("Sinais inválidos.")
     result = {"selection": origin, "signals": signals}
     if entry["status"] == "skipped":
-        if entry["reason"] not in selection.REASONS:
+        if entry["reason"] not in selection.REASONS or (
+            entry["reason"] == "confirmed_general" and
+            (origin != "auto" or audit["selection"]["version"] != selection.PROGRESSIVE_VERSION)
+        ):
             raise ValueError("Motivo de dispensa inválido.")
         result["reason"] = entry["reason"]
     return result
@@ -140,7 +143,8 @@ def _selection(entry, audit):
 def _selection_metadata(audit, metrics):
     if "selection" in audit:
         plan = audit["selection"]
-        if plan["mode"] not in selection.MODES or _num(plan["version"]) not in (1, selection.VERSION):
+        versions = (1, selection.VERSION, selection.PROGRESSIVE_VERSION)
+        if plan["mode"] not in selection.MODES or _num(plan["version"]) not in versions:
             raise ValueError("Política de seleção inválida.")
         metrics["selection"] = plan["mode"]
         metrics["selection_version"] = plan["version"]

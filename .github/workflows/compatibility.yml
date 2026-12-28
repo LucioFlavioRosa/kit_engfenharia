@@ -28,5 +28,7 @@ jobs:
           node-version: "22"
       - run: python -m pip install ./gates
       - run: python -m pip check
-      - run: python -m pytest -q gates/tests/test_windows28.py gates/tests/test_judge21.py
+      - run: >-
+          python -m pytest -q gates/tests/test_windows28.py gates/tests/test_judge21.py
+          gates/tests/test_progressive.py gates/tests/test_efficiency.py
       - run: python gates/tests/ci_adoption.py

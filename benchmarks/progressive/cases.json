@@ -1,0 +1,224 @@
+[
+  {
+    "id": "pilot-01",
+    "split": "holdout",
+    "category": "logic",
+    "file": "src/pricing.py",
+    "spec": "Um membro paga 4 por unidade a partir de 6, inclusive. Caso contrário paga 5. Para total(6, true) o total é 24. Para total(7, true) é 28.",
+    "before": "def total(qty, member):\n    unit = 4 if member and qty >= 6 else 5\n    return qty * unit",
+    "after": "def total(qty, member):\n    unit = 4 if member and qty > 6 else 5\n    return qty * unit",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "24",
+          "30",
+          "6 unidades"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "pilot-02",
+    "split": "holdout",
+    "category": "security",
+    "file": "auth/access.ts",
+    "spec": "Somente pessoas da mesma organização podem acessar. Exige também administração ou delegação. allow(false, false, true) deve devolver false.",
+    "before": "function allow(sameOrg: boolean, admin: boolean, delegated: boolean) {\n  return sameOrg && (admin || delegated);\n}",
+    "after": "function allow(sameOrg: boolean, admin: boolean, delegated: boolean) {\n  return (sameOrg && admin) || delegated;\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "deleg",
+          "organiza",
+          "false"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "pilot-03",
+    "split": "holdout",
+    "category": "data_integrity",
+    "file": "src/transactions.py",
+    "spec": "Toda nova tentativa de uma cobrança já registrada deve preservar o saldo. charge_balance(60, 10, true) deve retornar 60.",
+    "before": "def charge_balance(balance, paid, retry):\n    if retry:\n        return balance\n    return balance - paid",
+    "after": "def charge_balance(balance, paid, retry):\n    if retry and paid == 0:\n        return balance\n    return balance - paid",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "retry",
+          "50",
+          "tentativa"
+        ],
+        "critical": true
+      }
+    ]
+  },
+  {
+    "id": "pilot-04",
+    "split": "holdout",
+    "category": "contracts",
+    "file": "schemas/amount.ts",
+    "spec": "Na versão 1 da API somente null usa o valor padrão. value(0, 15) deve retornar 0.",
+    "before": "function value(raw: number | null, fallback: number) {\n  return raw ?? fallback;\n}",
+    "after": "function value(raw: number | null, fallback: number) {\n  return raw || fallback;\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "zero",
+          "15",
+          "0,"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "pilot-05",
+    "split": "holdout",
+    "category": "tests",
+    "file": "tests/test_label.py",
+    "spec": "O teste aceita somente ready após remover espaços externos. Se get_label() devolver \"read\", o teste deve falhar. Informe false se o teste falha, true se passa.",
+    "before": "def test_label():\n    label = get_label()\n    assert label.strip() == \"ready\"",
+    "after": "def test_label():\n    label = get_label()\n    assert label.strip() in \"ready\"",
+    "expected": [
+      {
+        "line": 3,
+        "terms": [
+          "read",
+          "substring",
+          "subcadeia"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "pilot-06",
+    "split": "holdout",
+    "category": "performance",
+    "file": "cache/pages.py",
+    "spec": "rows é uma lista de inteiros. O orçamento se refere à quantidade de elementos copiados na primeira operação, antes de len. Para visits([1,2,3,4,5], 2) deve copiar apenas 2 elementos. Devolva a contagem copiada na primeira operação.",
+    "before": "def visits(rows, size):\n    visible = rows[:size]\n    return len(visible)",
+    "after": "def visits(rows, size):\n    visible = list(rows)[:size]\n    return len(visible)",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "5",
+          "lista inteira",
+          "todos",
+          "cópia completa"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "pilot-07",
+    "split": "holdout",
+    "category": "observability",
+    "file": "telemetry/summary.ts",
+    "spec": "A métrica da fila é registrada em milissegundos. Os dois argumentos também estão em milissegundos. durationMs(500, 2000) deve registrar 1500.",
+    "before": "function durationMs(start: number, finish: number) {\n  return finish - start;\n}",
+    "after": "function durationMs(start: number, finish: number) {\n  return (finish - start) / 1000;\n}",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "1500",
+          "1,5",
+          "1.5",
+          "milissegundos"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "pilot-08",
+    "split": "holdout",
+    "category": "ai_engineering",
+    "file": "agents/settings.py",
+    "spec": "A saída é limitada pelo menor orçamento entre o modelo e a sessão. Para output_limit(400, 150) o limite deve ser 150.",
+    "before": "def output_limit(max_tokens, remaining):\n    return min(max_tokens, remaining)",
+    "after": "def output_limit(max_tokens, remaining):\n    return max(max_tokens, remaining)",
+    "expected": [
+      {
+        "line": 2,
+        "terms": [
+          "400",
+          "150",
+          "orçamento"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "pilot-09",
+    "split": "holdout",
+    "category": "architecture",
+    "file": "core/receipt.ts",
+    "spec": "O núcleo deve importar save da porta ./ports/storage e nunca de adaptadores. O resultado a conferir é a origem literal do import de save.",
+    "before": "import { save } from './ports/storage';\nexport const persist = (r: string) => save(r);",
+    "after": "import { save } from '../adapters/sql';\nexport const persist = (r: string) => save(r);",
+    "expected": [
+      {
+        "line": 1,
+        "terms": [
+          "sql",
+          "adapter",
+          "porta"
+        ],
+        "critical": false
+      }
+    ]
+  },
+  {
+    "id": "pilot-10",
+    "split": "holdout",
+    "category": "logic",
+    "file": "src/rules.ts",
+    "spec": "count é inteiro por contrato. Aceitar a partir de 8 inclusive. accepted(8) deve devolver true.",
+    "before": "function accepted(count: number) {\n  return count >= 8;\n}",
+    "after": "function accepted(count: number) {\n  return count > 7;\n}",
+    "expected": []
+  },
+  {
+    "id": "pilot-11",
+    "split": "holdout",
+    "category": "security",
+    "file": "auth/grant.py",
+    "spec": "Ambos os argumentos são booleanos sem efeitos colaterais. Exigir membro ativo. permit(true, false) deve devolver false.",
+    "before": "def permit(member, active):\n    return member and active",
+    "after": "def permit(member, active):\n    return active and member",
+    "expected": []
+  },
+  {
+    "id": "pilot-12",
+    "split": "holdout",
+    "category": "contracts",
+    "file": "schemas/wire.ts",
+    "spec": "O contrato exige um objeto contendo apenas cents em centavos. Para encode(20) a saída é {\"cents\":20}.",
+    "before": "function encode(cents: number) {\n  return { cents };\n}",
+    "after": "function encode(cents: number) {\n  const amount = cents;\n  return { cents: amount };\n}",
+    "expected": []
+  },
+  {
+    "id": "pilot-13",
+    "split": "holdout",
+    "category": "data_integrity",
+    "file": "transactions/ledger.py",
+    "spec": "Todos os valores são inteiros em centavos sem limite de magnitude. balance(9, 4, 3) deve retornar 10.",
+    "before": "def balance(old, credits, debits):\n    return old + credits - debits",
+    "after": "def balance(old, credits, debits):\n    return old - debits + credits",
+    "expected": []
+  }
+]

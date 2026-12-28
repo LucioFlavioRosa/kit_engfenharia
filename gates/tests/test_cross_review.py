@@ -291,7 +291,7 @@ def test_cli_smoke_project_policy(tmp_path, monkeypatch):
     def fake(argv, **options):
         if argv[0] == "git":
             return real(argv, **options)
-        assert argv[0] == "claude" and "sonnet" in argv and "100 inclusive" in options["input"]
+        assert Path(argv[0]).stem == "claude" and "sonnet" in argv and "100 inclusive" in options["input"]
         return subprocess.CompletedProcess(
             argv, 0, json.dumps({"is_error": False, "structured_output": answer()}), ""
         )
