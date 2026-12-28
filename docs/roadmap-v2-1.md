@@ -1,7 +1,7 @@
 # Roadmap de validação e seleção para a v2.1
 
 A versão estável continua em [v2.0.0](https://github.com/LucioFlavioRosa/kit_engfenharia/releases/tag/v2.0.0).
-A candidata `2.1.0rc1` dá continuidade ao [roadmap de adoção](roadmap-adocao.md).
+A candidata `2.1.0rc2` dá continuidade ao [roadmap de adoção](roadmap-adocao.md).
 Quem usa `v0`, `v1`, `v2` ou uma versão exata mantém a referência atual.
 
 | Etapa | Situação | Entrega e critério |
@@ -21,10 +21,10 @@ automático, com menos chamadas. Os especialistas podem trazer outra evidência
 para a decisão. O ensaio ainda não demonstrou ganho exclusivo de cobertura
 para a candidata.
 
-Para testar a candidata num ambiente virtual isolado, fixe o commit do pacote.
+Para testar o checkout local da candidata, use um ambiente virtual isolado e execute `python -m pip install ./gates`. Depois da publicação do commit, também será possível fixá-lo diretamente.
 
 ```bash
-python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@582d0838838e530f294940d6a144b83af870e571#subdirectory=gates"
+python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@b7fd918097363081ef89a52b497ac9c1b9ebf9e1#subdirectory=gates"
 python -m pip check
 quality-gates doctor
 ```
@@ -58,7 +58,7 @@ locais. Preserva lista aprovada, seleção manual e dispensas por risco. O
 hipóteses elegíveis e equivalentes nos campos auditados, dentro da mesma
 revisão. Cada hipótese elegível continua tendo voto próprio do Judge.
 
-## Resultado pareado com Codex
+## Resultado pareado com Codex na rc1
 
 O ensaio usa risco crítico. `Auto` inclui o generalista e os perfis escolhidos
 entre os nove autorizados. Uma confirmação válida conta uma vez por defeito.
@@ -173,7 +173,7 @@ estabelecer versão mínima, ganho de desempenho ou superioridade de um agente.
 | Codex | Claude Code | 9 | 90 s | Detectado, com voto inicial favorável e decisão final inconclusiva. |
 | Claude Code | Codex | 8 | 72 s | Detectado e confirmado. |
 
-### Achados abertos
+### Achados corrigidos na rc2, com homologação pendente
 
 | Item | Evidência | Critério de reteste |
 |---|---|---|
@@ -187,3 +187,11 @@ um defeito e um controle sem defeito em pacote oficial corrigido, sem ajustes
 locais. Registrar versão, decisões, tempo e chamadas por papel. Separar o
 reteste do frontend e a investigação da espera pelo banco da avaliação dos
 agentes. A etapa 29 continua planejada para 30 dias de uso autorizado.
+
+### Evidências da candidata 2.1.0rc2
+
+- **28.1 e 28.4.** O diagnóstico consulta a ajuda local do mesmo executável que a revisão usa. O teste distingue ausência, opção incompatível e falha na consulta, sem assumir login nem uma versão mínima. A matriz de compatibilidade inclui um shim real em diretório com espaço e acento no Windows.
+- **28.2.** O protocolo 3 associa cada resultado à lista de argumentos da chamada. A leitura independente não recebe o voto, o exemplo escolhido pelo avaliador ou a hipótese. A comparação conserva tipos e ordem e recusa entradas duplicadas ou trocadas. As capturas das gerações 1 e 2 continuam com os próprios contratos. A comparação de 39 casos acima pertence à rc1.
+- **28.3.** O plano indica a categoria da regra e sua origem sem imprimir o código. Com o wheel instalado isoladamente no macOS, Node 22.24.0, Vitest e CodeGraph 1.6.7, uma refatoração sintética de uma linha ao lado de um comentário sobre o autor acionou apenas o teste relacionado. Os sete gates do frontend passaram com 100% de cobertura da alteração após configurar LCOV. A ausência de LCOV bloqueou a primeira execução como previsto.
+- **Teste do modelo.** Somente dados sintéticos. Para as quantidades 7 e 9 com preço unitário 3, a implementação incorreta multiplicava por 2. O Codex autenticado confirmou 14 para a primeira entrada e rejeitou a hipótese no controle com a regra correta. Como revisor encontrou um candidato e nenhum no controle. A entrada do avaliador foi simulada. Sem sessão autenticada do Claude, estes resultados não representam uma revisão cruzada real.
+- **Regressão offline.** Executar `pytest gates/tests/test_windows28.py` e `promptfoo eval -c evals/v21/promptfoo28.yaml`. Três casos novos e cinco da configuração de referência passaram localmente. Testar com o ambiente real autorizado antes de concluir a etapa. Os exemplos acima não substituem a repetição no projeto original.

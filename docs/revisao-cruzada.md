@@ -146,3 +146,16 @@ modelos e autenticação.
 A revisão cruzada, a publicação e a coleta de feedback alimentam o
 [histórico do projeto](historico.md). Use `--sample` na revisão cruzada para
 excluir ensaios ou `QUALITY_HISTORY=off` para desligar a gravação automática.
+
+### Contrato da leitura independente na 2.1.0rc2
+
+O avaliador informa uma única entrada em `case_input`, como lista JSON de argumentos.
+A leitura independente devolve uma lista de pares em `observations` para os exemplos
+da especificação, sem conhecer a escolha do primeiro avaliador. Para dois exemplos,
+o resultado 14 da chamada com 7 não valida a mesma resposta para a chamada com 9.
+Texto solto com vários valores não serve como evidência. Quando não há chamada
+concreta, as leituras comparam o resultado por inteiro. O cache é separado por entrada.
+
+Antes de autorizar uma revisão, execute `quality-gates doctor`. O teste de capacidade
+usa a ajuda dos CLIs, inclusive o executável `codex.cmd` do npm. Se faltar uma opção
+de isolamento, atualize o CLI e repita o diagnóstico. A consulta não verifica login.
