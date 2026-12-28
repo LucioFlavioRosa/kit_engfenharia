@@ -108,6 +108,8 @@ def rendered(config, tmp, project):
             # A rede adicional pertence exclusivamente a este projeto e só aos serviços expostos.
             data["networks"]["local"] = {"labels": {"io.kit.local": project}}
             spec["networks"] = ["default", "local"]
+        if "build" in spec:
+            spec["build"]["labels"] = {"io.kit.build": project}
         if service in config.files:
             folder = tmp / service
             folder.mkdir()
@@ -142,6 +144,33 @@ def assert_owned(project):
             raise Blocked(
                 "O projeto Compose contém recursos que o kit não criou. Nenhum deles será alterado."
             )
+
+
+def release_builds(spec, project):
+    # O Compose antigo pode manter as tags quando down --rmi local termina com êxito.
+    names = {
+        project + separator + key + ":latest"
+        for key, service in spec["services"].items()
+        if "build" in service
+        for separator in ("-", "_")
+    }
+    if not names:
+        return
+    tagged = docker(
+        [
+            "image",
+            "ls",
+            "--filter",
+            "label=io.kit.build=" + project,
+            "--format",
+            "{{.Repository}}:{{.Tag}}",
+        ]
+    ).stdout.splitlines()
+    for ref in sorted(names.intersection(tagged)):
+        docker(
+            ["image", "rm", ref],
+            reason="A imagem local ainda está em uso. Confira os recursos antes de repetir a limpeza.",
+        )
 
 
 @contextmanager
@@ -192,8 +221,8 @@ def compose(config):
                     "--volumes",
                     "--timeout",
                     "4",
-                    *(["--rmi", "local"] if config.files else []),
                 )
+                release_builds(config.compose, project)
 
 
 def local_addresses(states, dependencies):
@@ -392,8 +421,9 @@ def execute(env, action, *, services=(), trust=False, confirm=None, timeout=60):
                     "--timeout",
                     "5",
                     *(["--volumes"] if action == "reset" else []),
-                    *(["--rmi", "local"] if action == "reset" and config.files else []),
                 )
+                if action in ("reset", "clean"):
+                    release_builds(config.compose, config.project)
             if action != "restart":
                 return {"ok": True, "persistent_volumes_preserved": action != "reset"}
         if action in ("up", "restart"):

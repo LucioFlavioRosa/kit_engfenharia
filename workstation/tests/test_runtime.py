@@ -244,6 +244,10 @@ health=["python","-c","import os; from urllib.request import urlopen; assert url
         assert runtime.execute(env, "test", trust=True)["ok"]
     finally:
         runtime.execute(env, "reset", confirm="hibrido")
+    name = runtime.stack.plan(env).project
+    assert not runtime.docker(
+        ["image", "ls", "--filter", "reference=" + name + "*", "-q"]
+    ).stdout.strip()
 
 
 def test_addresses_only_for_declared_dependencies():
@@ -254,3 +258,23 @@ def test_addresses_only_for_declared_dependencies():
     assert runtime.local_addresses(states, ["api"]) == {
         "KIT_API_8090": "127.0.0.1:33100"
     }
+
+
+def test_generated_image_removal_rejects_shared_names(monkeypatch):
+    from types import SimpleNamespace
+
+    calls = []
+
+    def fake(argv, **kw):
+        calls.append(argv)
+        if argv[:2] == ["image", "ls"]:
+            return SimpleNamespace(
+                stdout="kit-shop_api:latest\nkit-shop-copy-api:latest\nother:latest\n"
+            )
+        return SimpleNamespace(stdout="")
+
+    monkeypatch.setattr(runtime, "docker", fake)
+    runtime.release_builds(
+        {"services": {"api": {"build": {"context": "."}}}}, "kit-shop"
+    )
+    assert calls[-1] == ["image", "rm", "kit-shop_api:latest"]
