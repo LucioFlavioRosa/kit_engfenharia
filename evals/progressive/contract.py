@@ -17,6 +17,24 @@ DIFF = """--- a/price.py
 """
 
 
+LABEL = """--- a/price.py
++++ b/price.py
+@@ -1,2 +1,2 @@
+ def test_text():
+-    assert source() == "done"
++    assert source() in "done"
+"""
+
+
+def scenario(text, passed):
+    return {
+        "scope": "call",
+        "arguments": [],
+        "stub": [{"function": "source", "returns": {"kind": "text", "value": text}}],
+        "actual": {"kind": "boolean", "value": passed},
+    }
+
+
 class Answers:
     model = observed_model = None
     protocol = 4
@@ -28,6 +46,7 @@ class Answers:
         self.usage = {}
 
     def __call__(self, prompt, payload, schema):
+        mock = self.case.startswith("retorno_")
         if "findings" in schema["properties"]:
             return {
                 "check": "cálculo",
@@ -37,7 +56,9 @@ class Answers:
                         "line": 2,
                         "severity": "high",
                         "kind": "functional",
-                        "evidence": "HIPOTESE_PRIVADA. 7 resulta em 14",
+                        "evidence": "HIPOTESE_PRIVADA. Aceita do"
+                        if mock
+                        else "HIPOTESE_PRIVADA. 7 resulta em 14",
                         "gate_rule": "",
                     }
                 ],
@@ -47,10 +68,22 @@ class Answers:
             return {"kind": "number", "value": str(n)}
 
         def obs(n, result):
-            return {"scope": "call", "arguments": [num(n)], "actual": num(result)}
+            return {
+                "scope": "call",
+                "stub": [],
+                "arguments": [num(n)],
+                "actual": num(result),
+            }
 
         if schema is typed_review.VERDICT:
             assert prompt == typed_review.JUDGE
+            if mock:
+                return dict(
+                    scenario("do", "true"),
+                    expected={"kind": "boolean", "value": "false"},
+                    reason="pertença",
+                    decision="confirmed",
+                )
             row = obs(7, 14)
             if self.case == "argumento":
                 row["arguments"] = '"[7]"'
@@ -58,6 +91,15 @@ class Answers:
         assert prompt == typed_review.PROBE and schema is typed_review.BLIND
         assert not {"hypothesis", "expected", "arguments", "decision"} & payload.keys()
         assert "HIPOTESE_PRIVADA" not in json.dumps(payload)
+        if mock:
+            rows = [scenario("no", "false"), scenario("do", "true")]
+            if self.case == "retorno_divergente":
+                rows[1] = scenario("do", "false")
+            elif self.case == "retorno_ausente":
+                rows.pop()
+            elif self.case == "retorno_duplicado":
+                rows.append(rows[1])
+            return {"reason": "conferência", "observations": rows}
         rows = [obs(9, 18), obs(7, 14)]
         if self.case == "inversao":
             rows = [obs(9, 14), obs(7, 18)]
@@ -79,9 +121,12 @@ def call_api(prompt, options, context):
         "decisions": [],
         "risk": "critical",
     }
+    mock = case.startswith("retorno_")
     cross_review.review_diff(
-        DIFF,
-        "price(7) vale 21 e price(9) vale 27",
+        LABEL if mock else DIFF,
+        'O teste deve falhar se source() devolver "do" ou "no".'
+        if mock
+        else "price(7) vale 21 e price(9) vale 27",
         audit,
         Answers("codex", case),
         Answers("claude", case),

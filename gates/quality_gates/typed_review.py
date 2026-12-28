@@ -20,9 +20,11 @@ def obj(**fields):
 TEXT = {"type": "string"}
 KINDS = ("number", "boolean", "text", "null", "array", "object", "unknown")
 VALUE = obj(kind={"type": "string", "enum": list(KINDS)}, value=TEXT)
+STUB = obj(function=TEXT, returns=VALUE)
 OBS = obj(
     scope={"type": "string", "enum": ["call", "static"]},
     arguments={"type": "array", "items": VALUE},
+    stub={"type": "array", "items": STUB},
     actual=VALUE,
 )
 VERDICT = obj(
@@ -39,7 +41,13 @@ Cada valor tem kind e value. Em text, escreva o texto literal sem aspas adiciona
 Para number, boolean e null use a grafia JSON em value, por exemplo {"kind":"number","value":"15"}.
 Para array ou object use JSON completo em value uma vez. Para unknown use value vazio.
 Use scope call e arguments para os argumentos da chamada em ordem, um valor tipado por argumento.
-Para preço(7), arguments é [{"kind":"number","value":"7"}]. Sem chamada concreta use static e [].
+arguments contém somente argumentos passados à função. Para f(7), use [{"kind":"number","value":"7"}].
+Use stub=[] por padrão. Se a especificação simula o retorno de uma dependência para testar o código,
+use scope call, o nome da dependência em function, seus argumentos reais em arguments e um único
+retorno simulado em stub. Se fonte() devolver "abc", use arguments=[] e
+stub=[{"function":"fonte","returns":{"kind":"text","value":"abc"}}]. actual é o resultado do
+código sob teste. O retorno esperado de uma chamada comum não é simulação. Separe cenários.
+Sem chamada concreta use static com arguments=[] e stub=[].
 Para uma métrica, informe apenas o valor pedido. Para um teste, informe se ele passa.
 Mantenha unidade, tipo e resultado completo conforme spec. Não misture chamadas."""
 JUDGE = (
@@ -105,7 +113,10 @@ def inputs(row):
     args = row["arguments"]
     if not isinstance(args, list) or len(args) > 32:
         raise Invalid()
-    if row["scope"] == "static" and not args:
+    stub = row["stub"]
+    if not isinstance(stub, list) or len(stub) > 1:
+        raise Invalid()
+    if row["scope"] == "static" and not args and not stub:
         return ""
     if row["scope"] != "call":
         raise Invalid()
@@ -113,6 +124,28 @@ def inputs(row):
     if "?" in items:
         raise Invalid("unbound_input")
     key = "[" + ",".join(items) + "]"
+    if stub:
+        # O cenário faz parte da identidade usada pelo voto, pela conferência e pelo cache.
+        fields(stub[0], STUB)
+        name = stub[0]["function"]
+        if (
+            not isinstance(name, str)
+            or len(name) > 160
+            or not all(part.isidentifier() for part in name.split("."))
+        ):
+            raise Invalid()
+        returned = literal(stub[0]["returns"])
+        if returned == "?":
+            raise Invalid("unbound_input")
+        key = (
+            '{"function":'
+            + json.dumps(name)
+            + ',"arguments":'
+            + key
+            + ',"returns":'
+            + returned
+            + "}"
+        )
     if len(key) > 4096:
         raise Invalid()
     return key

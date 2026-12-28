@@ -40,3 +40,23 @@ tests:
   - type: javascript
     value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
       === "unbound_input"
+- vars:
+    caso: retorno_tipado
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: retorno_divergente
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "disagreement"
+- vars:
+    caso: retorno_ausente
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: retorno_duplicado
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"

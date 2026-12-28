@@ -95,7 +95,12 @@ def fake(self, prompt, payload, schema):
     value = lambda n: {"kind": "number", "value": str(n)}
 
     def row(x):
-        return {"scope": "call", "arguments": [value(x)], "actual": value(x * 2)}
+        return {
+            "scope": "call",
+            "stub": [],
+            "arguments": [value(x)],
+            "actual": value(x * 2),
+        }
 
     if "findings" in schema["properties"]:
         items = []

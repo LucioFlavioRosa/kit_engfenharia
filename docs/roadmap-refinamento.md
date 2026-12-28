@@ -1,6 +1,6 @@
 # Refinamento e estabilização · 2.1.0rc4
 
-[Etapas 26 a 29](roadmap-v2-1.md) · [Ambientes e adoção](roadmap-ambientes.md) · [Como validar a rc4](validacao-rc4.md)
+[Continuação na rc5](roadmap-rc5.md) · [Etapas 26 a 29](roadmap-v2-1.md) · [Ambientes e adoção](roadmap-ambientes.md) · [Como validar a rc4](validacao-rc4.md)
 
 **Decisão de 28/12/2026** — Manter o protocolo 3 no uso cotidiano. O protocolo 4, a recuperação de respostas inválidas, a seleção progressiva e a deduplicação semântica exigem adesão explícita. O benchmark continua fora dos PRs. Os gates preservam o funcionamento independente de login e de chamadas de IA.
 

@@ -79,7 +79,12 @@ def value(raw, kind="number"):
 
 
 def observation(x, actual):
-    return {"scope": "call", "arguments": [value(x)], "actual": value(actual)}
+    return {
+        "scope": "call",
+        "stub": [],
+        "arguments": [value(x)],
+        "actual": value(actual),
+    }
 
 
 def check4(*blind, retry=False, vote=None):
@@ -284,6 +289,7 @@ def test_nested_lists_and_static_scope():
 
     nested = {
         "scope": "call",
+        "stub": [],
         "arguments": [value("[1,2,3,4,5]", "array"), value("2")],
         "actual": value("5"),
     }
