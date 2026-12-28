@@ -31,8 +31,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # os gates comparam com o ponto em que a branch saiu da base
 
-      # A candidata 2.1.0rc2 fixa o commit do pacote e da Action.
-      - uses: LucioFlavioRosa/kit_engfenharia/gates@b7fd918097363081ef89a52b497ac9c1b9ebf9e1
+      # A candidata 2.1.0rc3 fixa o commit do pacote e da Action.
+      - uses: LucioFlavioRosa/kit_engfenharia/gates@133ab7f53e9aaef35d6b99cd77664d4a1b0c7fa3
         with:
           python-version: ${{ inputs.python-version }}
           install-command: ${{ inputs.install-command }}

@@ -78,6 +78,11 @@ outra amostra, o [ensaio cruzado real](revisao-progressiva.md#validar-com-claude
 e o atendimento conjunto dos critérios de precisão, detecção, tempo,
 chamadas e repetições. Nenhum benchmark entra no fluxo diário.
 
+O pacote e a Action da rc3 estão no commit local
+`133ab7f53e9aaef35d6b99cd77664d4a1b0c7fa3`. O workflow desta branch
+depende de publicar esse commit antes de usá-lo no GitHub. As tags existentes
+permanecem intactas.
+
 ## Resultado pareado com Codex na rc1
 
 O ensaio usa risco crítico. `Auto` inclui o generalista e os perfis escolhidos
