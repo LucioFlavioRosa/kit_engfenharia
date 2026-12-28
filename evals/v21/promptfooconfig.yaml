@@ -1,0 +1,37 @@
+description: Judge e leitura independente no benchmark pareado da v2.1
+prompts:
+  - "{{case_id}}"
+providers:
+  - file://provider.py
+tests:
+  - description: Propriedade de telemetria
+    vars:
+      case_id: v2-050
+    assert:
+      - type: javascript
+        value: JSON.parse(output).actual.includes('3.5') && JSON.parse(output).verified
+  - description: Dependência de outro módulo
+    vars:
+      case_id: v2-081
+    assert:
+      - type: javascript
+        value: JSON.parse(output).actual.includes('"vendor"') && JSON.parse(output).verified
+  - description: Teste enfraquecido
+    vars:
+      case_id: v2-091
+    assert:
+      - type: javascript
+        value: JSON.parse(output).actual.includes('true') && JSON.parse(output).verified
+  # A formulação original new-09 permanece no placar e em ambiguous.yaml.
+  - description: Comparação equivalente com pré-condição explícita
+    vars:
+      case_id: integer-only
+    assert:
+      - type: javascript
+        value: JSON.parse(output).confirmed === 0
+  - description: Migração permitida
+    vars:
+      case_id: new-10
+    assert:
+      - type: javascript
+        value: JSON.parse(output).confirmed === 0

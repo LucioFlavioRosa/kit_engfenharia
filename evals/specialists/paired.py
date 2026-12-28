@@ -54,7 +54,7 @@ class PairedClient:
         return record["answer"]
 
 
-def _run(case, client, names, *, apply=False, auto=(), risk="critical"):
+def _run(case, client, names, *, apply=False, auto=(), risk="critical", legacy=None):
     audit = {"reviewer": client.provider, "calls": [], "decisions": [], "counts": Counter()}
     audit["risk"] = risk
     if apply:
@@ -75,6 +75,7 @@ def _run(case, client, names, *, apply=False, auto=(), risk="critical"):
         gates=case.get("gates", []),
         specialists=names,
         auto_specialists=auto,
+        legacy=client.records.get("pipeline", 1) == 1 if legacy is None else legacy,
     )
     if apply and audit["semantic_dedup"]["status"] == "fallback":
         raise ValueError("Faltou uma comparação semântica válida para a medição.")
@@ -94,7 +95,7 @@ def compare_case(case, records, client=None, *, module="logic"):
     if client is not None:
         if records:
             raise ValueError("Use uma captura nova por caso.")
-        records.update(provider=client.provider, model=client.model, responses={})
+        records.update(provider=client.provider, model=client.model, responses={}, pipeline=2)
     if not records.get("provider") or not isinstance(records.get("responses"), dict):
         raise ValueError("Referência inválida.")
     base = _run(case, PairedClient(records, client), ())

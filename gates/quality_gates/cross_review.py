@@ -16,6 +16,7 @@ from .ai_review import AIReview, Finding, read_ai_review
 from .common import CONFIG_FILE, SetupError
 from .logic_review import (
     PROBE,
+    PROBE_V1,
     _added_lines,
     _diff,
     _judge,
@@ -90,7 +91,7 @@ class Tracked:
     def __call__(self, instruction: str, payload: dict, schema: dict) -> dict:
         entry = {
             "provider": self.client.provider,
-            "role": "probe" if instruction == PROBE else self.role,
+            "role": "probe" if instruction in (PROBE, PROBE_V1) else self.role,
             "model": sanitize(self.client.model) if self.client.model else None,
             "status": "invalid",
         }
@@ -152,10 +153,22 @@ def _routes(original: AIReview, rows: list[dict], gates: list, disputes: tuple[s
     return routes
 
 
-def _assess(item: Finding, route: str, judge: Tracked | None, context: dict, has_spec: bool) -> dict:
+def _probe_owners(audit: dict) -> dict[str, str]:
+    if "semantic_dedup" in audit or audit["selection"]["mode"] not in ("auto", "mixed"):
+        return {}
+    return {
+        key: entry["id"] for entry in audit["reviewers"] if entry["selection"] in ("default", "auto")
+        for key in entry["finding_ids"]
+    }
+
+
+def _assess(item: Finding, route: str, judge: Tracked | None, context: dict, has_spec: bool,
+            *, legacy: bool, owner: str | None, probes: dict) -> dict:
     if route in ("judge", "disputed") and judge is not None:
         judge.finding_id = item.finding_id
-        return asdict(_judge(judge, context, item, has_spec))
+        if route == "disputed" or item.severity == "critical" or item.category in ("security", "contract"):
+            owner = None
+        return asdict(_judge(judge, context, item, has_spec, legacy=legacy, owner=owner, probes=probes))
     reason = "disabled" if route in ("judge", "disputed") else route
     return {"finding_id": item.finding_id, "decision": "skipped", "reason": reason}
 
@@ -170,6 +183,7 @@ def _evaluate(
     judge_client: CLI | None,
     has_spec: bool,
     diff: str,
+    *, legacy: bool,
 ) -> AIReview:
     judge = Tracked(judge_client, audit["calls"], "judge") if judge_client else None
     repeated = duplicates(original, rows)
@@ -180,6 +194,7 @@ def _evaluate(
         audit["filter_version"] = semantic_dedup.VERSION
         compare = Tracked(judge_client, audit["calls"], "semantic") if judge_client else None
         proposals = semantic_dedup.plan(audit, original, routes, diff, context["spec"] if has_spec else "", compare)
+    owners, probes = _probe_owners(audit), {}
     confirmed = set()
     # Avalia o representante primeiro. Nunca dispensa um relato por hipótese descartada.
     ordered = sorted(enumerate(original.findings), key=lambda pair: pair[1].finding_id in proposals)
@@ -190,7 +205,7 @@ def _evaluate(
             route = "duplicate"
             repeated[key] = proposals[key]
             audit["semantic_dedup"]["applied"][key] = proposals[key]
-        entry = _assess(item, route, judge, context, has_spec)
+        entry = _assess(item, route, judge, context, has_spec, legacy=legacy, owner=owners.get(key), probes=probes)
         entry["route"] = route
         if entry["decision"] == "confirmed":
             confirmed.add(key)
@@ -235,8 +250,8 @@ def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple
     audit["status"] = "completed"
 
 
-def _module_audit(audit: dict, choices: tuple[selection.Choice, ...]) -> None:
-    audit["selection"] = selection.summary(choices)
+def _module_audit(audit: dict, choices: tuple[selection.Choice, ...], *, legacy=False) -> None:
+    audit["selection"] = selection.summary(choices, legacy=legacy)
     audit["reviewers"] = [
         {**choice.describe(), "version": choice.module.version,
          "status": "skipped" if choice.reason == "risk" else "not_run", "finding_ids": []}
@@ -245,9 +260,9 @@ def _module_audit(audit: dict, choices: tuple[selection.Choice, ...]) -> None:
 
 
 def _collect(source: reviewers.ReviewInput, audit: dict, client: CLI,
-             choices: tuple[selection.Choice, ...]) -> tuple[AIReview, list[dict]]:
+             choices: tuple[selection.Choice, ...], *, legacy=False) -> tuple[AIReview, list[dict]]:
     """Mantém a autoria de cada ocorrência e só libera o lote completo para o Judge."""
-    _module_audit(audit, choices)
+    _module_audit(audit, choices, legacy=legacy)
     findings, rows, owners = [], [], []
     try:
         for choice, entry in zip(choices, audit["reviewers"], strict=True):
@@ -290,11 +305,11 @@ def _inputs(diff: str, spec: str, gates: list[dict]) -> tuple[str, dict, reviewe
 def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_client: CLI | None,
                 *, gates: list[dict], disputes: tuple[str, ...] = (),
                 specialists: tuple[str, ...] = (), auto_specialists: tuple[str, ...] = (),
-                graph_policy: Policy | None = None, head: str = "") -> AIReview:
+                graph_policy: Policy | None = None, head: str = "", legacy: bool = False) -> AIReview:
     """Executa a mesma revisão nos commits reais e nos cenários do benchmark."""
     clean_diff, context, source = _inputs(diff, spec, gates)
     choices = selection.plan(specialists, auto_specialists, critical=audit.get("risk") == "critical",
-                             source=source, diff=clean_diff)
+                             source=source, diff=clean_diff, legacy=legacy)
     if graph_policy and graph_policy.codegraph_paths:
         related, audit["codegraph"] = graph_context.load(
             head, source.added_lines, graph_policy.codegraph_paths, graph_policy.codegraph_bytes
@@ -302,10 +317,10 @@ def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_c
         if related:
             source = replace(source, related=related)
             context["related"] = related
-    original, rows = _collect(source, audit, reviewer_client, choices)
+    original, rows = _collect(source, audit, reviewer_client, choices, legacy=legacy)
     seen = {f"{item.file}:{item.line}" for item in original.findings}
     audit["unmatched_disputes"] = [sanitize(loc) for loc in disputes if loc not in seen]
-    return _evaluate(audit, context, original, rows, gates, disputes, judge_client, source.has_spec, clean_diff)
+    return _evaluate(audit, context, original, rows, gates, disputes, judge_client, source.has_spec, clean_diff, legacy=legacy)
 
 
 def _load(path: Path, output: Path | None, author: str, risk: str, disputes: tuple[str, ...]) -> dict:

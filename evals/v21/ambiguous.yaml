@@ -1,0 +1,7 @@
+# Diagnóstico preservado. A resposta capturada falha neste controle original.
+- description: Comparação com domínio implícito, controle new-09
+  vars:
+    case_id: new-09
+  assert:
+    - type: javascript
+      value: JSON.parse(output).confirmed === 0

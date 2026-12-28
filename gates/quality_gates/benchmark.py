@@ -108,12 +108,12 @@ def digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def versions() -> dict:
+def versions(*, legacy=False) -> dict:
     """Identifica instruções e contratos de resposta de cada etapa."""
     return {
         "reviewer": digest([cross_review.PROMPT, cross_review.SCHEMA]),
-        "judge": digest([logic_review.JUDGE, logic_review.VERDICT]),
-        "probe": digest(logic_review.PROBE),
+        "judge": digest([logic_review.JUDGE_V1 if legacy else logic_review.JUDGE, logic_review.VERDICT]),
+        "probe": digest(logic_review.PROBE_V1 if legacy else logic_review.PROBE),
     }
 
 

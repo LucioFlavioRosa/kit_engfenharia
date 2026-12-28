@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import tokenize
 from collections import Counter
 from dataclasses import replace
 
@@ -68,4 +70,31 @@ def equivalent(left: str, right: str) -> bool:
     try:
         return _parse(left) == _parse(right)
     except (ValueError, RecursionError):
+        return False
+
+
+def _container(value: str) -> str:
+    """Aceita aspas simples em coleções pequenas, sem executar expressões."""
+    if len(value) > 8192 or not value.startswith(("[", "{")) or "'" not in value:
+        return value
+    parts = []
+    for token in tokenize.generate_tokens(io.StringIO(value).readline):
+        raw = token.string
+        if token.type == tokenize.STRING and raw.startswith("'"):
+            if "\\" in raw or raw.startswith("'" * 3) or "\n" in raw:
+                raise ValueError("Literal ambíguo.")
+            raw = json.dumps(raw[1:-1])
+        parts.append(token._replace(string=raw))
+    return tokenize.untokenize(parts)
+
+
+def same_result(left: str, right: str) -> bool:
+    """Preserva ordem de listas, tipos, precisão e a estrutura inteira do resultado."""
+    if equivalent(left, right):
+        return True
+    if not all(v.startswith(("[", "{")) for v in (left, right)):
+        return False
+    try:
+        return _parse(_container(left)) == _parse(_container(right))
+    except (ValueError, RecursionError, tokenize.TokenError, SyntaxError):
         return False

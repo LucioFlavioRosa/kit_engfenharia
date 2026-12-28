@@ -8,9 +8,10 @@ from pathlib import PurePosixPath
 
 from .. import reviewers
 from ..logic_review import _diff_rows
+from .changes import refine
 from .contract import Reviewer, ReviewInput
 
-VERSION = 1
+VERSION = 2
 MODES = ("general", "manual", "auto", "mixed")
 SOURCES = ("default", "manual", "auto", "disabled")
 REASONS = (
@@ -31,6 +32,13 @@ class Rule:
 
 # Os sinais secundários complementam os principais apenas no risco crítico.
 RULES = {
+    "module_change": Rule(direct=("architecture",)),
+    "access_guard": Rule(direct=("security",)),
+    "merge_order": Rule(direct=("data_integrity",)),
+    "allocation": Rule(direct=("data_integrity",)),
+    "materialization": Rule(direct=("performance",)),
+    "condition": Rule(direct=("logic",)),
+    "threshold": Rule(direct=(), critical=("logic",)),
     "business": Rule(direct=("logic",)),
     "payments": Rule(direct=("logic", "data_integrity"), critical=("security",)),
     "transaction": Rule(direct=("data_integrity",)),
@@ -116,7 +124,7 @@ def _new_shape(changes: list[tuple[int, str, str]]) -> bool:
     return any(k["-"] and k["+"] and k["-"] != k["+"] for k in shapes.values())
 
 
-def _signals(path: str, changes: list[tuple[int, str, str]]) -> set[str]:
+def _signals(path: str, changes: list[tuple[int, str, str]], *, legacy: bool) -> set[str]:
     name = path.lower()
     suffix = PurePosixPath(name).suffix
     matched = {code for code, pattern in PATH_PATTERNS.items() if pattern.search(name)}
@@ -138,10 +146,10 @@ def _signals(path: str, changes: list[tuple[int, str, str]]) -> set[str]:
         matched.add("response_shape")
     for _, _, line in changes:
         matched.update(_code_signals(line))
-    return matched
+    return matched if legacy else refine(changes, matched)
 
 
-def signals(diff: str, source: ReviewInput) -> set[str]:
+def signals(diff: str, source: ReviewInput, *, legacy=False) -> set[str]:
     """Ignora contexto e arquivos sem linha nova onde ancorar um achado."""
     files: dict[str, list[tuple[int, str, str]]] = {
         path: [] for path in source.added_lines
@@ -152,7 +160,7 @@ def signals(diff: str, source: ReviewInput) -> set[str]:
         text = code.strip()
         if text and not text.startswith(("#", "//", "-- ", "/*", "* ")):
             files[path].append((hunk, side, text))
-    return {key for name, lines in files.items() for key in _signals(name, lines)}
+    return {key for name, lines in files.items() for key in _signals(name, lines, legacy=legacy)}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -206,6 +214,7 @@ def plan(
     critical: bool,
     source: ReviewInput | None = None,
     diff: str = "",
+    legacy: bool = False,
 ) -> tuple[Choice, ...]:
     """A lista manual tem precedência. Uma dispensa por risco não precisa ler o diff."""
     registry = reviewers.REGISTRY
@@ -214,21 +223,21 @@ def plan(
     origins.update({m.id: "manual" for m in fixed})
     origins[reviewers.GENERAL.id] = "default"
     modules = (reviewers.GENERAL, *registry.specialists) if auto else fixed
-    found = signals(diff, source) if auto and source else set()
+    found = signals(diff, source, legacy=legacy) if auto and source else set()
     return tuple(
         _choose(m, origins.get(m.id, "disabled"), found, critical, source)
         for m in modules
     )
 
 
-def summary(choices: tuple[Choice, ...]) -> dict:
+def summary(choices: tuple[Choice, ...], *, legacy=False) -> dict:
     origins = {c.selection for c in choices}
     if "auto" in origins:
         mode = "mixed" if "manual" in origins else "auto"
     else:
         mode = "manual" if "manual" in origins else "general"
     return {
-        "version": VERSION,
+        "version": 1 if legacy else VERSION,
         "mode": mode,
         "planned_calls": sum(c.reason is None for c in choices),
     }
