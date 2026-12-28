@@ -1,0 +1,242 @@
+"""Cadastro local, retomada de clones e conferência da origem sem executar a aplicação."""
+
+from __future__ import annotations
+
+import os
+import re
+import tempfile
+from pathlib import Path
+from urllib.parse import unquote
+
+from .core import Blocked, contained, home, load, name, run, write
+
+REMOTE = re.compile(
+    r"(?:(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)[\w.-]+/[\w.-]+|"
+    r"https://dev\.azure\.com/[\w.-]+/[\w.%-]+/_git/[\w.%-]+|"
+    r"(?:git@ssh\.dev\.azure\.com:|ssh://git@ssh\.dev\.azure\.com/)v3/[\w.-]+/[\w.%-]+/[\w.%-]+)"
+)
+
+
+def origin(url, *, local=False):
+    if local and Path(url).is_absolute() and not url.startswith(("//", "\\\\")):
+        return str(Path(url).resolve())
+    if (
+        REMOTE.fullmatch(url)
+        and "%" not in url.replace("%20", "")
+        and not any(s in (".", "..") for s in unquote(url).split("/"))
+    ):
+        return url
+    raise Blocked(
+        "Use uma URL GitHub ou Azure DevOps sem credenciais ou parâmetros. Informe --local para um repositório local absoluto."
+    )
+
+
+def git(root, *args, check=True, timeout=45):
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"}
+    }
+    env.update(GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0", GIT_LFS_SKIP_SMUDGE="1")
+    return run(
+        [
+            "git",
+            "-c",
+            "core.hooksPath=" + os.devnull,
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "submodule.recurse=false",
+            *args,
+        ],
+        cwd=root,
+        check=check,
+        env=env,
+        timeout=timeout,
+        reason="Falha no Git. Confira origem, VPN e permissão. Repita o cadastro para retomar.",
+    )
+
+
+def registry():
+    return load(contained(home(), "clients.json"), {"clients": {}, "active": None})
+
+
+def select(client=None):
+    db = registry()
+    key = client or db["active"]
+    if not key and len(db["clients"]) == 1:
+        key = next(iter(db["clients"]))
+    if not key or name(key) not in db["clients"]:
+        raise Blocked(
+            "Indique o cliente com --client. Consulte kit environments ou use kit init."
+        )
+    return db["clients"][key]
+
+
+def activate(client):
+    selected = select(name(client))
+    db = registry()
+    db["active"] = client
+    write(contained(home(), "clients.json"), db)
+    return selected
+
+
+def destinations(env):
+    root = Path(env["root"])
+    if not root.is_absolute() or root.resolve() != root or root == Path(root.anchor):
+        raise Blocked("Pasta do cliente inválida ou movida.")
+    return {name(key): contained(root, key) for key in env["repos"]}
+
+
+def verify(path, expected):
+    if (
+        not (path / ".git").exists()
+        or (path / ".git").is_symlink()
+        or Path(git(path, "rev-parse", "--show-toplevel").stdout.strip()).resolve()
+        != path
+    ):
+        raise Blocked("Pasta ocupada ou repositório inválido. Escolha uma pasta livre.")
+    remote = git(
+        path, "config", "--get", "remote.origin.url", check=False
+    ).stdout.strip()
+    if remote.removesuffix(".git") != expected.removesuffix(".git"):
+        raise Blocked("A origem diverge do cadastro. Nenhum arquivo foi descartado.")
+
+
+def verified(env):
+    if env.get("blocked"):
+        raise Blocked(
+            "Cadastro incompleto. Libere o acesso e repita kit init --apply para retomar."
+        )
+    paths = destinations(env)
+    for key, path in paths.items():
+        verify(path, env["repos"][key])
+    return paths
+
+
+def ensure(path, url, apply):
+    if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        verify(path, url)
+        return "reused"
+    if not apply:
+        return "planned"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # A pasta definitiva recebe um clone completo, nunca uma árvore parcial.
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".kit-clone-") as tmp:
+        staging = Path(tmp) / "repo"
+        git(
+            path.parent,
+            "clone",
+            "--no-hardlinks",
+            "--no-recurse-submodules",
+            "--",
+            url,
+            str(staging),
+            timeout=600,
+        )
+        verify(staging, url)
+        if path.exists():
+            path.rmdir()  # somente se continuar vazia
+        staging.rename(path)
+    return "cloned"
+
+
+def register(client, root=None, repos=(), *, apply=False, local=False, mode=None):
+    client = name(client)
+    db = registry()
+    prior = db["clients"].get(client)
+    if not prior and (not root or not repos):
+        raise Blocked("Para um cliente novo informe --root PASTA e --repo apelido=URL.")
+    path = Path(root or prior["root"]).expanduser().resolve()
+    if (
+        path == Path(path.anchor)
+        or path == Path.home()
+        or path.is_relative_to(home())
+        or home().is_relative_to(path)
+    ):
+        raise Blocked("Escolha uma pasta exclusiva para o cliente.")
+    if prior and str(path) != prior["root"]:
+        raise Blocked(
+            "O cliente já possui outra pasta. Confirme o cadastro antes de mudar."
+        )
+    for key, entry in db["clients"].items():
+        other = Path(entry["root"])
+        if key != client and (path.is_relative_to(other) or other.is_relative_to(path)):
+            raise Blocked(
+                "A pasta pertence a outro cliente. Escolha uma pasta independente."
+            )
+    sources = dict((prior or {}).get("repos", {}))
+    for spec in repos:
+        alias, sep, url = spec.partition("=")
+        name(alias)
+        if not sep:
+            raise Blocked("Use --repo apelido=URL.")
+        url = origin(url, local=local)
+        if alias in sources and sources[alias] != url:
+            raise Blocked(
+                "Origem diferente da registrada. O clone existente foi preservado."
+            )
+        sources[alias] = url
+    if prior and mode and mode != prior["mode"]:
+        raise Blocked(
+            "O modo é fixado por cliente. Use outro ambiente para testar uma alternativa."
+        )
+    env = {
+        "client": client,
+        "root": str(path),
+        "repos": sources,
+        "mode": mode or (prior or {}).get("mode", "docker"),
+        "blocked": list(sources),
+    }
+    details = {
+        "client": client,
+        "mode": env["mode"],
+        "planned": [],
+        "reused": [],
+        "cloned": [],
+        "blocked": [],
+        "reasons": {},
+    }
+    for key, dest in destinations(env).items():
+        try:
+            action = ensure(dest, sources[key], apply)
+            details[action].append(key)
+            env["blocked"].remove(key)
+        except (Blocked, OSError) as exc:
+            details["blocked"].append(key)
+            details["reasons"][key] = (
+                str(exc)
+                if isinstance(exc, Blocked)
+                else "Confira as permissões da pasta."
+            )
+        if apply:
+            db["clients"][client] = env
+            write(contained(home(), "clients.json"), db)
+    return details
+
+
+def describe(root):
+    branch = git(root, "branch", "--show-current").stdout.strip()
+    return {
+        "branch": branch or "HEAD",
+        "commit": git(root, "rev-parse", "HEAD").stdout.strip(),
+        "dirty": bool(git(root, "status", "--porcelain").stdout),
+        "ci": [
+            title
+            for folder, title in (
+                (".github/workflows", "GitHub Actions"),
+                ("azure-pipelines.yml", "Azure Pipelines"),
+            )
+            if (root / folder).exists()
+        ],
+        "installed": (root / ".quality-kit.json").is_file(),
+        "languages": [
+            label
+            for filename, label in (
+                ("pyproject.toml", "Python"),
+                ("requirements.txt", "Python/pip"),
+                ("package.json", "Node"),
+            )
+            if (root / filename).is_file()
+        ],
+    }
