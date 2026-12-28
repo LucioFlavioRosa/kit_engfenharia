@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 35
     env:
       PYTHONUTF8: "1"
     steps:
@@ -26,7 +26,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - run: python -m pip install ./gates
+      - run: python -m pip install ./gates ./workstation
       - run: python -m pip check
-      - run: python -m pytest -q gates/tests/test_windows28.py gates/tests/test_judge21.py
+      - run: python -m pytest -q gates/tests/test_windows28.py gates/tests/test_judge21.py workstation/tests
       - run: python gates/tests/ci_adoption.py
+      - name: Montar a distribuição desta plataforma
+        run: python workstation/bundle.py kit.zip
+      - name: Conferir instalação, repetição, integridade e desinstalação
+        run: python workstation/tests/ci_bundle.py kit.zip
+      - name: Executar os ensaios de Docker no Linux
+        if: runner.os == 'Linux'
+        run: sh workstation/tests/ci_container.sh

@@ -1,0 +1,22 @@
+# Pipeline opcional da cópia do kit. O pipeline de gates do consumidor continua obrigatório.
+trigger: none
+pr: none
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - checkout: self
+    persistCredentials: false
+    fetchDepth: 0
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.12'
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '22.x'
+  - bash: |
+      set -eu
+      python -m pip install ./gates ./workstation
+      python -m pip check
+      python -m pytest -q workstation/tests
+      sh workstation/tests/ci_container.sh
+    displayName: Testar os mesmos serviços e gates descartáveis do ambiente local

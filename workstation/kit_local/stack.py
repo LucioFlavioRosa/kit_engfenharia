@@ -343,6 +343,12 @@ class Stack:
                 for k, v in self.compose["services"].items()
             },
             "native": sorted(self.native),
+            "tasks": {
+                key: sorted(
+                    set(meta) & {"test", "check", "quick", "smoke", "migrate", "seed"}
+                )
+                for key, meta in self.meta.items()
+            },
             "generated": {k: v["Dockerfile"] for k, v in self.files.items()},
             "configuration": self.fingerprint()[:12],
         }
@@ -360,7 +366,20 @@ def validate_environment(spec, services):
         raise Blocked(
             "Declare variáveis explícitas para o ambiente de desenvolvimento."
         )
+    from quality_gates.redaction import SECRET_NAME
+
     for key, value in values.items():
+        if (
+            key == "POSTGRES_HOST_AUTH_METHOD"
+            and value == "trust"
+            and spec.get("image", "").startswith("postgres:")
+            and not spec.get("ports")
+        ):
+            continue
+        if not isinstance(key, str) or SECRET_NAME.search(key):
+            raise Blocked(
+                "Remova credenciais literais da configuração de serviços. Use dados sintéticos locais."
+            )
         if PROD.search(str(value)) or "://" in str(value):
             raise Blocked(
                 "Destino externo ou de produção. Selecione somente serviços locais."
@@ -388,9 +407,23 @@ def add_service(config, root, key, raw, env):
     config.paths[key] = root
     spec = {k: v for k, v in raw.items() if k in ALLOWED}
     if env["mode"] == "native" or (env["mode"] == "hybrid" and meta.get("native")):
+        if "health" in meta:
+            command(meta["health"])
+        if spec.keys() - {"command", "depends_on"}:
+            raise Blocked(
+                "O serviço nativo admite command e depends_on. Use um perfil próprio sem opções de container."
+            )
+        meta["depends_on"] = list(spec.get("depends_on", []))
+        meta.setdefault("role", "application")
         config.native[key] = command(spec.get("command"))
         config.meta[key] = meta
         return
+    if (meta.get("role") == "database" or role(key, spec) == "database") and (
+        spec.get("ports") or "port" in meta
+    ):
+        auth = spec.get("environment", {})
+        if "trust" in json.dumps(auth).lower():
+            raise Blocked("O banco sem senha deve permanecer na rede privada.")
     if "build" in spec:
         spec["build"] = build_spec(root, spec["build"])
         file = Path(spec["build"]["context"]) / spec["build"].get(
@@ -449,7 +482,7 @@ def role(key, spec):
     return "application"
 
 
-def plan(env, testing=False):
+def plan(env, testing=False, *, stopping=False):
     roots = verified(env)
     client = name(env["client"])
     suffix = hashlib.sha256((str(env["root"]) + "/" + client).encode()).hexdigest()[:10]
@@ -457,7 +490,9 @@ def plan(env, testing=False):
         client, "kit-" + client + "-" + suffix + ("-test" if testing else ""), testing
     )
     for alias, root in roots.items():
-        settings = compatible(root, env, "status")
+        settings = (
+            policy(root).get("kit", {}) if stopping else compatible(root, env, "status")
+        )
         services, volumes = services_for(root, alias, settings)
         if not services and not settings.get("library"):
             raise Blocked(
@@ -488,6 +523,10 @@ def plan(env, testing=False):
                 )
             add_service(config, root, key, raw, env)
     services = config.compose["services"]
+    if not config.meta:
+        raise Blocked(
+            "Nenhum serviço identificado. Para uma biblioteca use kit install e kit gates."
+        )
     for key, spec in services.items():
         validate_environment(spec, services)
         if set(spec.get("depends_on", [])) - services.keys():

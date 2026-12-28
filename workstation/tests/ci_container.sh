@@ -1,0 +1,10 @@
+#!/bin/sh
+# Execute a partir da raiz da cópia do kit, com Python e Node selecionados no CI.
+set -eu
+folder=$(mktemp -d)
+python -m pip wheel --no-deps ./gates -w "$folder"
+cp workstation/containers/Dockerfile "$folder/"
+image="kit-gates:ci-$(python -c 'import uuid; print(uuid.uuid4().hex)')"
+docker build --tag "$image" "$folder"
+trap 'docker image rm "$image"' EXIT
+KIT_DOCKER_TESTS=1 KIT_TEST_IMAGE="$image" python -m pytest -q workstation/tests/test_runtime.py workstation/tests/test_gate_runtime.py
