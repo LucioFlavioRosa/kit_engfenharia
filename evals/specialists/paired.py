@@ -55,7 +55,10 @@ class PairedClient:
         return record["answer"]
 
 
-def _run(case, client, names, *, apply=False, auto=(), risk="critical", legacy=None):
+def _run(case, client, names, *, apply=False, auto=(), risk="critical", legacy=None,
+         progressive=False, judge=None):
+    judge = judge or client
+    start, other_start = len(client.durations), len(judge.durations)
     audit = {"reviewer": client.provider, "calls": [], "decisions": [], "counts": Counter()}
     audit["risk"] = risk
     if apply:
@@ -72,7 +75,8 @@ def _run(case, client, names, *, apply=False, auto=(), risk="critical", legacy=N
         case["spec"],
         audit,
         client,
-        client,
+        judge,
+        progressive=progressive,
         gates=case.get("gates", []),
         specialists=names,
         auto_specialists=auto,
@@ -80,8 +84,18 @@ def _run(case, client, names, *, apply=False, auto=(), risk="critical", legacy=N
     )
     if apply and audit["semantic_dedup"]["status"] == "fallback":
         raise ValueError("Faltou uma comparação semântica válida para a medição.")
-    for call, ms in zip(audit["calls"], client.durations, strict=True):
+    durations = {client.provider: iter(client.durations[start:])}
+    if client is not judge:
+        if client.provider == judge.provider:
+            raise ValueError("Use a mesma captura para um único provedor.")
+        durations[judge.provider] = iter(judge.durations[other_start:])
+    for call in audit["calls"]:
+        ms = next(durations[call["provider"]], None)
+        if type(ms) is not int or ms < 0:
+            raise ValueError("Duração ausente ou inválida.")
         call["duration_ms"] = ms
+    if any(list(times) for times in durations.values()):
+        raise ValueError("Durações sem chamada correspondente.")
     owners = {key: r["id"] for r in audit["reviewers"] for key in r["finding_ids"]}
     decisions = {d["finding_id"]: d for d in audit["decisions"]}
     findings = [

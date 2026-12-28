@@ -4,6 +4,24 @@
 
 ## Escopo e rastreabilidade
 
+**Integração local de 28/12/2026.** A branch `integracao/etapa-27-ambientes`
+une o piloto em `e34dccb` à [revisão progressiva](revisao-progressiva.md)
+em `23d7978`. Apenas nesta integração, `kit-consultoria 0.1.0.dev2` exige
+`quality-gates 2.1.0rc3`. O exemplo de consultoria segue a mesma versão.
+A revisão progressiva permanece opcional e desligada. A matriz preserva
+os testes do instalador e acrescenta as verificações offline da etapa 27.
+As referências e os artefatos anteriores da rc2 abaixo são históricos.
+
+O teste de instalação conjunta passou em macOS com Python 3.12, incluindo
+`pip check`, adoção fora da árvore, instalação repetida, recusa de pacote
+adulterado e preservação de arquivo personalizado na remoção. Os testes de
+compatibilidade locais passaram em 224 casos. Os 17 testes da execução
+com Docker passaram, incluindo os três cenários que a execução anterior
+pulou. Esses cenários verificam isolamento de dois clientes, ambiente
+híbrido e paridade dos gates entre o host e o container. Os dois totais
+têm casos em comum. Restam o resolvedor nativo do Windows e a avaliação
+com os dois provedores reais.
+
 | Entrega | Referência local | Conteúdo |
 |---|---|---|
 | Etapa 28 | `feat/etapa-28-rc2` em `6ab50d4` | A [candidata](roadmap-v2-1.md) corrige os quatro achados no código. A Action está fixada em `b7fd918`. |

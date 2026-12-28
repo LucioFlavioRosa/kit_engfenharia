@@ -27,7 +27,7 @@ from .logic_review import (
     _judge,
     change_context,
 )
-from .redaction import sanitize
+from .redaction import MASK, sanitize
 from .review_cli import CLI
 from .review_filters import POLICY_VERSION, duplicates, occurrences
 from .reviewers import selection
@@ -48,10 +48,13 @@ class Policy:
     semantic_dedup: str = "off"
     specialists: tuple[str, ...] = ()
     auto_specialists: tuple[str, ...] = ()
+    progressive: bool = False
     codegraph_paths: tuple[str, ...] = ()
     codegraph_bytes: int = 6000
 
     def __post_init__(self) -> None:
+        if type(self.progressive) is not bool:
+            raise ValueError("progressive deve ser booleano.")
         if type(self.timeout) is not int or not 1 <= self.timeout <= 1800 or type(self.judge) is not bool:
             raise ValueError("Política inválida.")
         if self.semantic_dedup not in semantic_dedup.MODES:
@@ -199,6 +202,7 @@ def _evaluate(
     has_spec: bool,
     diff: str,
     *, legacy: bool,
+    first_vote: dict | None = None,
 ) -> AIReview:
     judge = Tracked(judge_client, audit["calls"], "judge") if judge_client else None
     repeated = duplicates(original, rows)
@@ -220,7 +224,10 @@ def _evaluate(
             route = "duplicate"
             repeated[key] = proposals[key]
             audit["semantic_dedup"]["applied"][key] = proposals[key]
-        entry = _assess(item, route, judge, context, has_spec, legacy=legacy, owner=owners.get(key), probes=probes)
+        if first_vote and key == first_vote["finding_id"] and route == "judge":
+            entry = first_vote
+        else:
+            entry = _assess(item, route, judge, context, has_spec, legacy=legacy, owner=owners.get(key), probes=probes)
         entry["route"] = route
         if entry["decision"] == "confirmed":
             confirmed.add(key)
@@ -260,13 +267,14 @@ def _execute(data: dict, audit: dict, spec: str, policy: Policy, disputes: tuple
     result = review_diff(diff, spec, audit, policy.client(audit["reviewer"]),
                          policy.client(audit["author"]) if policy.judge else None,
                          gates=_diagnostics(data), disputes=disputes, specialists=policy.specialists,
-                         auto_specialists=policy.auto_specialists, graph_policy=policy, head=data["head_sha"])
+                         auto_specialists=policy.auto_specialists, progressive=policy.progressive,
+                         graph_policy=policy, head=data["head_sha"])
     data["ai_review"] = result.to_dict()
     audit["status"] = "completed"
 
 
-def _module_audit(audit: dict, choices: tuple[selection.Choice, ...], *, legacy=False) -> None:
-    audit["selection"] = selection.summary(choices, legacy=legacy)
+def _module_audit(audit: dict, choices: tuple[selection.Choice, ...], *, legacy=False, conditional=None) -> None:
+    audit["selection"] = selection.summary(choices, legacy=legacy, conditional=conditional)
     audit["reviewers"] = [
         {**choice.describe(), "version": choice.module.version,
          "status": "skipped" if choice.reason == "risk" else "not_run", "finding_ids": []}
@@ -274,10 +282,24 @@ def _module_audit(audit: dict, choices: tuple[selection.Choice, ...], *, legacy=
     ]
 
 
+def _first_vote(result, audit, judge_client, context, *, legacy):
+    """Só uma confirmação com contraprova independente pode dispensar uma segunda geração."""
+    if len(result.findings) != 1:
+        return None
+    item = result.findings[0]
+    if (item.category != "functional" or item.severity not in ("medium", "high")
+            or result.rows[0]["gate_rule"] or MASK in item.evidence):
+        return None
+    judge = Tracked(judge_client, audit["calls"], "judge")
+    return _assess(item, "judge", judge, context, True, legacy=legacy, owner=None, probes={})
+
+
 def _collect(source: reviewers.ReviewInput, audit: dict, client: CLI,
-             choices: tuple[selection.Choice, ...], *, legacy=False) -> tuple[AIReview, list[dict]]:
-    """Mantém a autoria de cada ocorrência e só libera o lote completo para o Judge."""
-    _module_audit(audit, choices, legacy=legacy)
+             choices: tuple[selection.Choice, ...], *, legacy=False, conditional=None,
+             judge_client=None, context=None) -> tuple[AIReview, list[dict], dict | None]:
+    """Mantém a autoria. O voto antecipado vale só para a mesma ocorrência e revisão."""
+    _module_audit(audit, choices, legacy=legacy, conditional=conditional)
+    first_vote = None
     findings, rows, owners = [], [], []
     try:
         for choice, entry in zip(choices, audit["reviewers"], strict=True):
@@ -285,6 +307,10 @@ def _collect(source: reviewers.ReviewInput, audit: dict, client: CLI,
                 entry["status"] = "skipped"
                 continue
             module = choice.module
+            if first_vote and first_vote["decision"] == "confirmed" and module.id in conditional:
+                entry.update(status="skipped", reason="confirmed_general")
+                audit["selection"]["planned_calls"] -= 1
+                continue
             entry["status"] = "incomplete"
             reviewer = Tracked(client, audit["calls"], "reviewer", reviewer_id=module.id)
             answer = reviewer(module.prompt, source.payload(module.inputs), module.schema)
@@ -295,13 +321,15 @@ def _collect(source: reviewers.ReviewInput, audit: dict, client: CLI,
             findings.extend(result.findings)
             rows.extend(result.rows)
             owners.extend([entry] * len(result.findings))
+            if conditional and module is reviewers.GENERAL:
+                first_vote = _first_vote(result, audit, judge_client, context, legacy=legacy)
     finally:
         original = occurrences(findings)
         for item, owner in zip(original.findings, owners, strict=True):
             owner["finding_ids"].append(item.finding_id)
         audit["original"] = original.to_dict()
         audit["counts"]["candidates"] = len(original.findings)
-    return original, rows
+    return original, rows, first_vote
 
 
 def _inputs(diff: str, spec: str, gates: list[dict]) -> tuple[str, dict, reviewers.ReviewInput]:
@@ -320,7 +348,8 @@ def _inputs(diff: str, spec: str, gates: list[dict]) -> tuple[str, dict, reviewe
 def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_client: CLI | None,
                 *, gates: list[dict], disputes: tuple[str, ...] = (),
                 specialists: tuple[str, ...] = (), auto_specialists: tuple[str, ...] = (),
-                graph_policy: Policy | None = None, head: str = "", legacy: bool = False) -> AIReview:
+                graph_policy: Policy | None = None, head: str = "", legacy: bool = False,
+                progressive: bool = False) -> AIReview:
     """Executa a mesma revisão nos commits reais e nos cenários do benchmark."""
     clean_diff, context, source = _inputs(diff, spec, gates)
     choices = selection.plan(specialists, auto_specialists, critical=audit.get("risk") == "critical",
@@ -332,10 +361,17 @@ def review_diff(diff: str, spec: str, audit: dict, reviewer_client: CLI, judge_c
         if related:
             source = replace(source, related=related)
             context["related"] = related
-    original, rows = _collect(source, audit, reviewer_client, choices, legacy=legacy)
+    conditional = selection.conditional(
+        choices, source, clean_diff, disputes, judge_client is not None, audit.get("semantic_dedup", {}).get("mode")
+    ) if progressive else None
+    original, rows, first_vote = _collect(
+        source, audit, reviewer_client, choices, legacy=legacy, conditional=conditional,
+        judge_client=judge_client, context=context,
+    )
     seen = {f"{item.file}:{item.line}" for item in original.findings}
     audit["unmatched_disputes"] = [sanitize(loc) for loc in disputes if loc not in seen]
-    return _evaluate(audit, context, original, rows, gates, disputes, judge_client, source.has_spec, clean_diff, legacy=legacy)
+    return _evaluate(audit, context, original, rows, gates, disputes, judge_client, source.has_spec,
+                     clean_diff, legacy=legacy, first_vote=first_vote)
 
 
 def _load(path: Path, output: Path | None, author: str, risk: str, disputes: tuple[str, ...]) -> dict:
@@ -369,8 +405,11 @@ def preview(path: Path, spec: str, *, author: str, risk: str, grave: bool = Fals
         _, details["codegraph"] = graph_context.load(
             data["head_sha"], source.added_lines, policy.codegraph_paths, policy.codegraph_bytes
         )
+    conditional = selection.conditional(
+        choices, source, diff, disputes, policy.judge, policy.semantic_dedup
+    ) if policy.progressive else None
     return {
-        **details, "risk": risk, "reviewer": OTHER[author], "selection": selection.summary(choices),
+        **details, "risk": risk, "reviewer": OTHER[author], "selection": selection.summary(choices, conditional=conditional),
         "reviewers": [{**c.describe(), "selected": c.reason is None} for c in choices],
     }
 
@@ -412,7 +451,8 @@ def run(
     data["cross_review"] = audit
     if _skip(risk, grave, disputes):
         audit.update(status="skipped", reason="risk")
-        _module_audit(audit, selection.plan(policy.specialists, policy.auto_specialists, critical=False))
+        _module_audit(audit, selection.plan(policy.specialists, policy.auto_specialists, critical=False),
+                      conditional=[] if policy.progressive else None)
     else:
         try:
             _execute(data, audit, spec, policy, disputes)

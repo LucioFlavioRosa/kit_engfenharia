@@ -37,6 +37,8 @@ A [deduplicação semântica](docs/deduplicacao-semantica.md) continua opcional.
 
 Para o uso diário, consulte o [guia de contexto, correções e resumo de PR](docs/fluxo-v2.md).
 Para avaliar a política, veja o [benchmark de 100 casos](docs/benchmark-v2.md).
+A [avaliação da revisão progressiva](docs/revisao-progressiva.md) acrescenta
+25 casos em duas amostras. A opção experimental da rc3 local vem desligada.
 A [auditoria da candidata](docs/auditoria-v2.md) fecha o [roadmap técnico](docs/roadmap.md).
 
 Consulte também a [auditoria da v1 e comparação com o uReview](docs/auditoria-ureview.md) e o

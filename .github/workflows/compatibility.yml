@@ -28,7 +28,9 @@ jobs:
           node-version: "22"
       - run: python -m pip install ./gates ./workstation
       - run: python -m pip check
-      - run: python -m pytest -q gates/tests/test_windows28.py gates/tests/test_judge21.py workstation/tests
+      - run: >-
+          python -m pytest -q gates/tests/test_windows28.py gates/tests/test_judge21.py
+          gates/tests/test_progressive.py gates/tests/test_efficiency.py workstation/tests
       - run: python gates/tests/ci_adoption.py
       - name: Montar a distribuição desta plataforma
         run: python workstation/bundle.py kit.zip
