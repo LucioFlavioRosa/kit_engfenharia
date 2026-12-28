@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
+import tempfile
 import tomllib
 from importlib import metadata
 
@@ -163,7 +165,7 @@ def integrations(root, manifest, review):
                 (tools.get(c) or agent_check(c))["status"] == "ok"
                 for c in ("codex", "claude")
             ),
-            "A revisão cruzada requer dois CLIs compatíveis. Login não verificado.",
+            "A revisão cruzada requer dois CLIs compatíveis.",
             optional=True,
         )
     if manifest:
@@ -184,7 +186,74 @@ def integrations(root, manifest, review):
                 )
 
 
-def diagnose(root, base):
+def login(client):
+    """Somente sob --auth. Nunca registra a saída dos CLIs."""
+    path = locate(client)
+    if not path:
+        return "absent"
+    flags = ["login", "status"] if client == "codex" else ["auth", "status", "--json"]
+    try:
+        with tempfile.TemporaryDirectory(prefix="kit-auth-") as folder:
+            result = subprocess.run(
+                [path, *flags],
+                cwd=folder,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                encoding="utf-8",
+                timeout=10,
+                check=False,
+            )
+        if result.returncode:
+            return "login_required" if result.returncode == 1 else "unknown"
+        if client == "claude":
+            data = json.loads(result.stdout)
+            if not isinstance(data, dict) or type(data.get("loggedIn")) is not bool:
+                return "unknown"
+            if not data["loggedIn"]:
+                return "login_required"
+        return "active"
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return "unknown"
+
+
+def readiness(checks, review, required, auth):
+    gates = not any(c["status"] == "error" for c in checks)
+    tools = review and any(
+        c["id"] == "review_tools" and c["status"] == "ok" for c in checks
+    )
+    logins = (
+        {
+            c: (
+                auth.get(c, "unknown")
+                if isinstance(auth, dict)
+                else login(c)
+                if auth
+                else "unknown"
+            )
+            for c in ("claude", "codex")
+        }
+        if review
+        else {}
+    )
+    ready = tools and all(x == "active" for x in logins.values())
+    if required or (review and auth):
+        hint = (
+            "A revisão exige dois CLIs compatíveis. Confira as opções e repita doctor --auth."
+            if not tools
+            else "Verifique o login de Claude e Codex e repita doctor --auth."
+        )
+        checks.append(check("review_ready", ready, hint, optional=not required))
+    return {
+        "gates": gates,
+        "review": ready,
+        "review_required": required,
+        "review_tools": tools,
+        "login": logins,
+        "environment": gates and (ready or not required),
+    }
+
+
+def diagnose(root, base, *, auth=False):
     manifest = state(root)
     if read(root, CONFIG_FILE) is None:
         raise ValueError(
@@ -197,8 +266,7 @@ def diagnose(root, base):
     folder(root, config["source"])
     raw = tomllib.loads(read(root, CONFIG_FILE).decode("utf-8"))
     review = "cross_review" in raw and tier != "essencial"
-    if "cross_review" in raw:
-        Policy.load(root / CONFIG_FILE)
+    required = "cross_review" in raw and Policy.load(root / CONFIG_FILE).required
     if base.startswith("-"):
         raise ValueError("Base Git inválida.")
     merge = run(["git", "merge-base", base, "HEAD"])
@@ -241,6 +309,20 @@ def diagnose(root, base):
                 )
             )
     checks.extend(integrations(root, manifest, review))
+    status = readiness(checks, review, required, auth)
+    if auth and review:
+        for c in checks:
+            client = c["id"]
+            if client in status["login"] and c["status"] == "ok":
+                c["message"] = (
+                    "Opções disponíveis. Login "
+                    + {
+                        "active": "ativo",
+                        "absent": "indisponível",
+                        "login_required": "necessário",
+                    }.get(status["login"][client], "desconhecido")
+                    + "."
+                )
     return {
         "kit_version": VERSION,
         "python": sys.version.split()[0],
@@ -252,5 +334,6 @@ def diagnose(root, base):
             "quick": True,
         },
         "checks": checks,
-        "ready": not any(c["status"] == "error" for c in checks),
+        "readiness": status,
+        "ready": status["environment"],
     }

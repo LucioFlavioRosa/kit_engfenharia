@@ -42,3 +42,24 @@ def test_excludes_future_and_preserves_sample(tmp_path):
     r = evaluate(path, day, asof=day + timedelta(days=1))
     assert r["eligible"] == r["sampled"] == 1 and r["omissions"] == 0
     assert evaluate(path, day, asof=day + timedelta(days=30))["window_complete"]
+
+
+def test_evidence_requires_feedback_from_silent_review(tmp_path):
+    from datetime import date, timedelta
+
+    from kit_local import pilot
+
+    start = date(2026, 1, 1)
+    file = tmp_path / "pilot.sqlite"
+    pilot.record(file, "pr-a", start, True, "silent", None)
+    assert pilot.evaluate(file, start, asof=start)["adoption_evidence"] == "collecting"
+    later = start + timedelta(days=30)
+    report = pilot.evaluate(file, start, asof=later)
+    assert (
+        report["adoption_evidence"] == "insufficient"
+        and report["silent_unchecked"] == 1
+    )
+    pilot.record(file, "pr-a", start, True, "silent", 0)
+    assert (
+        pilot.evaluate(file, start, asof=later)["adoption_evidence"] == "manual_review"
+    )

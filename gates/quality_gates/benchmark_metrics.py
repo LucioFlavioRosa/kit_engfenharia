@@ -9,18 +9,50 @@ STAGES = ("candidates", "forwarded", "judged", "confirmed")
 DECISIONS = {"skipped", "inconclusive", "confirmed", "rejected"}
 
 
-def score(case: dict, findings: list[dict]) -> tuple[int, int, int, int]:
-    """Conta acertos, alertas indevidos, omissões e omissões críticas."""
-    remaining = {label["line"]: label for label in case["expected"]}
-    for finding in findings:
-        label = remaining.get(finding["line"])
-        if not label or finding["file"] != case["file"]:
-            continue
+def match(case: dict, findings: list[dict]) -> dict:
+    """Associação conservadora. Evidência para dois rótulos exige adjudicação."""
+    labels = {item.get("id", str(i)): item for i, item in enumerate(case["expected"])}
+    if len(labels) != len(case["expected"]):
+        raise ValueError("Identificadores de defeito repetidos.")
+    hits, duplicates, ambiguous, unmatched = {}, [], [], []
+    for i, finding in enumerate(findings):
         evidence = finding["evidence"].casefold()
-        if any(term.casefold() in evidence for term in label["terms"]):
-            del remaining[finding["line"]]
-    hits = len(case["expected"]) - len(remaining)
-    return hits, len(findings) - hits, len(remaining), sum(label["critical"] for label in remaining.values())
+        candidates = [
+            key
+            for key, label in labels.items()
+            if label.get("file", case["file"]) == finding["file"]
+            and label["line"] <= finding["line"] <= label.get("end_line", label["line"])
+            and any(term.casefold() in evidence for term in label["terms"])
+        ]
+        if not candidates:
+            unmatched.append(i)
+        elif len(candidates) > 1:
+            ambiguous.append(i)
+        elif candidates[0] in hits:
+            duplicates.append(i)
+        else:
+            hits[candidates[0]] = i
+    missed = sorted(labels.keys() - hits.keys())
+    return {
+        "hits": hits,
+        "missed": missed,
+        "critical_missed": [k for k in missed if labels[k]["critical"]],
+        "duplicates": duplicates,
+        "unmatched": unmatched,
+        "ambiguous": ambiguous,
+    }
+
+
+def score(case: dict, findings: list[dict]) -> tuple[int, int, int, int]:
+    """Na série histórica todo relato além de um acerto por defeito é extra."""
+    result = match(case, findings)
+    hits = len(result["hits"])
+    return (
+        hits,
+        len(findings) - hits,
+        len(result["missed"]),
+        len(result["critical_missed"]),
+    )
 
 
 def metrics(tp: int, fp: int, fn: int, critical_missed: int) -> dict:

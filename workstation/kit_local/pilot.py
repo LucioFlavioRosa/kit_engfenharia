@@ -68,6 +68,10 @@ def evaluate(path: Path, start: date, *, asof=None):
         "coverage": reviewed / len(eligible) if eligible else None,
         "silent": len(silent),
         "sampled": len(sample),
+        "silent_unchecked": len(silent) - len(sample),
+        "adoption_evidence": "collecting"
+        if today < end
+        else ("manual_review" if eligible and reviewed and sample else "insufficient"),
         "omissions": sum(sample),
         "omission_rate": sum(n > 0 for n in sample) / len(sample) if sample else None,
     }

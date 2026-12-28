@@ -26,6 +26,8 @@ class PairedClient:
         self.records = records
         self.protocol = records.get("pipeline", 1)
         self.client = client
+        self.retry_format = records.get("retry_format", False)
+        self.timeout = 180
         self.provider = client.provider if client else records["provider"]
         self.model = client.model if client else records["model"]
         self.observed_model = None
@@ -41,6 +43,8 @@ class PairedClient:
             if self.client is None:
                 raise ValueError("Resposta ausente ou entrada diferente da referência.")
             start = time.monotonic()
+            if self.retry_format:
+                self.client.timeout = self.timeout
             answer = self.client(instruction, payload, schema)
             self.records["responses"][key] = {
                 "duration_ms": round((time.monotonic() - start) * 1000),

@@ -143,7 +143,7 @@ def audit(root, settings):
     return issues
 
 
-def configure(env, alias, *, action="init", apply=False, index=False):
+def configure(env, alias, *, action="init", apply=False, index=False, auth=False):
     root = verified(env)[alias]
     settings = compatible(root, env, action)
     log = journal(env, alias)
@@ -218,14 +218,18 @@ def configure(env, alias, *, action="init", apply=False, index=False):
                     "Use kit install --index para criar o índice e as regras de exclusão antes da sincronização."
                 )
             synchronize(root)
-        summary["verification"] = diagnose(root)
+        summary["verification"] = diagnose(root, auth=True) if auth else diagnose(root)
         return summary
 
 
-def diagnose(root):
+def diagnose(root, *, auth=False):
     with inside(root):
         settings = policy(root).get("kit", {})
-        result = doctor.diagnose(root, settings.get("base", "origin/main"))
+        result = doctor.diagnose(
+            root,
+            settings.get("base", "origin/main"),
+            **({"auth": auth} if auth else {}),
+        )
         drift = audit(root, settings)
         try:
             check_credentials(root)
@@ -274,6 +278,8 @@ def diagnose(root):
                 )
             )
             result["ready"] = False
+        if "readiness" in result:
+            result["readiness"]["environment"] = result["ready"]
         result["drift"] = drift
         return result
 

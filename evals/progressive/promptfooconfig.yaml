@@ -1,0 +1,42 @@
+description: Protocolo 4 com duas entradas
+prompts:
+- '{{caso}}'
+providers:
+- file://contract.py
+tests:
+- vars:
+    caso: valido
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause
+      === null
+- vars:
+    caso: argumento
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "format"
+- vars:
+    caso: inversao
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "disagreement"
+- vars:
+    caso: texto
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "disagreement"
+- vars:
+    caso: vazio
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "missing_evidence"
+- vars:
+    caso: duplicado
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "unbound_input"

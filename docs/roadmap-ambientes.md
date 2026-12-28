@@ -1,5 +1,7 @@
 # Registro de implementação e homologação das etapas 28 a 66
 
+**Atualização de 28/12/2026.** A [rc4](roadmap-refinamento.md) reúne o instalador de ambientes e os refinamentos da revisão. Os resultados do Windows para a rc2 e a rc3 cobrem escopos distintos. A [validação integrada da rc4](validacao-rc4.md) e a janela de uso com pessoas ainda estão abertas.
+
 **Recomendação de 27/12/2026.** Usar em ensaios locais controlados. Aguardar os retestes no Windows, a revisão cruzada completa, a conferência do CI e os pilotos humanos antes de distribuir à equipe. O uso cotidiano deve continuar simples. Testes e controles obrigatórios permanecem ativos. Judge e especialistas seguem a política de risco. Benchmark e medição do piloto ficam fora do caminho diário.
 
 ## Escopo e rastreabilidade

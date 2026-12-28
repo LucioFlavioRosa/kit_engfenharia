@@ -41,6 +41,11 @@ def parser_for(command):
     )
     if command == "doctor":
         parser.add_argument(
+            "--auth",
+            action="store_true",
+            help="conferir login dos CLIs sem chamada de revisão",
+        )
+        parser.add_argument(
             "--base",
             default="origin/main",
             help="referência Git local para diagnóstico",
@@ -88,7 +93,14 @@ def display(data, as_json):
     if "checks" in data:
         for c in data["checks"]:
             print(f"[{c['status']}] {c['id']} · {c['message']}")
-        print("Diagnóstico concluído. A autenticação e os testes não foram executados.")
+        state = data.get("readiness", {})
+        if data.get("capabilities", {}).get("review"):
+            print(
+                "Revisão disponível."
+                if state.get("review")
+                else "Revisão pendente. Confira os CLIs e execute doctor --auth."
+            )
+        print("Diagnóstico concluído. Testes não executados.")
         return
     print("Prévia sem alterações" if data["dry_run"] else "Instalação conferida")
     for field, label in (
@@ -108,7 +120,7 @@ def display(data, as_json):
 
 def configure(root, args):
     if args.command == "doctor":
-        report = doctor.diagnose(root, args.base)
+        report = doctor.diagnose(root, args.base, auth=args.auth)
         display(report, args.json)
         return 0 if report["ready"] else 2
     if args.wheel:

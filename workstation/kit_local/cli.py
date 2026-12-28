@@ -234,7 +234,11 @@ def diagnostic(env, mode=None, auth=False):
         info["projects"] = {}
         for alias, root in projects.verified(env).items():
             try:
-                report = manager.diagnose(root)
+                report = (
+                    manager.diagnose(root, auth=info["authentication"])
+                    if auth
+                    else manager.diagnose(root)
+                )
                 if not report["ready"]:
                     info["issues"].append(
                         f"{alias} precisa de configuração. Confira os requisitos do projeto."
@@ -283,7 +287,12 @@ def configure(args, env, action):
                 )
             else:
                 results[key] = manager.configure(
-                    env, key, action=action, index=args.index, apply=apply
+                    env,
+                    key,
+                    action=action,
+                    index=args.index,
+                    apply=apply,
+                    **({"auth": True} if args.auth else {}),
                 )
     return results
 
@@ -557,7 +566,7 @@ def operate(args, env):
     )
     if args.action == "prepare" and result["ready"]:
         result["projects"] = configs
-        info = diagnostic(env)
+        info = diagnostic(env, auth=True) if args.auth else diagnostic(env)
         result["issues"] = info["issues"]
         result["warnings"] = info["warnings"]
         result["tools"] = info["tools"]

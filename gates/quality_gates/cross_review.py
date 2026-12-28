@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from . import VERSION, graph_context, history, reviewers, semantic_dedup
+from . import typed_review as typed
 from .ai_review import AIReview, Finding, read_ai_review
 from .common import CONFIG_FILE, SetupError
 from .logic_review import (
@@ -49,10 +50,21 @@ class Policy:
     specialists: tuple[str, ...] = ()
     auto_specialists: tuple[str, ...] = ()
     progressive: bool = False
+    required: bool = False
+    protocol: int = 3
+    retry_format: bool = False
     codegraph_paths: tuple[str, ...] = ()
     codegraph_bytes: int = 6000
 
     def __post_init__(self) -> None:
+        if type(self.required) is not bool or type(self.retry_format) is not bool:
+            raise ValueError("required e retry_format devem ser booleanos.")
+        if (
+            type(self.protocol) is not int
+            or self.protocol not in (3, 4)
+            or (self.retry_format and self.protocol != 4)
+        ):
+            raise ValueError("Use protocolo 3 ou 4. A recuperação exige o protocolo 4.")
         if type(self.progressive) is not bool:
             raise ValueError("progressive deve ser booleano.")
         if type(self.timeout) is not int or not 1 <= self.timeout <= 1800 or type(self.judge) is not bool:
@@ -83,7 +95,13 @@ class Policy:
     def client(self, provider: str) -> CLI:
         """Cria o cliente correspondente ao papel."""
         name = self.codex_model if provider == "codex" else self.claude_model
-        return CLI(provider=provider, model=name, timeout=self.timeout)
+        return CLI(
+            provider=provider,
+            model=name,
+            timeout=self.timeout,
+            protocol=self.protocol,
+            retry_format=self.retry_format,
+        )
 
 
 @dataclass(slots=True)
@@ -100,10 +118,28 @@ class Tracked:
     def protocol(self):
         return getattr(self.client, "protocol", 3)
 
+    def repeat_once(self, instruction, payload, schema, cause):
+        if getattr(self.client, "retry_format", False) is not True or any(
+            c.get("retry") for c in self.calls
+        ):
+            return None
+        # Uma tentativa por revisão inteira, inclusive a avaliação progressiva.
+        old = self.client.timeout
+        self.client.timeout = min(old, 30)
+        try:
+            return self(instruction, payload, schema)
+        finally:
+            self.client.timeout = old
+            self.calls[-1].update(
+                retry=True, initial_cause=cause, initial_decision="inconclusive"
+            )
+
     def __call__(self, instruction: str, payload: dict, schema: dict) -> dict:
         entry = {
             "provider": self.client.provider,
-            "role": "probe" if instruction in (PROBE, PROBE_V1, CASE_PROBE) else self.role,
+            "role": "probe"
+            if instruction in (PROBE, PROBE_V1, CASE_PROBE, typed.PROBE)
+            else self.role,
             "model": sanitize(self.client.model) if self.client.model else None,
             "status": "invalid",
         }
@@ -122,16 +158,56 @@ class Tracked:
             if schema is CASE_BLIND:
                 accepted.append(BLIND["properties"].keys())
             if not isinstance(result, dict) or result.keys() not in accepted:
+                if schema is typed.VERDICT or schema is typed.BLIND:
+                    raise typed.Invalid()
                 raise ValueError("Resposta inválida.")
             entry["status"] = "completed"
             return result
+        except typed.Invalid:
+            # A resposta chegou, porém sua representação falhou no contrato.
+            entry["status"] = "invalid"
+            entry["cause"] = "format"
+            raise
         except (OSError, subprocess.SubprocessError) as exc:
-            entry["status"] = "timeout" if isinstance(exc, subprocess.TimeoutExpired) else "unavailable"
+            entry["status"] = (
+                "timeout"
+                if isinstance(exc, subprocess.TimeoutExpired)
+                else "unavailable"
+            )
             raise
         finally:
             entry["duration_ms"] = round((time.monotonic() - start) * 1000)
             entry["tokens"] = self.client.usage.copy() or None
             entry["model"] = self.client.observed_model or entry["model"]
+
+
+def diagnostics(audit):
+    """Somente contagens. Mantém separado o voto original e a decisão final."""
+    from collections import Counter
+
+    counts = Counter()
+    for item in audit["decisions"]:
+        counts[
+            (
+                item.get("stage", "filter"),
+                item.get("judge_decision", "skipped"),
+                item["decision"],
+                item.get("cause") or item["route"],
+            )
+        ] += 1
+    for call in audit["calls"]:
+        if call["status"] in ("unavailable", "timeout"):
+            counts[(call["role"], "unknown", "incomplete", "operational")] += 1
+    return [
+        {
+            "stage": key[0],
+            "vote": key[1],
+            "decision": key[2],
+            "cause": key[3],
+            "count": n,
+        }
+        for key, n in sorted(counts.items())
+    ]
 
 
 def _diagnostics(data: dict) -> list[dict]:
@@ -429,7 +505,8 @@ def run(
     """Registra inclusive dispensa ou falha, sempre em uma cópia nova."""
     data = _load(path, output, author, risk, disputes)
     audit = {
-        **history.stamp(sample),
+        **history.stamp(sample, protocol=policy.protocol),
+        "protocol": policy.protocol,
         "kit_version": VERSION,
         "schema_version": 1,
         "author": author,
@@ -440,7 +517,9 @@ def run(
         "disputes": [sanitize(loc) for loc in disputes],
         "calls": [],
         "decisions": [],
-        "counts": dict.fromkeys(("candidates", "confirmed", "rejected", "skipped", "inconclusive"), 0),
+        "counts": dict.fromkeys(
+            ("candidates", "confirmed", "rejected", "skipped", "inconclusive"), 0
+        ),
     }
     if policy.semantic_dedup != "off":
         audit["semantic_dedup"] = {
@@ -460,6 +539,7 @@ def run(
             audit.update(status="incomplete", reason=type(exc).__name__)
             if audit["calls"] and audit["calls"][-1]["status"] == "completed":
                 audit["calls"][-1]["status"] = "invalid"
+    audit["diagnostics"] = diagnostics(audit)
     audit["duration_ms"] = round((time.monotonic() - started) * 1000)
     raw = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     with output.open("x", encoding="utf-8") as dst:

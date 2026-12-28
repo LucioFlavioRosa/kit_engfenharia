@@ -2,7 +2,8 @@
 
 A versão estável continua em [v2.0.0](https://github.com/LucioFlavioRosa/kit_engfenharia/releases/tag/v2.0.0).
 A candidata publicada `2.1.0rc2` dá continuidade ao [roadmap de adoção](roadmap-adocao.md).
-A experiência de [revisão progressiva](revisao-progressiva.md) está na `2.1.0rc3` local, desligada por padrão.
+A [rc4 local](roadmap-refinamento.md) inclui a revisão progressiva da rc3, desligada por padrão.
+O [roteiro de homologação da rc4](validacao-rc4.md) separa as provas locais da validação autenticada.
 Quem usa `v0`, `v1`, `v2` ou uma versão exata mantém a referência atual.
 
 | Etapa | Situação | Entrega e critério |
@@ -13,10 +14,12 @@ Quem usa `v0`, `v1`, `v2` ou uma versão exata mantém a referência atual.
 | 27.2 | Implementada e medida | Medir contribuição exclusiva de cada um dos nove especialistas, alertas extras, omissões, repetições, chamadas, tokens e tempo por papel. |
 | 27.3 | Implementada, opcional | Ouvir o generalista primeiro e decidir por evidência. Preservar risco, contestações, perfis fixos e permissões. |
 | 27.4 | Implementada e medida | Evitar repetir o voto para a mesma ocorrência na mesma revisão. Registrar a dispensa do especialista e conservar as evidências. |
-| 27.5 | Implementada, homologação pendente | Validar Claude e Codex alternando os papéis, com defeitos e controles. Ambos os sentidos passaram em simulação. Apenas o Codex participou da medição real. |
+| 27.5 | Executada na rc3 | Windows, cinco modos, duas direções reais. O generalista detectou 9/9 em ambas e confirmou 5/9 com Claude julgando e 9/9 com Codex julgando. |
 | 27.6 | Auditoria executada, padrão preservado | Comparar qualidade e consumo caso a caso com a seleção automática. Metas de chamadas e repetições ainda não atingidas nos dois bancos mais recentes. |
+| 27.7 a 27.9 | Implementadas na rc4 | Avaliador por defeito, 12 casos adicionais, comparação por rodada e orçamento. Prova real da rc4 pendente. |
 | 28 | [Em validação](#28-ensaio-no-windows-e-próximos-testes) | Exercitar Claude Code e Codex autenticados em ambos os papéis. Repetir a regressão e o controle do [roteiro de validação](validacao-claude.md), guardar resultados agregados e separar erros de autenticação de omissões. |
-| 29 | Planejada | Durante 30 dias, medir uso e utilidade nos projetos autorizados. Separar PRs elegíveis, revisados e sem alertas. Registrar taxa de resposta, utilidade entre os avaliados, falsos positivos, resolução, tempo e consumo. Amostrar PRs silenciosos para procurar omissões. |
+| 28.5 a 28.9 | Implementadas na rc4 | Prontidão, plano de testes TypeScript, contrato tipado opcional, recuperação limitada e validação integrada. Ver [critérios](roadmap-refinamento.md). |
+| 29 | Instrumentação disponível | Durante 30 dias, medir uso e utilidade nos projetos autorizados. Separar PRs elegíveis, revisados e sem alertas. Registrar taxa de resposta, utilidade entre os avaliados, falsos positivos, resolução, tempo e consumo. Amostrar PRs silenciosos para procurar omissões. |
 
 ## Como usar no dia a dia
 
@@ -78,7 +81,7 @@ outra amostra, o [ensaio cruzado real](revisao-progressiva.md#validar-com-claude
 e o atendimento conjunto dos critérios de precisão, detecção, tempo,
 chamadas e repetições. Nenhum benchmark entra no fluxo diário.
 
-O pacote e a Action da rc3 estão no commit local
+O pacote e a Action da rc3 têm como referência histórica
 `133ab7f53e9aaef35d6b99cd77664d4a1b0c7fa3`. O workflow desta branch
 depende de publicar esse commit antes de usá-lo no GitHub. As tags existentes
 permanecem intactas.
@@ -198,7 +201,9 @@ estabelecer versão mínima, ganho de desempenho ou superioridade de um agente.
 | Codex | Claude Code | 9 | 90 s | Detectado, com voto inicial favorável e decisão final inconclusiva. |
 | Claude Code | Codex | 8 | 72 s | Detectado e confirmado. |
 
-### Achados corrigidos na rc2, com homologação pendente
+### Achados corrigidos na rc2
+
+O reteste no Windows da rc2 intacta confirmou o defeito e o controle nos dois sentidos. Ficou pendente observar duas entradas na mesma resposta real. Os critérios abaixo documentam o roteiro original. O [refinamento](roadmap-refinamento.md) registra os novos critérios.
 
 | Item | Evidência | Critério de reteste |
 |---|---|---|

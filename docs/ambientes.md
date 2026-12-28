@@ -1,6 +1,6 @@
 # Ambientes de consultoria
 
-**Piloto local para avaliação.** A candidata `quality-gates 2.1.0rc3` funciona de forma independente. O pacote experimental `kit-consultoria 0.1.0.dev2` acrescenta o comando `kit` e usa a candidata. A versão estável publicada continua em 2.0.0. Consulte a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
+**Piloto local para avaliação.** A candidata `quality-gates 2.1.0rc4` funciona de forma independente. O pacote experimental `kit-consultoria 0.1.0.dev3` acrescenta o comando `kit` e usa a candidata. A versão estável publicada continua em 2.0.0. Consulte a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
 
 ## O primeiro dia
 
@@ -96,7 +96,7 @@ Parta do [exemplo sintético de quatro serviços](../examples/consultoria/kit.to
 
 ```toml
 [kit]
-version = "2.1.0rc3"
+version = "2.1.0rc4"
 mode = "docker"
 language = "python"
 source = "app"
@@ -121,7 +121,7 @@ base = "origin/main"
 A imagem de referência contém as dependências de gates para o exemplo Python. Acrescente as dependências específicas do seu projeto durante o build aprovado. Em uma pasta de build vazia, coloque apenas o wheel verificado da candidata e o [Dockerfile](../workstation/containers/Dockerfile).
 
 ```sh
-docker build -t kit-gates:2.1.0rc3 .
+docker build -t kit-gates:2.1.0rc4 .
 kit gates --client loja --project api --apply --trust --output local.json
 kit compare --input local.json --against ci.json --json
 ```

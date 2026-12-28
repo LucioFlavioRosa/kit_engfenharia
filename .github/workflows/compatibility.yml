@@ -30,7 +30,10 @@ jobs:
       - run: python -m pip check
       - run: >-
           python -m pytest -q gates/tests/test_windows28.py gates/tests/test_judge21.py
-          gates/tests/test_progressive.py gates/tests/test_efficiency.py workstation/tests
+          gates/tests/test_progressive.py gates/tests/test_efficiency.py
+          gates/tests/test_refinement.py gates/tests/test_defects.py workstation/tests
+      - name: Conferir o Teste 2 sem abrir os CLIs
+        run: python evals/progressive/refinement.py --suite all --rounds 2
       - run: python gates/tests/ci_adoption.py
       - name: Montar a distribuição desta plataforma
         run: python workstation/bundle.py kit.zip

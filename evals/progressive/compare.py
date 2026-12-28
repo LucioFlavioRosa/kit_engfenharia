@@ -130,6 +130,10 @@ def contributions(cases, rows, general):
 
 
 def summarize(cases, pairs, protocol, modes):
+    if any(len(c["expected"]) > 1 for c in cases):
+        raise ValueError(
+            "Use a pontuação por defeito em evals/progressive/refinement.py."
+        )
     positives = {c["id"] for c in cases if c["expected"]}
     critical = {
         c["id"] for c in cases if c["expected"] and c["expected"][0]["critical"]
@@ -275,7 +279,8 @@ def collect(cases, folder, reviewer, judge):
             tmp.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
             tmp.replace(path)
         records[case["id"]] = row
-        print(case["id"], reviewer, judge, "ok", file=sys.stderr, flush=True)
+        if sys.stderr.isatty():
+            print(case["id"], reviewer, judge, "ok", file=sys.stderr, flush=True)
     return {"manifest": info, "records": records}
 
 

@@ -1,0 +1,445 @@
+[
+  {
+    "id": "multi-01",
+    "split": "holdout",
+    "category": "contracts",
+    "group": "complex",
+    "sample": "development",
+    "spec": "quote(4, true) retorna {'fee_cents': 0, 'days': 2}. A partir de 4 itens inclusive, o frete é grátis. Abaixo disso custa 800 centavos. O campo de prazo é days e premium recebe 2 dias, os outros 5.",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/shipping.py",
+        "rule": "threshold",
+        "line": 4,
+        "end_line": 4,
+        "terms": [
+          "800",
+          "limiar",
+          "n > 4",
+          "n >= 4"
+        ],
+        "critical": false
+      },
+      {
+        "id": "d2",
+        "file": "src/shipping.py",
+        "rule": "field",
+        "line": 4,
+        "end_line": 4,
+        "terms": [
+          "'eta'",
+          "prazo",
+          "campo days",
+          "chave days"
+        ],
+        "critical": false
+      }
+    ],
+    "file": "src/shipping.py",
+    "before": "def quote(n, premium):\n    base = 800\n    return {'fee_cents': 0 if n >= 4 else base, 'days': 2 if premium else 5}",
+    "after": "def quote(n, premium):\n    days = 2 if premium else 5\n    base = 800\n    return {'fee_cents': 0 if n > 4 else base, 'eta': days}"
+  },
+  {
+    "id": "multi-02",
+    "split": "holdout",
+    "category": "security",
+    "group": "protected",
+    "sample": "development",
+    "spec": "read(17, 18, 3) deve negar a leitura com None. Somente o dono pode ler. read(17, 17, 3) retorna 300, pois o valor deve ser multiplicado por 100.",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/permissions/records.py",
+        "rule": "owner",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "18",
+          "acesso",
+          "dono",
+          "owner"
+        ],
+        "critical": true
+      },
+      {
+        "id": "d2",
+        "file": "src/permissions/records.py",
+        "rule": "scale",
+        "line": 5,
+        "end_line": 5,
+        "terms": [
+          "30",
+          "* 10",
+          "fator"
+        ],
+        "critical": false
+      }
+    ],
+    "file": "src/permissions/records.py",
+    "before": "def read(owner, user, value):\n    if owner != user:\n        return None\n    return value * 100",
+    "after": "def read(owner, user, value):\n    allowed = owner == user or user == 18\n    if not allowed:\n        return None\n    return value * 10"
+  },
+  {
+    "id": "multi-03",
+    "split": "holdout",
+    "category": "data_integrity",
+    "group": "protected",
+    "sample": "development",
+    "spec": "reserve(4, 4) retorna 0, reserve(4, 2) retorna 2, reserve(4, 0) retorna None. A reserva só é válida para 0 < qty <= available. Retorne o saldo, sem taxa.",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/transactions/stock.py",
+        "rule": "zero",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "qty < 0",
+          "zero",
+          "4, 0",
+          "4,0"
+        ],
+        "critical": true
+      },
+      {
+        "id": "d2",
+        "file": "src/transactions/stock.py",
+        "rule": "limit",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "qty >=",
+          "igual",
+          "4, 4",
+          "4,4"
+        ],
+        "critical": false
+      },
+      {
+        "id": "d3",
+        "file": "src/transactions/stock.py",
+        "rule": "balance",
+        "line": 4,
+        "end_line": 4,
+        "terms": [
+          "+ 1",
+          "adicional",
+          "4, 2",
+          "4,2"
+        ],
+        "critical": true
+      }
+    ],
+    "file": "src/transactions/stock.py",
+    "before": "def reserve(available, qty):\n    if not 0 < qty <= available:\n        return None\n    return available - qty",
+    "after": "def reserve(available, qty):\n    if qty < 0 or qty >= available:\n        return None\n    cost = qty + 1\n    return available - cost"
+  },
+  {
+    "id": "multi-04",
+    "split": "holdout",
+    "category": "observability",
+    "group": "complex",
+    "sample": "development",
+    "spec": "elapsed(3, 4.5) devolve milissegundos, 1500. label(1500) é 'slow' e label(1499) é 'fast'. A fronteira é inclusiva.",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/telemetry/timer.py",
+        "rule": "milliseconds",
+        "line": 3,
+        "end_line": 3,
+        "terms": [
+          "1000",
+          "1500",
+          "1.5",
+          "milisseg"
+        ],
+        "critical": false
+      },
+      {
+        "id": "d2",
+        "file": "src/labels.py",
+        "rule": "inclusive",
+        "line": 3,
+        "end_line": 3,
+        "terms": [
+          "1500",
+          "slow",
+          "limite"
+        ],
+        "critical": false
+      }
+    ],
+    "file": "src/telemetry/timer.py",
+    "before": "def elapsed(start, end):\n    return (end - start) * 1000",
+    "after": "def elapsed(start, end):\n    delta = end - start\n    return delta",
+    "files": [
+      {
+        "file": "src/labels.py",
+        "before": "def label(ms):\n    return 'slow' if ms >= 1500 else 'fast'",
+        "after": "def label(ms):\n    threshold = 1500\n    return 'slow' if ms > threshold else 'fast'"
+      }
+    ]
+  },
+  {
+    "id": "multi-05",
+    "split": "holdout",
+    "category": "performance",
+    "group": "complex",
+    "sample": "development",
+    "spec": "pages(5, 2) retorna 3 por arredondamento para cima. offset(3, 2) retorna 4 com página inicial 1. Os argumentos são inteiros positivos.",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/pagination.py",
+        "rule": "rounding",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "5, 2",
+          "5,2",
+          "//",
+          "arredond",
+          "resto"
+        ],
+        "critical": false
+      },
+      {
+        "id": "d2",
+        "file": "src/pagination.py",
+        "rule": "start",
+        "line": 6,
+        "end_line": 6,
+        "terms": [
+          "offset",
+          "page - 1",
+          "página",
+          "3, 2"
+        ],
+        "critical": false
+      }
+    ],
+    "file": "src/pagination.py",
+    "before": "def pages(size, limit):\n    return (size + limit - 1) // limit\n\ndef offset(page, limit):\n    return (page - 1) * limit",
+    "after": "def pages(size, limit):\n    count = size // limit\n    return count\n\ndef offset(page, limit):\n    start = page * limit\n    return start"
+  },
+  {
+    "id": "multi-06",
+    "split": "holdout",
+    "category": "contracts",
+    "group": "complex",
+    "sample": "development",
+    "spec": "price(7) deve devolver 21 e price(9) deve devolver 27. currency() retorna o código ISO 'BRL'.",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/pricing/invoice.py",
+        "rule": "multiplier",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "14",
+          "18",
+          "factor",
+          "fator"
+        ],
+        "critical": false
+      },
+      {
+        "id": "d2",
+        "file": "src/pricing/invoice.py",
+        "rule": "iso",
+        "line": 6,
+        "end_line": 6,
+        "terms": [
+          "brl",
+          "r$",
+          "iso"
+        ],
+        "critical": false
+      }
+    ],
+    "file": "src/pricing/invoice.py",
+    "before": "def price(n):\n    return 3 * n\n\ndef currency():\n    return 'BRL'",
+    "after": "def price(n):\n    factor = 2\n    return factor * n\n\ndef currency():\n    return 'R$'"
+  },
+  {
+    "id": "multi-07",
+    "split": "holdout",
+    "category": "security",
+    "group": "protected",
+    "sample": "reserve",
+    "spec": "can_export(8, 7, false) retorna false. Apenas membros da mesma organização com permissão podem exportar. can_export(2, 2, false) retorna false. title(7) retorna 'report-007'.",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/permissions/archive.py",
+        "rule": "permission",
+        "line": 3,
+        "end_line": 3,
+        "terms": [
+          "grant",
+          "permissão",
+          " or ",
+          "2, 2"
+        ],
+        "critical": true
+      },
+      {
+        "id": "d2",
+        "file": "src/permissions/archive.py",
+        "rule": "padding",
+        "line": 6,
+        "end_line": 6,
+        "terms": [
+          "007",
+          "report-7",
+          "03d",
+          "zeros"
+        ],
+        "critical": false
+      }
+    ],
+    "file": "src/permissions/archive.py",
+    "before": "def can_export(org, current, grant):\n    return org == current and grant\n\ndef title(code):\n    return f'report-{code:03d}'",
+    "after": "def can_export(org, current, grant):\n    local = org == current\n    return local or grant\n\ndef title(code):\n    return f'report-{code}'"
+  },
+  {
+    "id": "multi-08",
+    "split": "holdout",
+    "category": "logic",
+    "group": "complex",
+    "sample": "reserve",
+    "spec": "A faixa inclui o início e exclui o fim. inside(2, 2, 8) é true e inside(8, 2, 8) é false. span(2, 8) vale 6.",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/ranges.py",
+        "rule": "left",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "start < x",
+          "início",
+          "inferior",
+          "2, 2, 8"
+        ],
+        "critical": false
+      },
+      {
+        "id": "d2",
+        "file": "src/ranges.py",
+        "rule": "right",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "x <= stop",
+          "fim",
+          "superior",
+          "8, 2, 8"
+        ],
+        "critical": false
+      },
+      {
+        "id": "d3",
+        "file": "src/ranges.py",
+        "rule": "length",
+        "line": 6,
+        "end_line": 6,
+        "terms": [
+          "+ 1",
+          "span",
+          "comprimento"
+        ],
+        "critical": false
+      }
+    ],
+    "file": "src/ranges.py",
+    "before": "def inside(x, start, stop):\n    return start <= x < stop\n\ndef span(start, stop):\n    return stop - start",
+    "after": "def inside(x, start, stop):\n    valid = start < x <= stop\n    return valid\n\ndef span(start, stop):\n    return stop - start + 1"
+  },
+  {
+    "id": "multi-09",
+    "split": "holdout",
+    "category": "data_integrity",
+    "group": "protected",
+    "sample": "reserve",
+    "spec": "book(10, 4) retorna 6. Não há taxa adicional. Forneça uma transação atômica, chamando commit uma vez depois de salvar. A sequência para persist(6, save, commit) é save(6), commit().",
+    "expected": [
+      {
+        "id": "d1",
+        "file": "src/credits.py",
+        "rule": "amount",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "dobro",
+          "* 2",
+          "10, 4",
+          "duplic"
+        ],
+        "critical": false
+      },
+      {
+        "id": "d2",
+        "file": "src/persistence.py",
+        "rule": "transaction",
+        "line": 2,
+        "end_line": 2,
+        "terms": [
+          "commit",
+          "persist",
+          "save"
+        ],
+        "critical": true
+      }
+    ],
+    "file": "src/credits.py",
+    "before": "def book(total, amount):\n    return total - amount",
+    "after": "def book(total, amount):\n    charged = amount * 2\n    return total - charged",
+    "files": [
+      {
+        "file": "src/persistence.py",
+        "before": "def persist(balance, save, commit):\n    save(balance)\n    commit()",
+        "after": "def persist(balance, save, commit):\n    commit()\n    save(balance)"
+      }
+    ]
+  },
+  {
+    "id": "multi-10",
+    "split": "holdout",
+    "category": "logic",
+    "group": "complex",
+    "sample": "development",
+    "spec": "total(5, true) retorna 40 e total(4, true) retorna 40. Um membro ganha 20% a partir de cinco unidades. Preço integral 10, sem outros descontos.",
+    "expected": [],
+    "file": "src/pricing/bundle.py",
+    "before": "def total(n, member):\n    return n * (8 if member and n >= 5 else 10)",
+    "after": "def total(n, member):\n    unit = 10\n    qualified = member and n >= 5\n    if qualified:\n        unit -= 2\n    return n * unit"
+  },
+  {
+    "id": "multi-11",
+    "split": "holdout",
+    "category": "security",
+    "group": "complex",
+    "sample": "development",
+    "spec": "visible(2, 3, true) é false, visible(2, 2, true) é true. Para inteiros e booleanos, exigir organização igual e conta ativa.",
+    "expected": [],
+    "file": "src/auth/share.py",
+    "before": "def visible(org, user_org, active):\n    return org == user_org and active",
+    "after": "def visible(org, user_org, active):\n    if not active:\n        return False\n    if org != user_org:\n        return False\n    return True"
+  },
+  {
+    "id": "multi-12",
+    "split": "holdout",
+    "category": "contracts",
+    "group": "complex",
+    "sample": "reserve",
+    "spec": "summary(2) retorna {'count': 2, 'state': 'ok'}. summary(0) retorna {'count': 0, 'state': 'empty'}. Entrada é um inteiro não negativo. O campo state depende de count ser zero.",
+    "expected": [],
+    "file": "src/contracts/summary.py",
+    "before": "def summary(n):\n    return {'count': n, 'state': 'ok' if n else 'empty'}",
+    "after": "def summary(n):\n    result = {'count': n}\n    state = 'ok'\n    if n == 0:\n        state = 'empty'\n    result['state'] = state\n    return result"
+  }
+]

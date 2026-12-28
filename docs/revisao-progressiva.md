@@ -156,9 +156,7 @@ inclui os novos testes offline, sem acionar serviços de IA.
 
 ## Validar com Claude e Codex
 
-**Pendente em ambiente autenticado.** A simulação local cobriu os dois
-sentidos e a retomada. Neste Mac o Claude Code não tinha sessão ativa.
-Este ensaio é separado do reteste da [etapa 28](validacao-claude.md) na rc2.
+**Ensaio da rc3 concluído no Windows.** A execução real nos dois sentidos confirmou a necessidade de manter a política atual. A [análise da rc4](roadmap-refinamento.md) separa detecção e confirmação. Para validar o protocolo 4, use o [novo roteiro](validacao-rc4.md). Os comandos a seguir reproduzem o ensaio anterior com protocolo 3.
 
 No Windows, extraia o kit em uma pasta sem código de clientes. No PowerShell
 com ambos os CLIs autenticados, execute a partir da raiz extraída. Use uma
