@@ -79,3 +79,15 @@ def test_foreign_clone_and_dirty_state(source):
     r = p.register("loja", dest, ["api=" + str(source)], apply=True, local=True)
     assert r["blocked"] == ["api"] and note.read_text() == "keep"
     assert not (dest / "api/.git").exists()
+
+
+def test_windows_origin_slashes_and_case():
+    assert p.same_origin("C:/Projetos/João/app", r"c:\Projetos\João\app")
+    assert not p.same_origin("C:/Projetos/João/app", r"D:\Projetos\João\app")
+    assert not p.same_origin(
+        "https://github.com/equipe/abc", "https://github.com/equipe/xyz"
+    )
+    assert not p.same_origin("/a/app", "/a/app.git")
+    assert p.same_origin(
+        "https://github.com/equipe/app", "https://github.com/equipe/app.git"
+    )

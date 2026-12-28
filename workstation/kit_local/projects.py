@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 import tempfile
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import unquote
 
 from .core import Blocked, contained, home, load, name, run, write
@@ -88,6 +88,14 @@ def destinations(env):
     return {name(key): contained(root, key) for key in env["repos"]}
 
 
+def same_origin(remote, expected):
+    if PureWindowsPath(expected).drive:
+        return PureWindowsPath(remote) == PureWindowsPath(expected)
+    if Path(expected).is_absolute():
+        return remote == expected
+    return remote.removesuffix(".git") == expected.removesuffix(".git")
+
+
 def verify(path, expected):
     if (
         not (path / ".git").exists()
@@ -99,7 +107,7 @@ def verify(path, expected):
     remote = git(
         path, "config", "--get", "remote.origin.url", check=False
     ).stdout.strip()
-    if remote.removesuffix(".git") != expected.removesuffix(".git"):
+    if not same_origin(remote, expected):
         raise Blocked("A origem diverge do cadastro. Nenhum arquivo foi descartado.")
 
 

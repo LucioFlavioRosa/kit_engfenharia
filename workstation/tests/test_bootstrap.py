@@ -78,5 +78,15 @@ def test_restore_exact_skill_version(monkeypatch, tmp_path):
         b.manage("install", True, None, prefix=user)
     b.manage("rollback", True, None, prefix=user)
     assert (user / ".agents/skills/kit-ambiente/SKILL.md").read_text() == "a"
-    assert str(user) in b.launcher(user).read_text()
+    assert ("%~dp0" if b.WIN else str(user)) in b.launcher(user).read_text()
     assert (user / ".kit-engenharia/current").read_text() == "a" * 24
+
+
+def test_windows_user_path_is_independent_of_console_codepage(monkeypatch, tmp_path):
+    b = bootstrap()
+    monkeypatch.setattr(b, "WIN", True)
+    user = tmp_path / "João Á"
+    folder = user / ".kit-engenharia/versions" / ("b" * 24)
+    cmd = b.files_for(folder, user)[b.launcher(user)]
+    assert cmd.isascii() and b"%~dp0" in cmd and b"Scripts\\python.exe" in cmd
+    assert b"DisableDelayedExpansion" in cmd

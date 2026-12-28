@@ -142,23 +142,28 @@ def atomic(path, blob, exe=False):
 def files_for(directory, prefix=None):
     python = str(interpreter(directory))
     if WIN:
+        # O cmd lê o arquivo com a página de código do terminal. O prefixo é
+        # resolvido a partir do lançador para não gravar o nome do usuário nele.
+        base = directory.parent.parent
+        if base == (prefix or Path.home()) / ".kit-engenharia":
+            private = r"%~dp0..\..\.kit-engenharia"
+        else:
+            private = str(base).replace("%", "%%")
+            if not private.isascii():
+                raise ValueError(
+                    "Use -Prefix para um destino personalizado com acentos no Windows."
+                )
         body = (
-            '@echo off\r\n"'
-            + python.replace("%", "%%")
-            + '" -I -m kit_local.cli %*\r\n'
+            '@echo off\r\nsetlocal DisableDelayedExpansion\r\nset "KIT_HOME='
+            + private
+            + '"\r\n"%KIT_HOME%\\versions\\'
+            + directory.name
+            + '\\Scripts\\python.exe" -I -m kit_local.cli %*\r\nexit /b %errorlevel%\r\n'
         )
     else:
         body = "#!/bin/sh\nexec " + shlex.quote(python) + ' -I -m kit_local.cli "$@"\n'
-    if prefix:
-        private = str(prefix / ".kit-engenharia")
-        if WIN:
-            body = body.replace(
-                "@echo off\r\n",
-                '@echo off\r\nsetlocal\r\nset "KIT_HOME='
-                + private.replace("%", "%%")
-                + '"\r\n',
-            )
-        else:
+        if prefix:
+            private = str(prefix / ".kit-engenharia")
             body = body.replace(
                 "#!/bin/sh\n",
                 "#!/bin/sh\nexport KIT_HOME=" + shlex.quote(private) + "\n",

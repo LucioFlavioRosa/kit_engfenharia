@@ -13,7 +13,7 @@ if ($Prefix) { $Options += @("--prefix", $Prefix) }
 if ($Wheelhouse) { $Options += @("--wheelhouse", $Wheelhouse) }
 
 function Find-KitPython {
-    foreach ($Candidate in @("py","python3","python")) {
+    foreach ($Candidate in @("python","py","python3")) {
         if (Get-Command $Candidate -CommandType Application -ErrorAction SilentlyContinue) {
             $PythonOptions = @()
             if ($Candidate -eq "py") { $PythonOptions = @("-3") }
