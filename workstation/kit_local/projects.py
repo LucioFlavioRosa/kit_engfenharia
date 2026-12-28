@@ -141,7 +141,7 @@ def ensure(path, url, apply):
     return "cloned"
 
 
-def register(client, root=None, repos=(), *, apply=False, local=False, mode=None):
+def definition(client, root=None, repos=(), *, local=False, mode=None):
     client = name(client)
     db = registry()
     prior = db["clients"].get(client)
@@ -188,6 +188,13 @@ def register(client, root=None, repos=(), *, apply=False, local=False, mode=None
         "mode": mode or (prior or {}).get("mode", "docker"),
         "blocked": list(sources),
     }
+    return env
+
+
+def register(client, root=None, repos=(), *, apply=False, local=False, mode=None):
+    env = definition(client, root, repos, local=local, mode=mode)
+    db = registry()
+    sources = env["repos"]
     details = {
         "client": client,
         "mode": env["mode"],
@@ -240,3 +247,25 @@ def describe(root):
             if (root / filename).is_file()
         ],
     }
+
+
+def check_credentials(root):
+    """Busca local limitada aos arquivos rastreados. O Git retorna apenas o código de saída."""
+    signature = (
+        r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|"
+        r"(gh[pousr]_|github_pat_|npm_)[A-Za-z0-9_]{20,}|"
+        r"(AKIA|ASIA)[A-Z0-9]{16}|"
+        r"https?://[^/ @:]+:[^/ @]+@"
+    )
+    for mode in (["--cached"], []):
+        found = git(
+            root, "grep", "-q", "-I", "-E", *mode, "-e", signature, "--", check=False
+        )
+        if found.returncode == 0:
+            raise Blocked(
+                "Possível credencial em arquivo rastreado. Confira o índice e o projeto antes de executar. Conteúdo omitido e arquivos preservados."
+            )
+        if found.returncode != 1:
+            raise Blocked(
+                "Não foi possível conferir os arquivos rastreados. Confira o Git local."
+            )

@@ -184,6 +184,17 @@ def diagnose(mode="docker", required=()):
 
 def dependency_command(key):
     os_name = platform.system()
+    if key == "node" and locate("npm"):
+        return [
+            "npm",
+            "install",
+            "--no-audit",
+            "--no-fund",
+            "--prefix",
+            str(home() / "tools"),
+            "node@22.24.0",
+            "npm@10.9.0",
+        ]
     if key == "codegraph":
         return [
             "npm",
@@ -216,13 +227,19 @@ def dependency_command(key):
     ]
 
 
+def usable(key):
+    return compatible(key, software(key)) and (
+        key != "node" or all(compatible(x, software(x)) for x in ("npm", "npx"))
+    )
+
+
 def dependencies(keys, *, apply=False):
     result = []
     for key in dict.fromkeys(keys):
         cmd = dependency_command(key)
         applied = False
-        if apply and not compatible(key, software(key)):
-            if key != "codegraph" and locate(key):
+        if apply and not usable(key):
+            if cmd[0] != "npm" and locate(key):
                 raise Blocked(
                     "Versão existente incompatível. Isole a versão no projeto ou confirme a atualização fora do kit."
                 )
@@ -231,13 +248,53 @@ def dependencies(keys, *, apply=False):
                 timeout=1200,
                 reason="O gerenciador não concluiu a instalação. Confira permissões e o canal aprovado antes de repetir.",
             )
+            if cmd[0] == "npm":
+                tools = home() / "tools" / "node_modules" / ".bin"
+                os.environ["PATH"] = (
+                    str(tools) + os.pathsep + os.environ.get("PATH", "")
+                )
             applied = True
         result.append(
             {
                 "tool": key,
                 "command": cmd,
                 "applied": applied,
-                "verified": compatible(key, software(key)) if apply else None,
+                "verified": usable(key) if apply else None,
             }
         )
     return result
+
+
+def authentication():
+    result = {}
+    for tool, cmd in (
+        ("codex", ["login", "status"]),
+        ("claude", ["auth", "status", "--json"]),
+    ):
+        path = locate(tool)
+        if not path:
+            result[tool] = "absent"
+            continue
+        try:
+            answer = run([path, *cmd], cwd=Path.home(), timeout=10, check=False)
+            active = answer.returncode == 0
+            if tool == "claude" and active:
+                active = json.loads(answer.stdout).get("loggedIn") is True
+            result[tool] = "active" if active else "login_required"
+        except (ValueError, OSError):
+            result[tool] = "unknown"
+    return result
+
+
+def missing(mode, *, index=False):
+    """Requisitos do comando e dos gates. Os agentes são sempre opt-in."""
+    tools = []
+    if not compatible("git", software("git")):
+        tools.append("git")
+    if not all(compatible(key, software(key)) for key in ("node", "npm", "npx")):
+        tools.append("node")
+    if mode != "native" and not compatible("docker", software("docker")):
+        tools.append("docker")
+    if index and not compatible("codegraph", software("codegraph")):
+        tools.append("codegraph")
+    return tools

@@ -53,6 +53,53 @@ def test_optional_tools_dont_say_ready(monkeypatch, tmp_path):
 def test_no_global_change_by_default(monkeypatch):
     monkeypatch.setattr(pc, "run", lambda *a, **kw: pytest.fail("alteração indevida"))
     monkeypatch.setattr(pc.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(pc, "locate", lambda key: None)
     plans = pc.dependencies(["git", "node"], apply=False)
     assert all("winget" in item["command"] for item in plans)
     assert all(not item["applied"] for item in plans)
+
+
+def test_auto_dependencies_are_limited_to_runtime(monkeypatch):
+    monkeypatch.setattr(
+        pc,
+        "software",
+        lambda key: {
+            "git": "2.50.1",
+            "node": "22.4.0",
+            "npx": "10.0.0",
+            "npm": "10.0.0",
+        }.get(key),
+    )
+    assert pc.missing("native") == []
+    assert pc.missing("docker") == ["docker"]
+    assert pc.missing("hybrid", index=True) == ["docker", "codegraph"]
+
+
+def test_abort_dependency_and_resume(monkeypatch):
+    monkeypatch.setattr(pc.platform, "system", lambda: "Windows")
+    seen = []
+
+    def run(cmd, **kw):
+        if "Git.Git" in cmd:
+            seen.append("git")
+        elif len(seen) == 1:
+            seen.append("refused")
+            raise Blocked("permission")
+        else:
+            seen.append("docker")
+
+    monkeypatch.setattr(pc, "run", run)
+    monkeypatch.setattr(pc, "locate", lambda key: None)
+    monkeypatch.setattr(pc, "software", lambda key: "22.10.3" if key in seen else None)
+    with pytest.raises(Blocked):
+        pc.dependencies(["git", "docker"], apply=True)
+    rows = pc.dependencies(["git", "docker"], apply=True)
+    assert seen == ["git", "refused", "docker"]
+    assert all(row["verified"] for row in rows)
+
+
+def test_existing_npm_is_used_only_for_private_tools(monkeypatch, tmp_path):
+    monkeypatch.setenv("KIT_HOME", str(tmp_path / "private"))
+    monkeypatch.setattr(pc, "locate", lambda key: "npm" if key == "npm" else None)
+    cmd = pc.dependency_command("node")
+    assert "--prefix" in cmd and "-g" not in cmd and "node@22.24.0" in cmd

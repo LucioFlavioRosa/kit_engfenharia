@@ -71,3 +71,28 @@ def test_pin_blocks_change(env):
     with pytest.raises(Blocked):
         m.configure(env, "api", apply=True)
     assert not (repo / ".quality-kit.json").exists()
+
+
+def test_update_respects_project_profile_and_approved_ci(env):
+    root = Path(env["root"]) / "api"
+    (root / "requirements.txt").write_text("# example")
+    (root / "kit.toml").write_text(
+        '[kit]\nci="github"\nref="v2"\ntier="completo"\nagent="both"\nreview=true\n'
+    )
+    first = m.configure(env, "api", apply=True)
+    assert first["tier"] == "completo"
+    assert (root / ".github/workflows/quality-gates.yml").exists()
+    assert "[cross_review]" in (root / "quality-gates.toml").read_text()
+    assert not m.configure(env, "api", action="update", apply=True)["applied"]
+    assert not m.configure(env, "api", action="repair", apply=True)["applied"]
+
+
+def test_wrong_tier_cannot_update_silently(env):
+    root = Path(env["root"]) / "api"
+    (root / "kit.toml").write_text('[kit]\ntier="essencial"')
+    m.configure(env, "api", apply=True)
+    (root / "kit.toml").write_text('[kit]\ntier="recomendado"')
+    with pytest.raises(Blocked):
+        m.configure(env, "api", action="update", apply=True)
+    m.configure(env, "api", action="install", apply=True)
+    assert m.state(root)["tier"] == "recomendado"

@@ -12,7 +12,10 @@ find_python() {
     done
 }
 find_python "$@"
-if [ "$assist" -eq 1 ] && [ "${1:-}" != "--dry-run" ]; then
+for option in "$@"; do
+    if [ "$option" = "--dry-run" ]; then assist=0; fi
+done
+if [ "$assist" -eq 1 ]; then
     if command -v uv >/dev/null 2>&1; then
         uv python install 3.12
         exec "$(uv python find 3.12)" -I "$base/workstation/bootstrap.py" "$@"

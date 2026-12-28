@@ -29,7 +29,8 @@ def name(value: str) -> str:
     if (
         not isinstance(value, str)
         or not re.fullmatch("[a-z][a-z0-9-]{0,39}", value)
-        or value in {"production", "prod", "producao", "con", "nul", "aux", "prn"}
+        or set(value.split("-"))
+        & {"production", "prod", "producao", "con", "nul", "aux", "prn"}
         or re.fullmatch("(com|lpt)[0-9]", value)
     ):
         raise Blocked(
@@ -114,7 +115,7 @@ def exclusive():
 
 
 def run(args, *, cwd=None, timeout=45, env=None, check=True, reason=None):
-    tool = shutil.which(args[0])
+    tool = shutil.which(args[0], path=env.get("PATH") if env is not None else None)
     if not tool:
         raise Blocked(
             "Ferramenta ausente no PATH. Execute kit doctor e confira as dependências."

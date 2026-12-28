@@ -3,11 +3,13 @@ param(
     [switch] $Dependencies,
     [switch] $DryRun,
     [ValidateSet("install","rollback","uninstall")][string] $Action = "install",
+    [string] $Prefix,
     [string] $Wheelhouse
 )
 $ErrorActionPreference = "Stop"
 $Options = @("-I", (Join-Path $PSScriptRoot 'workstation/bootstrap.py'), "--action", $Action)
 if ($DryRun) { $Options += "--dry-run" }
+if ($Prefix) { $Options += @("--prefix", $Prefix) }
 if ($Wheelhouse) { $Options += @("--wheelhouse", $Wheelhouse) }
 
 function Find-KitPython {

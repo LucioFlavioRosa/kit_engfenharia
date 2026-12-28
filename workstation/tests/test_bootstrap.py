@@ -62,3 +62,21 @@ def test_damaged_bundle(monkeypatch, tmp_path):
     (wheels / "sha256.json").write_text('{"quality_gates.whl":"no"}')
     with pytest.raises(ValueError):
         b.fingerprint(wheels)
+
+
+def test_restore_exact_skill_version(monkeypatch, tmp_path):
+    b = bootstrap()
+    user = tmp_path / "Pessoa"
+    monkeypatch.setattr(b, "SOURCE", tmp_path)
+    skill = tmp_path / "workstation/kit_local/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    monkeypatch.setattr(b, "build", lambda d, w: d.mkdir(parents=True))
+    monkeypatch.setattr(b, "validate", lambda d: True)
+    for version in ["a", "b"]:
+        monkeypatch.setattr(b, "fingerprint", lambda w, v=version: v * 24)
+        skill.write_text(version)
+        b.manage("install", True, None, prefix=user)
+    b.manage("rollback", True, None, prefix=user)
+    assert (user / ".agents/skills/kit-ambiente/SKILL.md").read_text() == "a"
+    assert str(user) in b.launcher(user).read_text()
+    assert (user / ".kit-engenharia/current").read_text() == "a" * 24

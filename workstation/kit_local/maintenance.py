@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import base64
+import io
 import os
 import time
 import tomllib
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr
 from pathlib import Path
 
 from quality_gates import VERSION
@@ -14,9 +15,10 @@ from quality_gates.adoption import doctor, install
 from quality_gates.adoption.commands import parser_for
 from quality_gates.adoption.files import digest, read, state
 from quality_gates.adoption.index import synchronize
+from quality_gates.common import SetupError
 
 from .core import Blocked, contained, home, load, name, write
-from .projects import describe, verified
+from .projects import check_credentials, describe, verified
 
 
 @contextmanager
@@ -38,10 +40,62 @@ def policy(root):
         isinstance(v, dict) for v in data.values()
     ):
         raise Blocked("O arquivo kit.toml aceita apenas [kit] e [services].")
+    fields = {
+        "language",
+        "source",
+        "tier",
+        "agent",
+        "forbid",
+        "version",
+        "branch",
+        "mode",
+        "compose",
+        "hashes",
+        "base",
+        "library",
+        "tools",
+        "validation",
+        "ci",
+        "ref",
+        "review",
+    }
+    if data.get("kit", {}).keys() - fields:
+        raise Blocked(
+            "Há opções desconhecidas em [kit]. Confira a política versionada."
+        )
+    settings = data.get("kit", {})
+    required = settings.get("validation", ["test"])
+    tools = settings.get("tools", [])
+    hashes = settings.get("hashes", {})
+    if (
+        not isinstance(required, list)
+        or not required
+        or any(key not in ("test", "check", "quick") for key in required)
+        or not isinstance(tools, list)
+        or any(
+            key not in ("git", "npm", "npx", "node", "codegraph", "claude", "codex")
+            for key in tools
+        )
+        or not isinstance(settings.get("library", False), bool)
+        or not isinstance(settings.get("review", False), bool)
+        or ("ci" in settings) != ("ref" in settings)
+        or not isinstance(hashes, dict)
+        or any(not isinstance(v, str) or len(v) != 64 for v in hashes.values())
+        or settings.get("ci", "github") not in ("github", "azure")
+        or any(
+            not isinstance(v, str) or not v or v.startswith("-")
+            for k, v in settings.items()
+            if k not in ("tools", "validation", "library", "hashes", "review")
+        )
+    ):
+        raise Blocked(
+            "Revise os tipos e as opções de [kit]. A política contém valores incompatíveis."
+        )
     return data
 
 
 def compatible(root, env, action):
+    check_credentials(root)
     settings = policy(root).get("kit", {})
     old = state(root)
     if settings.get("version", VERSION) != VERSION:
@@ -50,6 +104,10 @@ def compatible(root, env, action):
         )
     if settings.get("mode", env["mode"]) != env["mode"]:
         raise Blocked("O modo de execução diverge da política do cliente.")
+    if audit(root, settings):
+        raise Blocked(
+            "Divergência na política do projeto. Compare kit.toml e os arquivos locais. As personalizações foram preservadas."
+        )
     if old and old.get("kit_version") != VERSION and action != "update":
         raise Blocked(
             "Migração necessária. Confira kit update sem --apply antes de alterar a versão."
@@ -93,21 +151,39 @@ def configure(env, alias, *, action="init", apply=False, index=False):
         raise Blocked(
             "Operação interrompida. Execute kit rollback para recuperar os arquivos antes de continuar."
         )
-    if audit(root, settings):
-        raise Blocked(
-            "Arquivos divergentes da política. Confira kit doctor antes de atualizar."
-        )
     workflow = "update" if action in ("update", "repair") else "init"
     argv = []
-    for field in ("language", "source", "tier", "agent", "forbid"):
-        if field in settings and (workflow == "init" or field in ("tier", "agent")):
-            argv.extend(["--" + field, str(settings[field])])
-    if index and workflow == "init":
-        argv.append("--index")
-    if workflow == "init" and not apply:
+    if workflow == "init":
+        for field in ("language", "source", "tier", "agent", "forbid", "ci", "ref"):
+            if field in settings:
+                argv.extend(["--" + field, str(settings[field])])
+        if settings.get("review"):
+            argv.append("--with-review")
+        if index:
+            argv.append("--index")
+    else:
+        current = state(root)
+        if index and not (root / ".codegraph").is_dir():
+            raise Blocked(
+                "Use kit install --index para criar o índice e as regras de exclusão antes da sincronização."
+            )
+        if any(
+            field in settings and settings[field] != current.get(field)
+            for field in ("tier", "agent")
+        ):
+            raise Blocked(
+                "Mudança de perfil detectada. Confira kit install antes de atualizar."
+            )
+    if not apply:
         argv.append("--dry-run")
     with inside(root):
-        args = parser_for(workflow).parse_args(argv)
+        try:
+            with redirect_stderr(io.StringIO()):
+                args = parser_for(workflow).parse_args(argv)
+        except SystemExit as exc:
+            raise Blocked(
+                "Confira language, tier, agent e os demais argumentos em kit.toml."
+            ) from exc
         plan, summary = install.prepare(root, args)
         summary.update(
             applied=False,
@@ -137,6 +213,10 @@ def configure(env, alias, *, action="init", apply=False, index=False):
             os.replace(log / "pending.json", log / (receipt["id"] + ".json"))
             summary["applied"] = True
         if index:
+            if not (root / ".codegraph").is_dir() and workflow == "update":
+                raise Blocked(
+                    "Use kit install --index para criar o índice e as regras de exclusão antes da sincronização."
+                )
             synchronize(root)
         summary["verification"] = diagnose(root)
         return summary
@@ -147,8 +227,44 @@ def diagnose(root):
         settings = policy(root).get("kit", {})
         result = doctor.diagnose(root, settings.get("base", "origin/main"))
         drift = audit(root, settings)
+        try:
+            check_credentials(root)
+        except Blocked as exc:
+            drift.append("credentials")
+            result["checks"].append(doctor.check("credentials", False, str(exc)))
+        if (root / ".codegraph").is_dir():
+            from subprocess import SubprocessError
+
+            from quality_gates import graph_context
+
+            try:
+                fresh = graph_context._ready(describe(root)["commit"])
+            except (
+                ValueError,
+                KeyError,
+                TypeError,
+                OSError,
+                SetupError,
+                SubprocessError,
+            ):
+                fresh = False
+            mandatory = "codegraph" in settings.get("tools", [])
+            result["checks"].append(
+                doctor.check(
+                    "index_fresh",
+                    fresh,
+                    "Atualize o índice local com kit repair --index.",
+                    optional=not mandatory,
+                )
+            )
+            if not fresh and mandatory:
+                result["ready"] = False
+        elif "codegraph" in settings.get("tools", []):
+            drift.append("index")
         if settings.get("version", VERSION) != VERSION:
             drift.append("version")
+        if settings.get("branch") and settings["branch"] != describe(root)["branch"]:
+            drift.append("branch")
         if drift:
             result["checks"].append(
                 doctor.check(

@@ -24,8 +24,8 @@ def root():
     return p.resolve()
 
 
-def launcher():
-    return Path.home() / ".local" / "bin" / ("kit.cmd" if WIN else "kit")
+def launcher(prefix=None):
+    return (prefix or Path.home()) / ".local" / "bin" / ("kit.cmd" if WIN else "kit")
 
 
 def hash_bytes(data):
@@ -91,6 +91,7 @@ def build(directory, wheels):
         "-m",
         "pip",
         "install",
+        "--isolated",
         "--disable-pip-version-check",
     ]
     if wheels:
@@ -138,7 +139,7 @@ def atomic(path, blob, exe=False):
     os.replace(temp, path)
 
 
-def files_for(directory):
+def files_for(directory, prefix=None):
     python = str(interpreter(directory))
     if WIN:
         body = (
@@ -148,10 +149,32 @@ def files_for(directory):
         )
     else:
         body = "#!/bin/sh\nexec " + shlex.quote(python) + ' -I -m kit_local.cli "$@"\n'
-    result = {launcher(): body.encode()}
+    if prefix:
+        private = str(prefix / ".kit-engenharia")
+        if WIN:
+            body = body.replace(
+                "@echo off\r\n",
+                '@echo off\r\nsetlocal\r\nset "KIT_HOME='
+                + private.replace("%", "%%")
+                + '"\r\n',
+            )
+        else:
+            body = body.replace(
+                "#!/bin/sh\n",
+                "#!/bin/sh\nexport KIT_HOME=" + shlex.quote(private) + "\n",
+            )
+    result = {launcher(prefix): body.encode()}
+    stored = directory / ".kit-skill.md"
+    if stored.is_symlink():
+        raise ValueError("A skill de instalação foi modificada.")
+    content = (
+        stored.read_bytes()
+        if stored.is_file()
+        else (SOURCE / "workstation/kit_local/SKILL.md").read_bytes()
+    )
     for agent in (".agents", ".claude"):
-        dest = Path.home() / agent / "skills/kit-ambiente/SKILL.md"
-        result[dest] = (SOURCE / "workstation/kit_local/SKILL.md").read_bytes()
+        dest = (prefix or Path.home()) / agent / "skills/kit-ambiente/SKILL.md"
+        result[dest] = content
     return result
 
 
@@ -161,8 +184,20 @@ def checked_version(value):
     return value
 
 
-def manage(action, apply, wheels):
-    base = root()
+def manage(action, apply, wheels, *, prefix=None):
+    if prefix:
+        if (
+            prefix.is_symlink()
+            or not prefix.is_absolute()
+            or prefix.resolve() == Path(prefix.anchor)
+        ):
+            raise ValueError(
+                "O prefixo deve indicar uma pasta absoluta exclusiva do usuário."
+            )
+        prefix = prefix.resolve()
+    base = prefix / ".kit-engenharia" if prefix else root()
+    if base.is_symlink():
+        raise ValueError("Selecione uma pasta exclusiva sem atalhos.")
     file = base / "install.json"
     saved = json.loads(file.read_bytes()) if file.is_file() else {}
     current = saved.get("active")
@@ -173,14 +208,24 @@ def manage(action, apply, wheels):
     folder = base / "versions" / checked_version(digest or current or "0" * 24)
     if folder.is_symlink() or folder.parent.is_symlink():
         raise ValueError("Versão não gerenciada.")
-    outputs = files_for(folder)
+    outputs = files_for(folder, prefix)
+    parent = prefix or Path.home()
+    for dest in outputs:
+        if any(
+            p.is_symlink()
+            for p in dest.parents
+            if p.is_relative_to(parent) and p != parent
+        ):
+            raise ValueError(
+                "Uma pasta de destino usa um atalho. Confira a instalação antes de continuar."
+            )
     old = saved.get("files", {})
     preserved = []
     for dest in list(outputs):
         if dest.is_symlink() or (
             dest.exists() and hash_bytes(dest.read_bytes()) != old.get(str(dest))
         ):
-            if dest == launcher() and not uninstall:
+            if dest == launcher(prefix) and not uninstall:
                 raise ValueError(
                     "Já existe outro comando kit. Confira a instalação sem sobrescrevê-lo."
                 )
@@ -190,7 +235,7 @@ def manage(action, apply, wheels):
         "preview": not apply,
         "action": action,
         "preserved": preserved,
-        "launcher": str(launcher()),
+        "launcher": str(launcher(prefix)),
         "version": digest,
     }
     if not apply:
@@ -222,6 +267,11 @@ def manage(action, apply, wheels):
                 (folder / ".incomplete").touch()
             raise
     (folder / ".incomplete").unlink(missing_ok=True)
+    if action == "install" and not (folder / ".kit-skill.md").exists():
+        atomic(
+            folder / ".kit-skill.md",
+            (SOURCE / "workstation/kit_local/SKILL.md").read_bytes(),
+        )
     prior = saved.get("previous") if current == digest else current
     journal = {
         p: p.read_bytes() if p.exists() else None
@@ -229,7 +279,7 @@ def manage(action, apply, wheels):
     }
     try:
         for dest, blob in outputs.items():
-            atomic(dest, blob, dest == launcher())
+            atomic(dest, blob, dest == launcher(prefix))
         atomic(
             file,
             json.dumps(
@@ -246,7 +296,7 @@ def manage(action, apply, wheels):
             if data is None:
                 dest.unlink(missing_ok=True)
             else:
-                atomic(dest, data, dest == launcher())
+                atomic(dest, data, dest == launcher(prefix))
         raise
     return summary
 
@@ -258,6 +308,9 @@ def main():
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--wheelhouse", type=Path)
+    parser.add_argument(
+        "--prefix", type=Path, help="pasta absoluta para instalação isolada"
+    )
     args = parser.parse_args()
     try:
         wheels = args.wheelhouse or (
@@ -265,13 +318,14 @@ def main():
         )
         print(
             json.dumps(
-                manage(args.action, not args.dry_run, wheels), ensure_ascii=False
+                manage(args.action, not args.dry_run, wheels, prefix=args.prefix),
+                ensure_ascii=False,
             )
         )
         if not args.dry_run and args.action == "install":
             print(
                 "Confirme com kit doctor. Se necessário adicione ao PATH do usuário:",
-                launcher().parent,
+                launcher(args.prefix).parent,
             )
     except (ValueError, OSError, subprocess.SubprocessError) as e:
         parser.exit(
