@@ -4,7 +4,7 @@
 para fixar esta versão. Projetos que usam `v0` ou `v1` permanecem nas respectivas
 linhas. A migração é explícita e os gates continuam sem chamadas de IA.
 
-A [candidata local 2.1.0rc5](docs/roadmap-rc5.md) separa retornos simulados dos argumentos no protocolo experimental e localiza o Claude Code assinado no macOS. O protocolo 3 permanece padrão. Consulte o [roteiro Windows](docs/validacao-rc5.md), o [piloto anterior](docs/resultado-rc4.md)
+A [candidata local 2.1.0rc5](docs/roadmap-rc5.md) separa retornos simulados dos argumentos no protocolo experimental e localiza o Claude Code assinado no macOS. O protocolo 3 permanece padrão. Consulte o [resultado das duas rodadas](docs/resultado-rc5.md), o [roteiro Windows](docs/validacao-rc5.md)
 e o [histórico das etapas 26 a 29](docs/roadmap-v2-1.md). Para projetos em migração, veja o
 [roteiro de validação com Claude Code e Codex](docs/validacao-claude.md).
 

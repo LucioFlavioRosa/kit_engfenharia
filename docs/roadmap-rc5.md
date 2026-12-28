@@ -34,3 +34,16 @@ O verificador recebe o código e a especificação sem voto ou hipótese. Só h�
 ## Repetição
 
 Use a [validação da rc5 no Windows](validacao-rc5.md) em uma cópia isolada. Em macOS ou Linux, após instalar os dois pacotes no mesmo ambiente Python, o plano sem chamadas é `python evals/progressive/refinement.py --suite all --rounds 2`. A execução real exige dois logins, diretório privado e orçamento explícito. O código, as regras de seleção e o conjunto de casos devem permanecer congelados durante a medição. Preserve também a versão dos CLIs para interpretar diferenças entre rodadas.
+
+## Pendências encontradas na execução completa
+
+A avaliação da candidata permanece congelada. Os pontos abaixo ficam para a próxima iteração.
+
+1. **Prioridade alta — verificação de resultados mistos.** Reproduzir `multi-07` com observações de chamadas e de análise estática na mesma resposta. Separar escopos sem aceitar evidência sem vínculo. Cobrir chamadas com argumentos iguais em funções diferentes, repetição, contradição, ausência de entrada e uma alteração correta. Exigir que a falha de permissão seja confirmada nos dois sentidos sem suprimir conflitos.
+2. **Prioridade alta — funções recebidas como parâmetros.** Em `multi-09`, criar um contrato consistente para representar os parâmetros `save` e `commit` sem executar código. Verificar a ordem das operações e impedir que uma leitura incerta de outra função invalide um cálculo independente. Manter inconclusiva a hipótese sem evidência suficiente.
+3. **Medição por defeito.** Rever os casos `multi-01`, `multi-03`, `multi-06` e `multi-08`. Separar um relato com duas causas de um relato que menciona o contexto de outra alteração. Detectar o mesmo erro no cálculo e na linha que consome o resultado. Registrar a decisão humana antes de atualizar o gabarito ou o critério de associação. Preservar o placar original.
+4. **Nova validação.** Ao mudar o contrato, o avaliador ou os prompts, versionar os parâmetros, repetir a regressão e reservar mudanças inéditas para confirmar a generalização. Os casos usados no diagnóstico da rc5 passam a integrar a regressão conhecida.
+
+## Fechamento local
+
+As correções 28.8.4 e 28.10 passaram no Mac. A medição 27.10 foi concluída com 841 chamadas, sem novas chamadas no replay. A etapa 28.11 gerou os pacotes locais e continua aberta para homologação nativa no Windows e CI hospedado. A decisão 27.11 é manter a política atual. Os resultados de 25 casos não justificam mudar o padrão. Consulte as [tabelas por modo e as limitações da medição](resultado-rc5.md).
