@@ -8,6 +8,10 @@ A [candidata 2.1.0rc2 e o roadmap das etapas 26 a 29](docs/roadmap-v2-1.md)
 incluem a comparação com a v2.0.0. Para projetos em migração, veja o
 [roteiro de validação com Claude Code e Codex](docs/validacao-claude.md).
 
+Para avaliar o comando experimental `kit`, consulte o [guia de ambientes de consultoria](docs/ambientes.md)
+e a [matriz de homologação das etapas 28 a 66](docs/roadmap-ambientes.md).
+O pacote de ambientes é separado da candidata dos gates e ainda está em piloto local.
+
 Para começar, ative o ambiente virtual do projeto e instale o pacote na raiz
 do repositório consumidor. Se a equipe já preparou os arquivos, depois da
 instalação vá direto para `quality-gates doctor`.

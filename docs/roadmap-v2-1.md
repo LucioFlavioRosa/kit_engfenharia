@@ -186,7 +186,7 @@ Repetir o [roteiro de validação](validacao-claude.md) nas duas direções com
 um defeito e um controle sem defeito em pacote oficial corrigido, sem ajustes
 locais. Registrar versão, decisões, tempo e chamadas por papel. Separar o
 reteste do frontend e a investigação da espera pelo banco da avaliação dos
-agentes. A etapa 29 continua planejada para 30 dias de uso autorizado.
+agentes. A [instrumentação da etapa 29](roadmap-ambientes.md#medição-de-qualidade-em-30-dias) está disponível no piloto local. A medição depende de 30 dias de uso autorizado.
 
 ### Evidências da candidata 2.1.0rc2
 
