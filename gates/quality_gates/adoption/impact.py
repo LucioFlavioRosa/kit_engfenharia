@@ -24,12 +24,25 @@ CI = (
     "GITHUB_BASE_REF",
     "SYSTEM_PULLREQUEST_TARGETBRANCH",
 )
+# Retorne só a categoria. O texto de uma linha pode conter senhas.
 SENSITIVE = re.compile(
-    r"auth|permiss|acesso|token|password|senha|secret|segredo|credential|organization_id|tenant_id|"
-    r"migrat|migraç|contrat|contract|schema|concurr|thread|\block\b|\bdelete\b|\bdrop\b|"
-    r"\bgrant\b|\brevoke\b|\btruncate\b|\bsubprocess\b|\beval\(|\bexec\(",
+    r"(?<![a-z0-9])(?P<auth>(?:(?:un|re|o)?auth(?:2|n|z|enticate\w*|entic\w*|oriz\w*|oris\w*)?|"
+    r"autoriz\w*|permiss\w*|acesso|role|acl|jwt|login))(?=$|[^a-z0-9])|"
+    r"(?<![a-z0-9])(?P<credencial>tokens?|passwords?|senhas?|secrets?|segredos?|credentials?|api[_ -]?key)(?![a-z0-9])|"
+    r"(?P<isolamento>(?:organization|tenant)[_ -]?id)|"
+    r"(?<![a-z0-9])(?P<estrutura>migrat\w*|migraç\w*|contrat\w*|contract\w*|schemas?)(?![a-z0-9])|"
+    r"(?<![a-z0-9])(?P<concorrencia>concurr\w*|threads?|locks?|locking)(?![a-z0-9])|"
+    r"(?<![a-z0-9])(?P<operacao>delete|drop|grant|revoke|truncate|subprocess|eval|exec)(?![a-z0-9])",
     re.IGNORECASE,
 )
+
+
+def signal(text):
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", text)
+    match = SENSITIVE.search(words) or SENSITIVE.search(text)
+    return match.lastgroup if match else None
+
+
 PY_TEST = re.compile(r"(?:test_[\w-]+|[\w-]+_test)\.py$")
 JS_TEST = re.compile(r"\.(?:test|spec)\.[cm]?[jt]sx?$")
 DOC = re.compile(
@@ -58,11 +71,21 @@ def is_test(path, language):
     return bool(PY_TEST.fullmatch(Path(path).name))
 
 
+class IndexUnavailable(ValueError):
+    """O índice não é utilizável para esta seleção."""
+
+
 def affected(paths, language):
     if not paths:
         return set()
-    if len(paths) > 16 or not graph._ready(git("rev-parse", "HEAD").strip()):
+    if len(paths) > 16:
         raise ValueError
+    try:
+        ready = graph._ready(git("rev-parse", "HEAD").strip())
+    except graph.ERRORS as exc:
+        raise IndexUnavailable from exc
+    if not ready:
+        raise IndexUnavailable
     tests = set()
     for path in sorted(paths):
         # Consultas individuais impedem que um arquivo sem cobertura seja ocultado por outro.
@@ -100,10 +123,12 @@ def high_risk(base, changed):
     if git(
         "diff", "--no-renames", "--name-only", "--diff-filter=DT", base, "--"
     ).strip():
-        return True
-    for path in changed:
-        if not safe_name(path) or SENSITIVE.search(path):
-            return True
+        return "Remoção ou mudança de tipo"
+    for path in sorted(changed):
+        if not safe_name(path):
+            return "Caminho não reconhecido"
+        if category := signal(path):
+            return f"Mudança sensível no caminho ({category})"
         file = target(Path.cwd(), path)
         if (
             not file.is_file()
@@ -111,12 +136,20 @@ def high_risk(base, changed):
             or path == "CODEOWNERS"
             or any(file.match(p) for p in POLICY_NAMES)
         ):
-            return True
-        if not DOC.fullmatch(path) and SENSITIVE.search(
-            file.read_text(encoding="utf-8")
+            return "Política ou arquivo sem leitura segura"
+        if not DOC.fullmatch(path) and (
+            category := signal(file.read_text(encoding="utf-8"))
         ):
-            return True
-    return bool(SENSITIVE.search(git("diff", "--no-ext-diff", "-U0", base, "--")))
+            return f"Mudança sensível no arquivo ({category})"
+    # Incluir também remoções, ignorando cabeçalhos e nomes de funções do Git.
+    for row in git("diff", "--no-ext-diff", "-U0", base, "--").splitlines():
+        if (
+            row.startswith(("+", "-"))
+            and not row.startswith(("+++ b/", "--- a/"))
+            and (category := signal(row))
+        ):
+            return f"Mudança sensível no diff ({category})"
+    return None
 
 
 def runner(module, config):
@@ -143,10 +176,12 @@ def choose(base, risk):
     config, module = load_config(Path.cwd())
     changed = changed_files(base)
     try:
-        if high_risk(base, changed) or any(
+        if reason := high_risk(base, changed):
+            return decision("full", reason), None
+        if any(
             Path(f).match(p) for p in config.get("policy_paths", []) for f in changed
         ):
-            return decision("full", "Mudança sensível, remoção ou política"), None
+            return decision("full", "Política do projeto"), None
         if all(DOC.fullmatch(p) for p in changed):
             return decision("static", "Documentação ou nenhuma mudança"), None
         cmd = runner(module, config)
@@ -161,8 +196,15 @@ def choose(base, risk):
         return decision(
             "targeted", "Testes alterados e dependências identificadas", selected
         ), cmd
+    except IndexUnavailable:
+        return decision(
+            "full",
+            "Índice indisponível ou desatualizado. Confira codegraph status e codegraph sync.",
+        ), None
     except graph.ERRORS:
-        return decision("full", "Impacto incerto ou índice indisponível"), None
+        return decision(
+            "full", "Impacto incerto ou sem testes relacionados verificáveis"
+        ), None
 
 
 def quick(argv):

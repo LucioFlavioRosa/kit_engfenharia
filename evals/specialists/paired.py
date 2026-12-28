@@ -24,6 +24,7 @@ class PairedClient:
 
     def __init__(self, records, client):
         self.records = records
+        self.protocol = records.get("pipeline", 1)
         self.client = client
         self.provider = client.provider if client else records["provider"]
         self.model = client.model if client else records["model"]
@@ -95,7 +96,7 @@ def compare_case(case, records, client=None, *, module="logic"):
     if client is not None:
         if records:
             raise ValueError("Use uma captura nova por caso.")
-        records.update(provider=client.provider, model=client.model, responses={}, pipeline=2)
+        records.update(provider=client.provider, model=client.model, responses={}, pipeline=3)
     if not records.get("provider") or not isinstance(records.get("responses"), dict):
         raise ValueError("Referência inválida.")
     base = _run(case, PairedClient(records, client), ())

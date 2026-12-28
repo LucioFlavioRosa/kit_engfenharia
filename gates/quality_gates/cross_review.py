@@ -15,8 +15,13 @@ from . import VERSION, graph_context, history, reviewers, semantic_dedup
 from .ai_review import AIReview, Finding, read_ai_review
 from .common import CONFIG_FILE, SetupError
 from .logic_review import (
+    BLIND,
+    CASE_BLIND,
+    CASE_PROBE,
+    CASE_VERDICT,
     PROBE,
     PROBE_V1,
+    VERDICT,
     _added_lines,
     _diff,
     _judge,
@@ -88,10 +93,14 @@ class Tracked:
     finding_id: str | None = None
     reviewer_id: str | None = None
 
+    @property
+    def protocol(self):
+        return getattr(self.client, "protocol", 3)
+
     def __call__(self, instruction: str, payload: dict, schema: dict) -> dict:
         entry = {
             "provider": self.client.provider,
-            "role": "probe" if instruction in (PROBE, PROBE_V1) else self.role,
+            "role": "probe" if instruction in (PROBE, PROBE_V1, CASE_PROBE) else self.role,
             "model": sanitize(self.client.model) if self.client.model else None,
             "status": "invalid",
         }
@@ -103,7 +112,13 @@ class Tracked:
         start = time.monotonic()
         try:
             result = self.client(instruction, payload, schema)
-            if not isinstance(result, dict) or result.keys() != schema["properties"].keys():
+            # Adaptadores antigos sem campos de associação só podem comparar escalares.
+            accepted = [schema["properties"].keys()]
+            if schema is CASE_VERDICT:
+                accepted.append(VERDICT["properties"].keys())
+            if schema is CASE_BLIND:
+                accepted.append(BLIND["properties"].keys())
+            if not isinstance(result, dict) or result.keys() not in accepted:
                 raise ValueError("Resposta inválida.")
             entry["status"] = "completed"
             return result

@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 
 from .anti_duplicacao import CODEGRAPH
 from .common import SetupError, git, git_blob
+from .executables import executable
 from .redaction import sanitize
 
 VERSION = CODEGRAPH.rsplit("@", 1)[1]
@@ -46,7 +47,7 @@ def validate(paths, limit):
 
 def _query(command, *args):
     result = subprocess.run(
-        ["codegraph", command, "--json", *args],
+        [executable("codegraph"), command, "--json", *args],
         check=True,
         capture_output=True,
         timeout=5,

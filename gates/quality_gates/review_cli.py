@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .executables import executable
 from .redaction import sanitize
 
 
@@ -35,7 +36,7 @@ class CLI:
         model = ["--model", self.model] if self.model else []
         if self.provider == "claude":
             return [
-                "claude",
+                executable("claude"),
                 "-p",
                 "--restricted",
                 "--permission-mode",
@@ -57,7 +58,7 @@ class CLI:
         contract = directory / "schema.json"
         contract.write_text(json.dumps(schema), encoding="utf-8")
         return [
-            "codex",
+            executable("codex"),
             "exec",
             "--ephemeral",
             "--ignore-user-config",
@@ -143,6 +144,9 @@ class CLI:
                 check=True,
             )
             try:
-                return self._read(directory, result.stdout)
+                answer = self._read(directory, result.stdout)
+                if schema.get("required") and (not isinstance(answer, dict) or set(answer) != set(schema["required"])):
+                    raise ValueError("Resposta fora do contrato solicitado.")
+                return answer
             except RecursionError as exc:
                 raise ValueError("Resposta do provedor excede o limite de aninhamento.") from exc

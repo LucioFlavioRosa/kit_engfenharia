@@ -12,6 +12,8 @@ from .. import VERSION
 from ..cli import assemble_gates, load_config
 from ..common import CONFIG_FILE, run
 from ..cross_review import Policy
+from ..executables import front_compatible, locate, missing_flags, probe
+from ..graph_context import VERSION as INDEX_VERSION
 from .agents import DESTINATIONS, clients
 from .files import STATE, digest, read, state, target
 from .install import folder, has_architecture
@@ -66,15 +68,71 @@ def test_check(root, config, language):
     return check("tests", True, "")
 
 
-def integrations(root, manifest, review):
-    agent = manifest.get("agent", "both")
-    for client in clients(agent):
-        yield check(
+def agent_check(client):
+    path = locate(client)
+    if not path:
+        return check(
+            client, False, f"Instale o CLI {client} se for usá-lo.", optional=True
+        )
+    missing = missing_flags(path, client)
+    if missing is None:
+        return check(
             client,
-            shutil.which(client),
-            f"Instale o CLI {client} se for usá-lo.",
+            False,
+            f"Não foi possível verificar as opções de {client}. Confira --help.",
             optional=True,
         )
+    if missing:
+        return check(
+            client,
+            False,
+            f"CLI incompatível. Atualize {client} e confira as opções ausentes: "
+            + ", ".join(missing),
+            optional=True,
+        )
+    return {
+        "id": client,
+        "status": "ok",
+        "message": "Opções disponíveis. Login não verificado.",
+    }
+
+
+def node_check(language):
+    node = locate("node")
+    if not node or not locate("npx"):
+        return check("node", False, "Instale Node.js e npx. Use Node 22 para o front.")
+    if language == "typescript" and not front_compatible(probe(node, "--version")):
+        return check(
+            "node",
+            False,
+            "Node incompatível ou indisponível para a arquitetura. Use Node 22 e repita o diagnóstico.",
+        )
+    return check("node", True, "")
+
+
+def graph_check():
+    path = locate("codegraph")
+    if not path:
+        return check(
+            "codegraph",
+            False,
+            f"Instale CodeGraph {INDEX_VERSION} no PATH para seleção por impacto.",
+            optional=True,
+        )
+    return check(
+        "codegraph",
+        probe(path, "--version") == INDEX_VERSION,
+        f"CodeGraph incompatível ou sem resposta. Confira a versão {INDEX_VERSION} no PATH.",
+        optional=True,
+    )
+
+
+def integrations(root, manifest, review):
+    tools = {}
+    agent = manifest.get("agent", "both")
+    for client in clients(agent):
+        tools[client] = agent_check(client)
+        yield tools[client]
         dest = DESTINATIONS[client]
         if manifest.get("tier") in ("recomendado", "completo"):
             ok = all(
@@ -101,8 +159,11 @@ def integrations(root, manifest, review):
     if review:
         yield check(
             "review_tools",
-            shutil.which("codex") and shutil.which("claude"),
-            "A revisão cruzada requer ambos os CLIs. A autenticação não foi consultada.",
+            all(
+                (tools.get(c) or agent_check(c))["status"] == "ok"
+                for c in ("codex", "claude")
+            ),
+            "A revisão cruzada requer dois CLIs compatíveis. Login não verificado.",
             optional=True,
         )
     if manifest:
@@ -149,11 +210,7 @@ def diagnose(root, base):
             merge.returncode == 0,
             "Confira o histórico e informe --base com uma referência local.",
         ),
-        check(
-            "node",
-            shutil.which("node") and shutil.which("npx"),
-            "Instale Node.js e npx. Use Node 22 para o front.",
-        ),
+        node_check(language),
         test_check(root, config, language),
         check(
             "architecture",
@@ -173,14 +230,7 @@ def diagnose(root, base):
             optional=True,
         ),
     ]
-    checks.append(
-        check(
-            "codegraph",
-            shutil.which("codegraph"),
-            "Instale CodeGraph 1.6.7 no PATH para seleção por impacto.",
-            optional=True,
-        )
-    )
+    checks.append(graph_check())
     if language in ("python", "datascience"):
         for tool in ("ruff", "lint-imports", "vulture", "diff-cover", "lizard"):
             checks.append(

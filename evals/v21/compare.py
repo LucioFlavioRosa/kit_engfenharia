@@ -58,7 +58,7 @@ def versions(cases, previous):
     return {
         "source": benchmark.digest(previous),
         "before": v2.versions(cases, legacy=True),
-        "after": v2.versions(cases),
+        "after": v2.versions(cases, protocol=2),
     }
 
 
