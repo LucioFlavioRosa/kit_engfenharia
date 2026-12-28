@@ -8,7 +8,7 @@ Quem usa `v0`, `v1`, `v2` ou uma versão exata mantém a referência atual.
 |---|---|---|
 | 26 | Implementada na candidata | O Judge e a leitura independente usam a mesma definição do resultado. Preservar incerteza, reproduzir a v2 e medir defeitos e controles novos. |
 | 27 | Implementada na candidata | Selecionar especialistas por mudanças locais, respeitar risco e permissões, evitar verificações repetidas e medir a contribuição efetiva por perfil. |
-| 28 | Pendente | Exercitar Claude Code e Codex autenticados em ambos os papéis. Repetir a regressão e o controle do [roteiro de validação](validacao-claude.md), guardar resultados agregados e separar erros de autenticação de omissões. |
+| 28 | [Em validação](#28-ensaio-no-windows-e-próximos-testes) | Exercitar Claude Code e Codex autenticados em ambos os papéis. Repetir a regressão e o controle do [roteiro de validação](validacao-claude.md), guardar resultados agregados e separar erros de autenticação de omissões. |
 | 29 | Planejada | Durante 30 dias, medir uso e utilidade nos projetos autorizados. Separar PRs elegíveis, revisados e sem alertas. Registrar taxa de resposta, utilidade entre os avaliados, falsos positivos, resolução, tempo e consumo. Amostrar PRs silenciosos para procurar omissões. |
 
 ## Como usar no dia a dia
@@ -144,3 +144,46 @@ captura preservada. A suíte com a pré-condição explícita passou nos cinco c
 Para uma coleta nova, use `python evals/v21/compare.py --live codex --work PASTA --save NOVO.json`.
 Isso consome a cota da conta nas chamadas ausentes. Use uma pasta vazia ou
 retome a mesma medição. Guarde a referência histórica intacta.
+
+## 28. Ensaio no Windows e próximos testes
+
+**Resultado de 27/12/2026.** O relatório final do piloto com Claude Code comparou
+as tags 0.7.14 e 2.0.0 em ambientes isolados no Windows 11 com Python 3.13.
+O piloto terminou, mas a validação da candidata continua aberta.
+O exemplo de revisão foi sintético. Nenhum código de cliente foi enviado aos
+revisores e não houve publicação de branches ou comentários.
+
+| Cenário | 0.7.14 | 2.0.0 | Leitura |
+|---|---:|---:|---|
+| Instalação | 12 s | 37 s | Uma instalação por versão. |
+| Gates do backend | 934 s | 844 s | Mesmos controles ativos aprovados. O tempo da 2.0.0 é da segunda execução. A primeira parou à espera do banco. |
+| Gates do frontend | 397 s | 369 s | Inconclusivo em ambas. Node 25 impediu os testes e a verificação de arquitetura. Repetir com Node 22. |
+
+Na 2.0.0, as prévias e o diagnóstico levaram de 2 a 6 s por comando.
+Uma reversão manual removeu os 47 arquivos criados pelo instalador na cópia
+de teste. Os hashes dos 484 originais permaneceram iguais.
+
+A revisão cruzada precisou de ajuste **apenas na cópia de teste** para localizar
+`codex.cmd` e de atualização do Codex de 0.167.0 para 0.180.0.
+O resultado vale para essa combinação. Uma execução por sentido não permite
+estabelecer versão mínima, ganho de desempenho ou superioridade de um agente.
+
+| Autor e Judge | Revisor | Chamadas | Tempo | Defeito sintético |
+|---|---|---:|---:|---|
+| Codex | Claude Code | 9 | 90 s | Detectado, com voto inicial favorável e decisão final inconclusiva. |
+| Claude Code | Codex | 8 | 72 s | Detectado e confirmado. |
+
+### Achados abertos
+
+| Item | Evidência | Critério de reteste |
+|---|---|---|
+| 28.1 | O diagnóstico encontra o Codex, mas a revisão não localiza `codex.cmd`. | Verificar o mesmo executável no diagnóstico e na revisão. Testar `.cmd` e `.exe` em caminhos com espaços e acentos. |
+| 28.2 | A segunda leitura devolveu `14.0 e 18.0`. A comparação esperava apenas `14.0`. | Associar cada resultado à entrada correspondente. Testar entradas trocadas e ambíguas sem revelar a hipótese à segunda leitura. |
+| 28.3 | Uma refatoração de uma linha acionou `full` por sensibilidade. O backend usou `full` por falta de índice. | Explicar a decisão de `quick --plan` e testar mudanças inofensivas e críticas com índice atualizado e ausente. Investigar a classificação sem enfraquecer os controles. |
+| 28.4 | O `doctor` não alertou que o Codex 0.167.0 recusava `--no-read-memories`. | Conferir as opções necessárias antes da revisão e distinguir ferramenta ausente, versão incompatível e login pendente. |
+
+Repetir o [roteiro de validação](validacao-claude.md) nas duas direções com
+um defeito e um controle sem defeito em pacote oficial corrigido, sem ajustes
+locais. Registrar versão, decisões, tempo e chamadas por papel. Separar o
+reteste do frontend e a investigação da espera pelo banco da avaliação dos
+agentes. A etapa 29 continua planejada para 30 dias de uso autorizado.
