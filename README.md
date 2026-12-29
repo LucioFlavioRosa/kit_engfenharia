@@ -1,25 +1,23 @@
 # Kit de engenharia — gates de qualidade e revisão assistida
 
-**Versão estável 2.0.0** · Use `@v2` para acompanhar a linha 2 ou `@v2.0.0`
-para fixar esta versão. Projetos que usam `v0` ou `v1` permanecem nas respectivas
-linhas. A migração é explícita e os gates continuam sem chamadas de IA.
+**Kit de engenharia 2.1.0** · [Notas da versão](docs/versao-2.1.0.md) · [Primeiro uso](docs/inicio-rapido.md) · [Homologação da rc7](docs/resultado-rc7.md)
 
-A [candidata local 2.1.0rc7](docs/roadmap-rc7.md) corrige a saída JSON no Windows,
-a comparação de origens Git e a validação em perfis com acentos. O protocolo 3 permanece padrão.
-Veja a [validação no Mac](docs/resultado-rc7.md), o [roteiro para o Windows](docs/validacao-rc7.md), as [duas rodadas reais da rc6](docs/resultado-rc6.md)
-e o [histórico das etapas 26 a 29](docs/roadmap-v2-1.md). Para projetos em migração, veja o
-[roteiro de validação com Claude Code e Codex](docs/validacao-claude.md).
+Os gates funcionam sem chamadas de IA. A revisão cruzada com Claude Code e Codex
+continua opcional. A versão 2.1 melhora a identificação dos executáveis, a verificação
+dos achados e a compatibilidade com o Windows. O protocolo 3 permanece padrão.
+Consulte as [medições de revisão](docs/resultado-rc6.md) e o [histórico das etapas 26 a 29](docs/roadmap-v2-1.md).
 
-Para avaliar o comando experimental `kit`, consulte o [guia de ambientes de consultoria](docs/ambientes.md)
-e a [matriz de homologação das etapas 28 a 66](docs/roadmap-ambientes.md).
-O pacote de ambientes é separado da candidata dos gates e ainda está em piloto local.
+O comando `kit` pertence ao pacote piloto `kit-consultoria`, com ciclo de lançamento
+próprio. Veja o [guia de ambientes](docs/ambientes.md) e a [matriz das etapas 28 a 66](docs/roadmap-ambientes.md).
 
-Para começar, ative o ambiente virtual do projeto e instale o pacote na raiz
-do repositório consumidor. Se a equipe já preparou os arquivos, depois da
-instalação vá direto para `quality-gates doctor`.
+Ative o ambiente virtual do projeto consumidor. Para avaliar antes da publicação da tag,
+use o [wheel local](docs/versao-2.1.0.md#atualização-e-reversão). Após a publicação,
+o comando abaixo instala a versão exata. Use `@v2` para acompanhar a linha 2.
+Projetos fixados em `v0` e `v1` permanecem nas respectivas linhas.
+Em um projeto já configurado, depois da instalação vá direto para `quality-gates doctor`.
 
 ```bash
-python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v2.0.0#subdirectory=gates"
+python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v2.1.0#subdirectory=gates"
 quality-gates init --dry-run
 quality-gates init
 quality-gates doctor

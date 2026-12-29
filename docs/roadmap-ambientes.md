@@ -1,8 +1,8 @@
 # Registro de implementação e homologação das etapas 28 a 66
 
-**Atualização de 28/12/2026.** A [rc4](roadmap-refinamento.md) reúne o instalador de ambientes e os refinamentos da revisão. Os resultados do Windows para a rc2 e a rc3 cobrem escopos distintos. A [validação integrada da rc4](validacao-rc4.md) e a janela de uso com pessoas ainda estão abertas.
+**Situação na preparação da 2.1.0.** O [ensaio do Windows e o CI da rc7](resultado-rc7.md) passaram. A [avaliação real dos revisores](resultado-rc6.md) foi reproduzida sem novas chamadas. O pacote de ambientes `kit-consultoria 0.1.0.dev7` usa `quality-gates 2.1.0` e continua em piloto. Permanecem abertas as medições de uso em projetos autorizados e a avaliação com consultores em máquinas novas. A aprovação técnica da rc7 não encerra esses testes de uso.
 
-**Recomendação de 27/12/2026.** Usar em ensaios locais controlados. Aguardar os retestes no Windows, a revisão cruzada completa, a conferência do CI e os pilotos humanos antes de distribuir à equipe. O uso cotidiano deve continuar simples. Testes e controles obrigatórios permanecem ativos. Judge e especialistas seguem a política de risco. Benchmark e medição do piloto ficam fora do caminho diário.
+As tabelas a seguir registram a situação nas datas dos ensaios anteriores. Consulte as [notas da versão](versao-2.1.0.md) e o [guia atual do consultor](ambientes.md) para a distribuição em preparação.
 
 ## Escopo e rastreabilidade
 

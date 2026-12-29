@@ -5,15 +5,16 @@ O procedimento manual permanece disponível.
 
 ## Escolher a versão
 
-Os exemplos usam a tag móvel `v2`. Para fixar a versão estável, use `v2.0.0`.
+Os exemplos usam a tag móvel `v2`. Após a publicação, use `v2.1.0` para fixar essa versão.
+Antes da publicação, teste o [wheel local](versao-2.1.0.md#atualização-e-reversão) e preserve as referências de CI existentes.
 Projetos que usam `v0` ou `v1` continuam nessas linhas até mudarem de referência.
-Veja [o que foi testado](testado.md) e a [auditoria da candidata](auditoria-v2.md).
+Veja as [notas da versão](versao-2.1.0.md) e a [auditoria da linha 2](auditoria-v2.md).
 
-| Integração | Acompanhar a linha 2 | Fixar a primeira versão estável da linha |
+| Integração | Acompanhar a linha 2 | Fixar a versão 2.1.0 |
 |---|---|---|
-| GitHub Actions | `@v2` | `@v2.0.0` |
-| Azure Pipelines | `refs/tags/v2` | `refs/tags/v2.0.0` |
-| pip via Git | `@v2#subdirectory=gates` | `@v2.0.0#subdirectory=gates` |
+| GitHub Actions | `@v2` | `@v2.1.0` |
+| Azure Pipelines | `refs/tags/v2` | `refs/tags/v2.1.0` |
+| pip via Git | `@v2#subdirectory=gates` | `@v2.1.0#subdirectory=gates` |
 
 A preparação de uma versão é tarefa dos [mantenedores do kit](contribuir.md#lançar-uma-versão-do-kit).
 
@@ -27,12 +28,12 @@ desse caminho continua pendente.
 
 1. Registre a referência atual, o commit do projeto e a base. Guarde o JSON dos
    gates fora da árvore de trabalho. Use um ambiente virtual descartável com as
-   dependências do projeto. No checkout da tag `v2.0.0` do kit, construa o wheel com
+   dependências do projeto. No checkout da tag `v2.1.0` do kit, construa o wheel com
    `python -m pip wheel --no-deps ./gates -w dist` e instale o arquivo específico
-   com `python -m pip install dist/quality_gates-2.0.0-py3-none-any.whl`.
+   com `python -m pip install dist/quality_gates-2.1.0-py3-none-any.whl`.
 2. Para migrar no GitHub, troque a referência do workflow em uma branch de teste
-   para `LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v2.0.0`.
-   Para o exemplo com serviços, use `LucioFlavioRosa/kit_engfenharia/gates@v2.0.0`.
+   para `LucioFlavioRosa/kit_engfenharia/.github/workflows/quality-gates.yml@v2.1.0`.
+   Para o exemplo com serviços, use `LucioFlavioRosa/kit_engfenharia/gates@v2.1.0`.
    Confira o artefato, o commit e os códigos de saída antes de exigir o check.
 3. Para reverter, restaure a referência anterior no CI e no ambiente local. Para a
    linha 1, por exemplo, use `@v1.0.0` no GitHub, `refs/tags/v1.0.0` no Azure e
