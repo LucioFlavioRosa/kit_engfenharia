@@ -255,9 +255,13 @@ def diagnostic(env, mode=None, auth=False):
                     else manager.diagnose(root)
                 )
                 if not report["ready"]:
-                    info["issues"].append(
-                        f"{alias} precisa de configuração. Confira os requisitos do projeto."
-                    )
+                    if "reason" in report:
+                        info.setdefault("reason", report["reason"])
+                        info["issues"].append(f"{alias} · {report['message']}")
+                    else:
+                        info["issues"].append(
+                            f"{alias} precisa de configuração. Confira os requisitos do projeto."
+                        )
                 if any(c["status"] == "warning" for c in report["checks"]):
                     info["warnings"].append(
                         f"{alias} tem recursos opcionais indisponíveis."
@@ -723,10 +727,22 @@ def operate(args, env):
     if args.action == "prepare":
         configs = configure(args, env, "install")
         if any(not c["verification"]["ready"] for c in configs.values()):
+            error = next(
+                (
+                    c["verification"]
+                    for c in configs.values()
+                    if c["verification"].get("reason")
+                ),
+                {},
+            )
             return {
                 "projects": configs,
                 "ready": False,
-                "message": "Confira as pendências obrigatórias em kit doctor antes de subir os serviços.",
+                "reason": error.get("reason", "configuration"),
+                "message": error.get(
+                    "message",
+                    "Confira as pendências obrigatórias em kit doctor antes de subir os serviços.",
+                ),
             }
     result = runtime.execute(
         env,
@@ -755,7 +771,15 @@ def operate(args, env):
             result.update(
                 ok=False,
                 state="bloqueado",
-                message="Serviços ativos. Confira kit doctor e as validações obrigatórias pendentes.",
+                reason=info.get(
+                    "reason",
+                    "validation_failed"
+                    if result["validations"]
+                    else "validation_not_run",
+                ),
+                message=("Serviços ativos. " + info["issues"][0])
+                if info["issues"]
+                else "Serviços ativos. Confira as validações obrigatórias que falharam.",
             )
         if result["ready"]:
             result["state"] = "parcial" if info["warnings"] else "pronto"
@@ -771,7 +795,13 @@ def operate(args, env):
             else None
         )
         if validate:
-            tests = "passed" if result.get("ready") else "failed"
+            tests = (
+                "passed"
+                if result.get("ready")
+                else "failed"
+                if result.get("validations")
+                else "not_run"
+            )
         if not args.services:
             ex.remember(env, tests=tests)
     if args.action == "start":

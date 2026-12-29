@@ -66,6 +66,21 @@ def check_docker_report(xml):
     return {"status": "passed", "passed": len(cases), "scenarios": sorted(CONTAINERS)}
 
 
+def include_partial(summary, out):
+    path = out / "lab/resumo.json"
+    if summary["phase"] == "compatibility" and path.is_file():
+        try:
+            partial = json.loads(path.read_bytes())
+            if not isinstance(partial, dict):
+                return
+            summary["compatibility"] = partial
+            reason = partial.get("journey", {}).get("reason")
+            if reason:
+                summary["reason"] = reason
+        except (OSError, ValueError, AttributeError):
+            return
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
@@ -171,7 +186,7 @@ def main():
                 "--only-binary=:all:",
                 "--find-links",
                 wheels,
-                "kit-consultoria==0.1.0.dev8",
+                "kit-consultoria==0.1.0.dev9",
                 "quality-gates==2.1.0",
             )
             save("compatibility")
@@ -240,6 +255,7 @@ def main():
         BadZipFile,
     ) as exc:
         summary["error_type"] = type(exc).__name__
+        include_partial(summary, out)
         if summary["phase"].startswith("docker"):
             summary["docker"]["status"] = "failed"
         for xml in (out / "lab/pytest.xml", out / "docker.xml"):
@@ -248,6 +264,12 @@ def main():
                     cases = ElementTree.parse(xml).findall(".//testcase")
                 except (OSError, ElementTree.ParseError):
                     continue
+                if xml.name == "docker.xml":
+                    summary["docker"]["passed"] = sum(
+                        all(t.find(s) is None for s in ("failure", "error", "skipped"))
+                        for t in cases
+                    )
+                    summary["docker"]["total"] = len(cases)
                 summary.setdefault("failed_tests", []).extend(
                     t.attrib["name"].split("[", 1)[0]
                     for t in cases

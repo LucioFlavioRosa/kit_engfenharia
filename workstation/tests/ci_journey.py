@@ -9,6 +9,31 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+class JourneyFailure(RuntimeError):
+    """Apenas códigos fixos no resumo compartilhável."""
+
+
+def failure(data, default):
+    reason = data.get("reason")
+    if reason in (
+        "index_timeout",
+        "index_unavailable",
+        "index_stale",
+        "validation_not_run",
+        "configuration",
+    ):
+        return JourneyFailure(reason)
+    return JourneyFailure(default)
+
+
+def expect_test_failure(data):
+    test = data.get("validations", {}).get("test")
+    if not isinstance(test, dict):
+        raise failure(data, "validation_not_run")
+    if data.get("ready") is not False or test.get("ok") is not False:
+        raise JourneyFailure("regression_not_detected")
+
+
 def journey(root, *, index=False):
     env = dict(
         os.environ,
@@ -31,9 +56,7 @@ def journey(root, *, index=False):
         )
         data = json.loads(result.stdout)
         if result.returncode != code:
-            raise RuntimeError(
-                f"{args[0]} ({result.returncode}) {data.get('message')} {data.get('issues', [])}"
-            )
+            raise failure(data, "unexpected_exit")
         steps.append([args[0], data["state"]])
         return data
 
@@ -127,7 +150,7 @@ def journey(root, *, index=False):
         assert call("start", "--validate", "--apply")["ready"]
         (copy / "broken").touch()
         failed = call("start", "--validate", "--apply", code=1)
-        assert not failed["ready"] and not failed["validations"]["test"]["ok"]
+        expect_test_failure(failed)
         (copy / "broken").unlink()
         assert call("test", "--apply")["ok"]
         meta = copy / "kit.toml"
@@ -174,4 +197,8 @@ def journey(root, *, index=False):
 
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="Jornada João ") as tmp:
-        print(json.dumps(journey(Path(tmp).resolve(), index="--index" in sys.argv)))
+        try:
+            print(json.dumps(journey(Path(tmp).resolve(), index="--index" in sys.argv)))
+        except JourneyFailure as exc:
+            print(json.dumps({"result": "blocked", "reason": str(exc)}))
+            raise SystemExit(1) from None
