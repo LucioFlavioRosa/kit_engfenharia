@@ -75,6 +75,11 @@ def parse(argv):
         help="cliente, ferramentas, operação de env, pilot ou metrics",
     )
     parser.add_argument("--client", help="identificador local do cliente")
+    parser.add_argument(
+        "--workspace",
+        type=Path,
+        help="ficha JSON com o cliente e os repositórios autorizados",
+    )
     parser.add_argument("--root", type=Path, help="pasta exclusiva do cliente")
     parser.add_argument(
         "--repo",
@@ -107,6 +112,16 @@ def parse(argv):
     )
     parser.add_argument(
         "--allow-ai", action="store_true", help="somente review e com política aprovada"
+    )
+    parser.add_argument(
+        "--validate",
+        action="store_true",
+        help="verificar as validações obrigatórias ao iniciar o dia",
+    )
+    parser.add_argument(
+        "--remote",
+        action="store_true",
+        help="consultar o inventário de PRs no provedor cadastrado",
     )
     parser.add_argument("--index", action="store_true")
     parser.add_argument(
@@ -199,7 +214,7 @@ def checked(result, *, message="Operação concluída.", state="concluído"):
         or result.get("ready") is False
         or result.get("ok") is False
     ):
-        state = "bloqueado"
+        result["state"] = "bloqueado"
         message = "Há verificações pendentes. Confira os detalhes antes de continuar."
     result.setdefault("state", state)
     result.setdefault("message", message)
@@ -273,9 +288,18 @@ def diagnostic(env, mode=None, auth=False):
     )
 
 
+def required_indexes(env):
+    return [
+        alias
+        for alias, root in projects.verified(env).items()
+        if "codegraph" in manager.policy(root).get("kit", {}).get("tools", [])
+    ]
+
+
 def configure(args, env, action):
     results = {}
     keys = choice(args, env)
+    indexed = required_indexes(env) if args.action == "prepare" else []
     if action == "uninstall" and args.apply and args.confirm != env["client"]:
         raise Blocked("Confirme a desinstalação local com --confirm CLIENTE.")
     # Validar todos os projetos antes da primeira gravação.
@@ -290,7 +314,7 @@ def configure(args, env, action):
                     env,
                     key,
                     action=action,
-                    index=args.index,
+                    index=args.index or key in indexed,
                     apply=apply,
                     **({"auth": True} if args.auth else {}),
                 )
@@ -299,6 +323,13 @@ def configure(args, env, action):
 
 def global_command(args):
     a = args.action
+    if (
+        a == "metrics"
+        and args.client
+        and args.values in (["start"], ["draft"], ["cancel"])
+    ):
+        # O ensaio de primeiro uso inclui o tempo gasto no cadastro.
+        return metrics(args, {"client": projects.name(args.client)})
     if a == "compare":
         if not args.input or not args.against:
             raise Blocked("Use --input LOCAL.json --against CI.json.")
@@ -357,7 +388,22 @@ def global_command(args):
             local=args.local,
             apply=args.apply,
         )
-        if a == "init" or not args.apply or data["blocked"]:
+        if data["blocked"]:
+            data["message"] = (
+                "Cadastro incompleto. Confira o acesso e retome com kit init --client "
+                + args.client
+                + " --apply."
+            )
+            return data
+        if a == "init" or not args.apply or (args.workspace and not args.trust):
+            if args.apply:
+                data["message"] = (
+                    "Confira as políticas e os serviços com kit prepare --client "
+                    + args.client
+                    + "."
+                )
+                if a == "prepare":
+                    data["state"] = "parcial"
             return data
     return None
 
@@ -365,42 +411,82 @@ def global_command(args):
 def metrics(args, env):
     if args.action == "metrics":
         client = env["client"]
+        if args.values:
+            if (
+                args.input
+                or len(args.values) != 1
+                or args.values[0] not in ("start", "draft", "pr", "cancel")
+            ):
+                raise Blocked(
+                    "Use kit metrics start, draft, pr ou cancel com --session."
+                )
+            return ex.session_clock(client, args.session, args.values[0], args.apply)
         record = None
         if args.input:
-            record = load(args.input)
-            ex.validate(record)
+            record = ex.complete_record(client, args.session, load(args.input))
         sessions = ex.metrics(
             client, record=record if args.apply else None, session=args.session
         )
+        if record is not None and args.apply:
+            ex.clock_path(client).unlink(missing_ok=True)
         return {
             "sessions": sessions,
             "timings": ex.timings(client),
             "assessment": ex.assessment(sessions),
         }
     repo = one(args, env)
+    since = args.since or pilot.today() - timedelta(days=29)
+    if since > pilot.today() or since < date.min + timedelta(days=1):
+        raise Blocked("Confira o início da janela de 30 dias.")
+    if args.values == ["sync"]:
+        if bool(args.input) == args.remote:
+            raise Blocked(
+                "Use --input LISTA.json ou --remote para consultar o provedor."
+            )
+        if args.remote:
+            from .ci import inventory
+
+            rows = inventory(
+                env["repos"][args.project or next(iter(env["repos"]))], since
+            )
+        else:
+            rows = load(args.input)
+        with manager.inside(repo):
+            count = pilot.sync(
+                history.location().with_name("kit-pilot.sqlite3"),
+                rows,
+                apply=args.apply,
+            )
+            return {
+                "planned": count,
+                "source": "remote" if args.remote else "file",
+                **pilot.report(since),
+            }
+    if args.input:
+        raise Blocked("Use kit pilot sync --input LISTA.json.")
     with manager.inside(repo):
         if args.values == ["add"]:
             if (
                 not args.pr
                 or args.pr < 1
                 or not args.outcome
-                or (args.day and args.day > date.today())
+                or (args.day and args.day > pilot.today())
             ):
                 raise Blocked(
                     "Informe --pr N e --outcome alerts, silent, failed ou missed. Use data passada ou atual."
                 )
-            if args.apply:
-                pilot.record(
-                    history.location().with_name("kit-pilot.sqlite3"),
-                    str(args.pr),
-                    args.day or date.today(),
-                    not args.ineligible,
-                    args.outcome,
-                    args.omissions,
-                )
+            pilot.record(
+                history.location().with_name("kit-pilot.sqlite3"),
+                str(args.pr),
+                args.day or pilot.today(),
+                not args.ineligible,
+                args.outcome,
+                args.omissions,
+                apply=args.apply,
+            )
         elif args.values not in (["report"], []):
-            raise Blocked("Use kit pilot add ou kit pilot report.")
-        return pilot.report(args.since or date.today() - timedelta(days=29))
+            raise Blocked("Use kit pilot add, sync ou report.")
+        return pilot.report(since)
 
 
 def review_paths(extra, root):
@@ -443,6 +529,14 @@ def local_command(args, env):
         if args.apply and not (args.trust and args.allow_ai):
             raise Blocked(
                 "Revise a política do cliente. Chamadas reais exigem --apply --allow-ai --trust."
+            )
+        if args.pr is not None and (
+            args.pr <= 0
+            or "--sample" in extra
+            or (args.day and args.day > pilot.today())
+        ):
+            raise Blocked(
+                "Vincule apenas um PR real com número positivo e data até hoje."
             )
         review_paths(extra, root)
         tail = ["review", *extra]
@@ -501,15 +595,74 @@ def local_command(args, env):
         timeout=3600,
     )
     raw = sanitize(result.stdout)
+    link = {}
+    if action == "review" and args.apply and out.is_file():
+        link["report"] = out.name
+        if args.pr is not None:
+            try:
+                status = pilot.outcome(load(out))
+                with manager.inside(root):
+                    link["pilot"] = pilot.attach(
+                        history.location().with_name("kit-pilot.sqlite3"),
+                        args.pr,
+                        args.day or pilot.today(),
+                        status,
+                    )
+            except (
+                ValueError,
+                OSError,
+                sqlite3.Error,
+                KeyError,
+                TypeError,
+                SetupError,
+            ):
+                link.update(
+                    pilot="pending",
+                    warnings=[
+                        "Relatório preservado. Use kit pilot add para registrar o resultado sem repetir chamadas."
+                    ],
+                )
     if result.returncode:
         return {
+            **link,
             "ok": False,
             "code": result.returncode,
             "message": "Comando incompleto. Verifique a política, os testes e o diagnóstico local.",
         }
     if action == "review" and args.apply:
-        return {"report": out.name}
+        if not link:
+            raise Blocked(
+                "A revisão terminou sem relatório. Confira a execução antes de repetir."
+            )
+        return link
     return {"result": json.loads(raw)}
+
+
+def required_checks(env, planned):
+    roots = projects.verified(env)
+    required = set()
+    for alias, folder in roots.items():
+        settings = manager.policy(folder).get("kit", {})
+        if settings.get("library"):
+            continue
+        checks = set(settings.get("validation", ["test"]))
+        if len(roots) > 1:
+            absent = [
+                key
+                for key in sorted(checks)
+                if not any(
+                    key in planned.meta[service] and planned.paths[service] == folder
+                    for service in planned.meta
+                )
+            ]
+            if absent:
+                raise Blocked(
+                    f"{alias} precisa declarar {', '.join(absent)} em um serviço no kit.toml. O teste de outro projeto não cobre esse requisito."
+                )
+        required.update(checks)
+    if not required or required - runtime.TESTS:
+        raise Blocked("Informe pelo menos uma validação entre test, quick e check.")
+    return sorted(required)
 
 
 def operate(args, env):
@@ -529,26 +682,45 @@ def operate(args, env):
             return {
                 "message": "Sem inatividade suficiente registrada. Serviços preservados."
             }
+    validate = (
+        args.action == "prepare"
+        or args.validate
+        or (
+            args.action == "start"
+            and any(
+                manager.policy(folder).get("kit", {}).get("validate_on_start", False)
+                for folder in projects.verified(env).values()
+            )
+        )
+    )
+
+    if validate and (args.services or args.project):
+        raise Blocked(
+            "A validação exige o ambiente inteiro. Use up para selecionar serviços."
+        )
     planned = stack.plan(
         env,
         testing=action in runtime.TESTS,
         stopping=action in ("down", "clean", "reset"),
     )
+    required = required_checks(env, planned) if validate else []
     if preview(args):
         result = planned.summary()
         if args.action == "prepare":
+            result["indexes"] = (
+                choice(args, env) if args.index else required_indexes(env)
+            )
             result["install"] = configure(args, env, "install")
+        if validate:
+            result["required"] = required
         result["action"] = action
         result["persistent_volumes_preserved"] = action != "reset"
         return result
     context = ex.resume(env) if args.action == "start" else None
+    if validate and not args.trust:
+        planned.authorize(False)
+        stack.plan(env, testing=True).authorize(False)
     if args.action == "prepare":
-        if args.services or args.project:
-            raise Blocked(
-                "A preparação valida o ambiente inteiro. Use up para selecionar serviços."
-            )
-        if not args.trust:
-            planned.authorize(False)
         configs = configure(args, env, "install")
         if any(not c["verification"]["ready"] for c in configs.values()):
             return {
@@ -564,19 +736,11 @@ def operate(args, env):
         confirm=args.confirm,
         timeout=args.timeout,
     )
-    if args.action == "prepare" and result["ready"]:
-        result["projects"] = configs
+    if validate and result["ready"]:
         info = diagnostic(env, auth=True) if args.auth else diagnostic(env)
         result["issues"] = info["issues"]
         result["warnings"] = info["warnings"]
         result["tools"] = info["tools"]
-        required = set()
-        for folder in projects.verified(env).values():
-            required.update(
-                manager.policy(folder).get("kit", {}).get("validation", ["test"])
-            )
-        if not required or required - runtime.TESTS:
-            raise Blocked("Informe pelo menos uma validação entre test, quick e check.")
         result["validations"] = {}
         result["ready"] = not info["issues"]
         for validation in sorted(required):
@@ -587,6 +751,12 @@ def operate(args, env):
             )
             result["validations"][validation] = outcome
             result["ready"] = outcome["ok"]
+        if not result["ready"]:
+            result.update(
+                ok=False,
+                state="bloqueado",
+                message="Serviços ativos. Confira kit doctor e as validações obrigatórias pendentes.",
+            )
         if result["ready"]:
             result["state"] = "parcial" if info["warnings"] else "pronto"
             result["message"] = (
@@ -600,9 +770,9 @@ def operate(args, env):
             if action in runtime.TESTS
             else None
         )
-        if args.action == "prepare":
+        if validate:
             tests = "passed" if result.get("ready") else "failed"
-        if action in runtime.TESTS or not args.services:
+        if not args.services:
             ex.remember(env, tests=tests)
     if args.action == "start":
         result["context"] = context
@@ -632,6 +802,27 @@ def perform(args):
         raise Blocked("Para consultar o provedor use resume --refresh-ci.")
     if (args.skip or args.resume) and (args.action != "guide" or not args.apply):
         raise Blocked("Use guide com --skip ou --resume e --apply.")
+    if args.workspace:
+        if (
+            args.action not in ("init", "prepare")
+            or args.client
+            or args.repos
+            or args.mode
+        ):
+            raise Blocked(
+                "Use --workspace com init ou prepare, sem repetir cliente, modo ou origens."
+            )
+        config = projects.workspace(args.workspace, args.root, local=args.local)
+        args.client = config["client"]
+        args.root = Path(config["root"])
+        args.mode = config["mode"]
+        args.repos = [f"{k}={v}" for k, v in config["repos"].items()]
+        if args.trust:
+            raise Blocked(
+                "Inspecione os clones primeiro. Use kit prepare --client "
+                + args.client
+                + " após a conferência."
+            )
     if args.action == "env":
         if len(args.values) != 1 or args.values[0] not in (
             "init",
@@ -672,7 +863,11 @@ def perform(args):
         )
     if args.extra and args.action not in ("review", "benchmark", "gates"):
         raise Blocked("Opções inesperadas. Confira kit --help.")
-    if args.values and args.action not in ("use", "dependencies", "pilot"):
+    if args.validate and args.action != "start":
+        raise Blocked("Use --validate apenas com kit start.")
+    if args.remote and (args.action != "pilot" or args.values != ["sync"]):
+        raise Blocked("Use --remote apenas com kit pilot sync.")
+    if args.values and args.action not in ("use", "dependencies", "pilot", "metrics"):
         raise Blocked("Argumentos inesperados. Confira kit --help.")
     if args.provision:
         if args.action != "prepare":
@@ -690,7 +885,10 @@ def perform(args):
         mode = known["mode"]
         if args.mode and args.mode != mode:
             raise Blocked("Modo diferente do cadastro. Nenhuma troca automática.")
-        missing = platform_check.missing(mode, index=args.index)
+        index = args.index or (
+            not (args.root or args.repos) and bool(required_indexes(known))
+        )
+        missing = platform_check.missing(mode, index=index)
         if missing:
             changes = platform_check.dependencies(missing, apply=args.apply)
             if not args.apply or not all(item["verified"] for item in changes):
@@ -787,6 +985,37 @@ def present(args, result):
     ):
         if isinstance(result.get(key), list) and result[key]:
             print("  " + ", ".join(result[key]))
+    if args.level != "direct":
+        for key, outcome in result.get("validations", {}).items():
+            print(f"  {key} · " + ("aprovado" if outcome.get("ok") else "falhou"))
+        if "context" in result and args.action == "start":
+            context = result["context"]
+            print(
+                "  Contexto alterado. Confira kit resume."
+                if context["changed"]
+                else f"  Última observação · testes {context['tests']} · CI {context['ci']}"
+            )
+        if args.action == "init" and result.get("root"):
+            print("  " + result["root"])
+            for key in ("cloned", "reused"):
+                if result.get(key):
+                    print(
+                        "  "
+                        + ("Clonados" if key == "cloned" else "Reutilizados")
+                        + " · "
+                        + ", ".join(result[key])
+                    )
+    if result["state"] == "bloqueado" and args.level != "guided":
+        for key, reason in result.get("reasons", {}).items():
+            print(f"  {key} · {reason}")
+        for key, info in (
+            result.get("changes") or result.get("projects") or {}
+        ).items():
+            report = info.get("verification", info)
+            for check in report.get("checks", []):
+                if check.get("status") in ("failed", "error", "blocked", "fail"):
+                    print(f"  {key} · {check.get('message', 'Confira kit doctor.')}")
+        print("  Use --json para o diagnóstico completo.")
     for key, info in result.get("services", {}).items():
         print(
             key,
@@ -795,7 +1024,7 @@ def present(args, result):
         )
     if (
         args.level == "guided"
-        or result["state"] in ("prévia", "bloqueado")
+        or result["state"] == "prévia"
         or args.action
         in (
             "environments",
@@ -820,12 +1049,10 @@ def present(args, result):
 def dispatch(argv):
     args = parse(argv)
     start = time.monotonic()
-    if (
-        args.action == "pilot"
-        and args.values != ["add"]
-        or args.action == "metrics"
-        and not args.input
-    ):
+    readonly = (args.action == "pilot" and args.values not in (["add"], ["sync"])) or (
+        args.action == "metrics" and not args.input and args.values in ([], ["draft"])
+    )
+    if readonly:
         args.apply = False
     try:
         tools = contained(home(), "tools", "node_modules", ".bin")
@@ -838,12 +1065,22 @@ def dispatch(argv):
             os.environ["PATH"] = str(current) + os.pathsep + os.environ.get("PATH", "")
         with exclusive() if args.apply else nullcontext():
             data = perform(args)
-        is_preview = preview(args) and not (
-            args.action == "metrics"
-            and not args.input
-            or args.action == "pilot"
-            and args.values != ["add"]
-        )
+            if (
+                args.apply
+                and args.client
+                and not args.services
+                and (
+                    (args.action == "test" and data.get("ok"))
+                    or data.get("validations", {}).get("test", {}).get("ok")
+                )
+            ):
+                try:
+                    ex.milestone(args.client, "first_test_s")
+                except (OSError, ValueError):
+                    data.setdefault("warnings", []).append(
+                        "Confira o cronômetro do ensaio em kit metrics draft."
+                    )
+        is_preview = preview(args) and not readonly
         result = checked(
             data,
             state="prévia" if is_preview else "concluído",

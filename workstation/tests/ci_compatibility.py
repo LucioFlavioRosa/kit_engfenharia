@@ -54,7 +54,14 @@ def main():
     parser.add_argument(
         "output", type=Path, help="pasta nova para o relatório e o pacote"
     )
-    folder = parser.parse_args().output.resolve()
+    parser.add_argument(
+        "--bundle", type=Path, help="validar um pacote offline já montado"
+    )
+    parser.add_argument(
+        "--index", action="store_true", help="validar também CodeGraph local na jornada"
+    )
+    args = parser.parse_args()
+    folder = args.output.resolve()
     folder.mkdir(parents=True, exist_ok=False)
     print("Laboratório:", folder, flush=True)
     # Tudo fica restrito a este processo e seus filhos, inclusive no CI.
@@ -103,8 +110,21 @@ def main():
     }
     if plan["calls"] != 0 or any(plan["plan"][k] != v for k, v in expected.items()):
         raise ValueError("O plano de regressão mudou.")
-    archive = folder / "kit.zip"
-    run("workstation/bundle.py", archive)
+    journey = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "workstation/tests/ci_journey.py",
+            *(["--index"] if args.index else []),
+        ],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        timeout=900,
+        check=True,
+    )
+    archive = args.bundle.resolve() if args.bundle else folder / "kit.zip"
+    if not args.bundle:
+        run("workstation/bundle.py", archive)
     run("workstation/tests/ci_bundle.py", archive)
     summary = {
         "system": platform.system(),
@@ -113,7 +133,10 @@ def main():
         "kit-consultoria": version("kit-consultoria"),
         "protocol": policy.protocol,
         "tests": tests,
+        "journey": json.loads(journey.stdout),
+        "index": "passed" if args.index else "not_requested",
         "bundle": "passed",
+        "plan_only": expected,
         "calls": plan["calls"],
     }
     text = json.dumps(summary, indent=2)

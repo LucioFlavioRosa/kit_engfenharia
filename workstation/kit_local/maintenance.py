@@ -55,6 +55,7 @@ def policy(root):
         "library",
         "tools",
         "validation",
+        "validate_on_start",
         "ci",
         "ref",
         "review",
@@ -76,6 +77,7 @@ def policy(root):
             key not in ("git", "npm", "npx", "node", "codegraph", "claude", "codex")
             for key in tools
         )
+        or type(settings.get("validate_on_start", False)) is not bool
         or not isinstance(settings.get("library", False), bool)
         or not isinstance(settings.get("review", False), bool)
         or ("ci" in settings) != ("ref" in settings)
@@ -85,7 +87,15 @@ def policy(root):
         or any(
             not isinstance(v, str) or not v or v.startswith("-")
             for k, v in settings.items()
-            if k not in ("tools", "validation", "library", "hashes", "review")
+            if k
+            not in (
+                "tools",
+                "validation",
+                "validate_on_start",
+                "library",
+                "hashes",
+                "review",
+            )
         )
     ):
         raise Blocked(

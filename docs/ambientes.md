@@ -1,8 +1,10 @@
 # Ambientes de consultoria
 
-**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0.dev7` oferece o comando `kit` e requer `quality-gates 2.1.0`. Os gates podem ser instalados separadamente. Consulte a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
+**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0.dev8` oferece o comando `kit` e requer `quality-gates 2.1.0`. Os gates podem ser instalados separadamente. Consulte a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
 
 No macOS, o diagnóstico e a revisão procuram primeiro o comando `claude` no PATH. Se estiver ausente, o kit procura o CLI no diretório versionado do aplicativo Claude, começando pela versão mais recente. Para essa descoberta automática exige o binário executável, sem desvios por links simbólicos e com assinatura válida da Anthropic. Sem confirmação da assinatura, o kit ignora o candidato. Nenhum alias ou configuração de shell é criado. O login no app e a sessão do CLI podem ser diferentes. Confirme ambos os revisores com `quality-gates doctor --auth --json` em um projeto configurado para revisão cruzada.
+
+A [homologação das etapas 29 a 66](homologacao-29-66.md) separa os testes locais das validações em campo. A distribuição experimental não altera o comportamento dos projetos que usam apenas os gates.
 
 ## O primeiro dia
 
@@ -46,7 +48,17 @@ O primeiro diagnóstico verifica ferramentas sem enviar código. `--auth` consul
 
 ### 2. Cadastre o cliente e confira a preparação
 
-Exemplo para adaptar com pasta e origens autorizadas. As URLs abaixo são ilustrativas.
+A equipe pode fornecer uma [ficha JSON](../examples/consultoria/equipe.exemplo.json) com apelido, modo e origens Git. Substitua as URLs de exemplo. A ficha não recebe senhas, diretórios, comandos nem permissões. Sem indicar a pasta, o kit usa uma subpasta com o apelido no diretório atual para clientes novos e reutiliza o cadastro dos demais.
+
+```sh
+kit init --workspace equipe.json --root "/projetos/loja"
+kit init --workspace equipe.json --root "/projetos/loja" --apply
+kit prepare --client loja
+```
+
+Uma interrupção após salvar o cadastro permite retomar com `kit init --client loja --apply`. O kit confere cada origem e preserva arquivos editados. Com `kit prepare --workspace equipe.json --apply`, a primeira etapa termina com os clones disponíveis para inspeção. Autorize a configuração separadamente. Em caso de conflito entre pasta e cliente ativo, confira `kit environments` antes de selecionar o destino.
+
+Também é possível informar as origens diretamente. As URLs abaixo são ilustrativas.
 
 ```sh
 kit init --client loja --root "/projetos/loja" --repo api=https://github.com/equipe/api.git --repo web=https://github.com/equipe/web.git
@@ -82,6 +94,7 @@ O kit verifica os arquivos gerenciados, inicia os serviços, aguarda a saúde, e
 | Conferir cliente ativo, serviços e consumo | `kit environments --details` |
 | Selecionar o cliente sem mudar credenciais | `kit use loja --apply` |
 | Pular ou retomar a orientação | `kit guide --client loja --skip --apply` ou `kit guide --client loja --resume --apply` |
+| Iniciar e executar as verificações do projeto | `kit start --client loja --validate --apply` |
 | Começar e conferir o contexto | `kit start --client loja --apply` e `kit resume --client loja` |
 | Iniciar só a API e suas dependências | `kit up --service api --client loja --apply` |
 | Acompanhar saúde e consumo | `kit status --client loja` e `kit stats --client loja` |

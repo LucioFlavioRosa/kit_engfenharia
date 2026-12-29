@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "client": "loja",
+  "mode": "docker",
+  "repos": {
+    "api": "https://github.com/equipe/api.git",
+    "web": "https://github.com/equipe/web.git"
+  }
+}

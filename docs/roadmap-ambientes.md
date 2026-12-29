@@ -1,5 +1,7 @@
 # Registro de implementação e homologação das etapas 28 a 66
 
+**Piloto dev8 sobre a 2.1.0.** Consulte a [matriz atual de automação e homologação](homologacao-29-66.md) e o [guia de uso](ambientes.md). Os registros abaixo são históricos. A próxima validação de Windows é específica do novo pacote.
+
 **Situação na preparação da 2.1.0.** O [ensaio do Windows e o CI da rc7](resultado-rc7.md) passaram. A [avaliação real dos revisores](resultado-rc6.md) foi reproduzida sem novas chamadas. O pacote de ambientes `kit-consultoria 0.1.0.dev7` usa `quality-gates 2.1.0` e continua em piloto. Permanecem abertas as medições de uso em projetos autorizados e a avaliação com consultores em máquinas novas. A aprovação técnica da rc7 não encerra esses testes de uso.
 
 As tabelas a seguir registram a situação nas datas dos ensaios anteriores. Consulte as [notas da versão](versao-2.1.0.md) e o [guia atual do consultor](ambientes.md) para a distribuição em preparação.

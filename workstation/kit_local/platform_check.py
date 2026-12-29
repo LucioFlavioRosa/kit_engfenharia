@@ -236,9 +236,16 @@ def usable(key):
 def dependencies(keys, *, apply=False):
     result = []
     for key in dict.fromkeys(keys):
+        if key not in TOOLS and key != "codegraph":
+            raise Blocked("Dependência fora do catálogo.")
+        if usable(key):
+            result.append(
+                {"tool": key, "command": [], "applied": False, "verified": True}
+            )
+            continue
         cmd = dependency_command(key)
         applied = False
-        if apply and not usable(key):
+        if apply:
             if cmd[0] != "npm" and locate(key):
                 raise Blocked(
                     "Versão existente incompatível. Isole a versão no projeto ou confirme a atualização fora do kit."
