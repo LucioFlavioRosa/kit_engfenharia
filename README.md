@@ -6,7 +6,7 @@ linhas. A migração é explícita e os gates continuam sem chamadas de IA.
 
 A [candidata local 2.1.0rc7](docs/roadmap-rc7.md) corrige a saída JSON no Windows,
 a comparação de origens Git e a validação em perfis com acentos. O protocolo 3 permanece padrão.
-Veja o [roteiro para o Windows](docs/validacao-rc7.md), as [duas rodadas reais da rc6](docs/resultado-rc6.md)
+Veja a [validação no Mac](docs/resultado-rc7.md), o [roteiro para o Windows](docs/validacao-rc7.md), as [duas rodadas reais da rc6](docs/resultado-rc6.md)
 e o [histórico das etapas 26 a 29](docs/roadmap-v2-1.md). Para projetos em migração, veja o
 [roteiro de validação com Claude Code e Codex](docs/validacao-claude.md).
 
