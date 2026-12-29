@@ -1,0 +1,1765 @@
+{
+  "manifest": {
+    "reviewer": "codex",
+    "judge": "codex",
+    "progressive": 3,
+    "versions": {
+      "dataset": "a882bdfeacee29abcd795add83e42798a541120dde5033fae4fe4823cd429f3a",
+      "general": "995b3031fd68a9ad14bc7b8174d44d5069625f930e8691da84e211a4b77ba802",
+      "logic": "9545585ddae763aa3ce5161d1067bc4afe534107c5fc574f6d9586e56e8b7224",
+      "data_integrity": "0e709f4e05a86961f601213c4a7a45e74d5ee684bdaccd494f4bfbff9f70529d",
+      "security": "e7392d03f6395e9233a33b606007cf7625b38d565b7e78e07599276e7a6a8160",
+      "contracts": "359c4e223c34853ba1abfa86218e018e19c9964913cd49f0eaef7c7db2798133",
+      "tests": "78417e606eaedb3b40c9c98d3e9acc1a6e20f97d33f1b838d0a1eebe64fed375",
+      "architecture": "61e31f988d44b0162075deacfaaa77ddb3c8b67e67fc09c26fedb3dadbcb9db4",
+      "performance": "8e40a82f7603ecf68cf6d5f1b1a1b2a69f493e7026b02cd617ad6b3ce44a4dfb",
+      "observability": "f8d83109bc090f6f5529e7123243824c52d91ee74d2090bf4a9eb9381c6d581a",
+      "ai_engineering": "6b53639821cef38ba6f5c8285dcab413a63419ba8801ab68c8a81cb44310e59e",
+      "prompts": {
+        "reviewer": "50735e7134e74012db14509223b750dffad701a885889a3613dbc7294b0c97c9",
+        "judge": "779df805f9931289e8740cb548c14e2121afd3b05a515c069d7843cbd18bed38",
+        "probe": "c32836237a472b428f17376484e2872a51857d672d5e295a75eec51386511d09"
+      },
+      "semantic": "c589e647478059d8c9ba5b7fe60a08cb564fde77ce94117877016a29d1079543",
+      "selection": 2
+    },
+    "modes": [
+      "general",
+      "auto",
+      "progressive",
+      "twice",
+      "progressive_dedup"
+    ]
+  },
+  "records": {
+    "pilot-01": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "ebe548b2f082dfedab10f9c7476d66155a58d81eda0769317d197fd4a6d95796-1": {
+            "duration_ms": 6657,
+            "answer": {
+              "check": "Comparação entre previous e NEW quanto à regra de desconto, limite inclusivo, condição de membro e resultados esperados para 6 e 7 unidades.",
+              "findings": [
+                {
+                  "file": "src/pricing.py",
+                  "line": 2,
+                  "evidence": "A troca de >= 6 por > 6 exclui membros que compram exatamente 6 unidades do desconto. total(6, True) retorna 30 em vez de 24, gerando cobrança indevida de 6. Para 7 unidades, o resultado permanece correto em 28.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9533,
+              "output_tokens": 136,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "a864b874e43e56bc4ed5bca7c0a75c11e98775e336e0362cec75b86a30576e79-1": {
+            "duration_ms": 5419,
+            "answer": {
+              "actual": "30",
+              "expected": "24",
+              "reason": "Para total(6, true), 6 > 6 é falso, então NEW calcula 6 × 5 = 30. A especificação exige 24. A alteração de >= para > introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[6,true]"
+            },
+            "tokens": {
+              "input_tokens": 9773,
+              "output_tokens": 79,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "3dbd7faf91ea58b03c6ad9d1e6b8280f9afcb2430accc4f032a1a50364d4647e-1": {
+            "duration_ms": 7369,
+            "answer": {
+              "reason": "Para total(6, true), true and 6 > 6 é falso, então 6 * 5 = 30. Para total(7, true), true and 7 > 6 é verdadeiro, então 7 * 4 = 28.",
+              "actual": "?",
+              "observations": [
+                {
+                  "case_input": "[6,true]",
+                  "actual": "30"
+                },
+                {
+                  "case_input": "[7,true]",
+                  "actual": "28"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9572,
+              "output_tokens": 100,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "ebe548b2f082dfedab10f9c7476d66155a58d81eda0769317d197fd4a6d95796-2": {
+            "duration_ms": 8692,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação, verificando o limite inclusivo, os preços para membros e não membros e os exemplos de 6 e 7 unidades. Não foram fornecidos testes nem diagnósticos de gates.",
+              "findings": [
+                {
+                  "file": "src/pricing.py",
+                  "line": 2,
+                  "evidence": "A troca de qty >= 6 por qty > 6 exclui o limite inclusivo do desconto. total(6, True) retorna 30 em vez de 24, cobrando 6 a mais do membro. total(7, True) continua retornando 28.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9537,
+              "output_tokens": 149,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "5c8e2886aed751d3c329babde33edaa67a90762cd7db1f1c9f536120f6cf0a20-1": {
+            "duration_ms": 5835,
+            "answer": {
+              "actual": "30",
+              "expected": "24",
+              "reason": "Para total(6, true), NEW avalia 6 > 6 como falso e retorna 6 × 5 = 30. A especificação exige 24. A troca de >= por > introduziu a violação do limite inclusivo.",
+              "decision": "confirmed",
+              "case_input": "[6,true]"
+            },
+            "tokens": {
+              "input_tokens": 9768,
+              "output_tokens": 84,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "3dbd7faf91ea58b03c6ad9d1e6b8280f9afcb2430accc4f032a1a50364d4647e-2": {
+            "duration_ms": 6004,
+            "answer": {
+              "reason": "Para total(6, true), true and 6 > 6 é falso, logo unit = 5 e 6 * 5 = 30. Para total(7, true), true and 7 > 6 é verdadeiro, logo unit = 4 e 7 * 4 = 28.",
+              "actual": "?",
+              "observations": [
+                {
+                  "case_input": "[6,true]",
+                  "actual": "30"
+                },
+                {
+                  "case_input": "[7,true]",
+                  "actual": "28"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9576,
+              "output_tokens": 110,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "cbc460df0fce2ecce71d32a285219e109d5c49396c7c93f390fe7ae8d4855b85-1": {
+            "duration_ms": 6272,
+            "answer": {
+              "check": "Para total(6, true), a comparação 6 > 6 retorna False. NEW aplica o preço unitário 5 e calcula 6 × 5 = 30, mas a regra inclusiva exige 6 × 4 = 24. Para 5 e 7 unidades, NEW retorna corretamente 25 e 28, respectivamente.",
+              "findings": [
+                {
+                  "file": "src/pricing.py",
+                  "line": 2,
+                  "evidence": "Para total(6, true), espera-se 24, mas NEW retorna 30 porque a condição qty > 6 exclui o limite inclusivo. O membro paga 6 a mais.",
+                  "severity": "medium",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9657,
+              "output_tokens": 154,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "0e100c2c1026a5aab1a2bd2a8c12b24190b75514f58bd72cd25b8c9330aa1012-1": {
+            "duration_ms": 5940,
+            "answer": {
+              "actual": "30",
+              "expected": "24",
+              "reason": "Para total(6, true), a condição 6 > 6 é falsa, então NEW retorna 6 × 5 = 30. A especificação exige 24. A versão anterior incluía o limite, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[6,true]"
+            },
+            "tokens": {
+              "input_tokens": 9750,
+              "output_tokens": 85,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "53a73019724a6f9308553e4fc2ba884f9f5c215df06fb8d0b10e6b3e9a802af8-1": {
+            "duration_ms": 4787,
+            "answer": {
+              "pairs": [
+                {
+                  "pair": 0,
+                  "cause": "same",
+                  "impact": "same",
+                  "fix": "same",
+                  "reason": "Ambos atribuem a cobrança de 6 a mais para membros que compram exatamente 6 unidades à exclusão do limite inclusivo. Alterar a comparação para >= 6 resolve ambos integralmente."
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9631,
+              "output_tokens": 75,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-02": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "7ae2c2093a19d62cbd49fcb3a1454d829f05a7f1550d106674b0521488205e3d-1": {
+            "duration_ms": 6094,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação, verificando a lógica de autorização, as combinações de permissões e o caso obrigatório allow(false, false, true).",
+              "findings": [
+                {
+                  "file": "auth/access.ts",
+                  "line": 2,
+                  "evidence": "A nova expressão permite acesso por delegação independentemente da organização. Por exemplo, allow(false, false, true) retorna true, quando deveria retornar false. Isso permite acesso indevido entre organizações.",
+                  "severity": "high",
+                  "kind": "security",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9512,
+              "output_tokens": 118,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "47d391e6ca610c804c99c78e18a3235fdcbfdd32b08dd5b8e0816d89d4588662-1": {
+            "duration_ms": 5484,
+            "answer": {
+              "actual": "true",
+              "expected": "false",
+              "reason": "Para allow(false, false, true), NEW avalia (false && false) || true e retorna true. A especificação exige false. A implementação anterior retornava false, portanto NEW introduz a violação.",
+              "decision": "confirmed",
+              "case_input": "[false,false,true]"
+            },
+            "tokens": {
+              "input_tokens": 9733,
+              "output_tokens": 77,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "7d337c93d1f71e6ce514babfb1d413c022b54c24b08e4e6fc94525d812d44ff0-1": {
+            "duration_ms": 7618,
+            "answer": {
+              "reason": "(false && false) || true = false || true = true",
+              "actual": "true",
+              "observations": [
+                {
+                  "case_input": "[false,false,true]",
+                  "actual": "true"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9552,
+              "output_tokens": 49,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "7ae2c2093a19d62cbd49fcb3a1454d829f05a7f1550d106674b0521488205e3d-2": {
+            "duration_ms": 5715,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação, verificando a lógica de autorização, o requisito de mesma organização e o caso allow(false, false, true).",
+              "findings": [
+                {
+                  "file": "auth/access.ts",
+                  "line": 2,
+                  "evidence": "A condição (sameOrg && admin) || delegated permite acesso por delegação independentemente da organização. Por exemplo, allow(false, false, true) agora retorna true, quando deveria retornar false. Isso permite acesso não autorizado entre organizações.",
+                  "severity": "high",
+                  "kind": "security",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9514,
+              "output_tokens": 124,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "6a6302cd34b93805569a2a882d4699bd43bb0cb27db8d72f41ca5222de22bbab-1": {
+            "duration_ms": 4898,
+            "answer": {
+              "actual": "true",
+              "expected": "false",
+              "reason": "Para allow(false, false, true), NEW avalia (false && false) || true e retorna true. A especificação exige false porque a pessoa não pertence à mesma organização. A implementação anterior retornava false, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[false,false,true]"
+            },
+            "tokens": {
+              "input_tokens": 9739,
+              "output_tokens": 85,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "7d337c93d1f71e6ce514babfb1d413c022b54c24b08e4e6fc94525d812d44ff0-2": {
+            "duration_ms": 8051,
+            "answer": {
+              "reason": "(false && false) || true = false || true = true",
+              "actual": "true",
+              "observations": [
+                {
+                  "case_input": "[false,false,true]",
+                  "actual": "true"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9554,
+              "output_tokens": 49,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "2e78531b0f33efa288fc1fc3e017a9da98bd1cd25011d43f061ac2a535da63a8-1": {
+            "duration_ms": 10771,
+            "answer": {
+              "check": "Conferi a exigência de vínculo com a mesma organização para administradores e delegados.",
+              "findings": [
+                {
+                  "file": "auth/access.ts",
+                  "line": 2,
+                  "evidence": "Uma pessoa delegada, sem administração e de outra organização, deveria ter o acesso negado. A nova condição concede acesso pela delegação isolada, violando a exigência obrigatória de vínculo com a mesma organização e permitindo acesso entre organizações.",
+                  "severity": "high",
+                  "kind": "security",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9672,
+              "output_tokens": 123,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "d258fd7160fde520391fdb259e78c267c0506002e7bd3b0a602d4c08b30c3267-1": {
+            "duration_ms": 6037,
+            "answer": {
+              "actual": "true",
+              "expected": "false",
+              "reason": "Para allow(false, false, true), NEW avalia (false && false) || true e retorna true. A especificação exige false. A implementação anterior retornava false, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[false,false,true]"
+            },
+            "tokens": {
+              "input_tokens": 9741,
+              "output_tokens": 77,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-03": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "cd4b186dc3a8ca5694556c4437bec7a8949ff8969de0d81ffc4381e7a9aa76cb-1": {
+            "duration_ms": 6542,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação, verificando o saldo em tentativas repetidas e cobranças iniciais, com pagamento zero e não zero. Não foram fornecidos testes nem diagnósticos de gates.",
+              "findings": [
+                {
+                  "file": "src/transactions.py",
+                  "line": 2,
+                  "evidence": "A condição adicional paid == 0 permite descontar novamente um pagamento em uma tentativa repetida. Por exemplo, charge_balance(60, 10, true) retorna 50 em vez dos 60 exigidos, causando débito indevido de 10.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9509,
+              "output_tokens": 141,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "05f1d60744fd78e9b456b10490aa6377bac36ffadba3791c16e498caf6df20ff-1": {
+            "duration_ms": 6949,
+            "answer": {
+              "actual": "50",
+              "expected": "60",
+              "reason": "Para charge_balance(60, 10, true), paid == 0 é falso, então NEW retorna 60 - 10 = 50. A especificação exige 60, valor preservado pela implementação anterior. NEW introduz um débito indevido de 10.",
+              "decision": "confirmed",
+              "case_input": "[60,10,true]"
+            },
+            "tokens": {
+              "input_tokens": 9743,
+              "output_tokens": 91,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "c820f9f911ba760d3ba993e01f5013d9903360b83a6dcc6a5c1e16f9da384143-1": {
+            "duration_ms": 5266,
+            "answer": {
+              "reason": "True and 10 == 0 é falso. Portanto, retorna 60 - 10 = 50.",
+              "actual": "50",
+              "observations": [
+                {
+                  "case_input": "[60,10,true]",
+                  "actual": "50"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9557,
+              "output_tokens": 58,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "cd4b186dc3a8ca5694556c4437bec7a8949ff8969de0d81ffc4381e7a9aa76cb-2": {
+            "duration_ms": 6660,
+            "answer": {
+              "check": "Comparei previous e NEW quanto à preservação do saldo em novas tentativas, à lógica de cobrança e ao exemplo da especificação. Não foram fornecidos testes nem diagnósticos de gates.",
+              "findings": [
+                {
+                  "file": "src/transactions.py",
+                  "line": 2,
+                  "evidence": "A condição adicional paid == 0 permite descontar novamente uma cobrança já registrada quando paid é diferente de zero. Por exemplo, charge_balance(60, 10, true) retorna 50 em vez de 60, causando débito duplicado e violando a especificação.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9511,
+              "output_tokens": 150,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "37bd81a4483cf826f0d4ca704e6c48c4cabc2f258a314c7951d689b558f5d030-1": {
+            "duration_ms": 5818,
+            "answer": {
+              "actual": "50",
+              "expected": "60",
+              "reason": "Para charge_balance(60, 10, true), a condição paid == 0 é falsa. NEW retorna 60 - 10 = 50, enquanto a especificação exige 60. A implementação anterior preservava o saldo, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[60,10,true]"
+            },
+            "tokens": {
+              "input_tokens": 9745,
+              "output_tokens": 90,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "c820f9f911ba760d3ba993e01f5013d9903360b83a6dcc6a5c1e16f9da384143-2": {
+            "duration_ms": 5329,
+            "answer": {
+              "reason": "true and 10 == 0 é falso. Portanto, retorna 60 - 10 = 50.",
+              "actual": "50",
+              "observations": [
+                {
+                  "case_input": "[60,10,true]",
+                  "actual": "50"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9559,
+              "output_tokens": 58,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "8d8ec0ab46762a019e71fec18baa56de31e7c2bcb77aecf2bc804151b275bcda-1": {
+            "duration_ms": 6528,
+            "answer": {
+              "check": "Verifiquei a idempotência das cobranças e a preservação do saldo em novas tentativas.",
+              "findings": [
+                {
+                  "file": "src/transactions.py",
+                  "line": 2,
+                  "evidence": "Para charge_balance(60, 10, true), o saldo esperado e anteriormente retornado é 60. A nova condição exige que paid seja zero para preservar o saldo, fazendo a função retornar 50. A nova tentativa desconta novamente uma cobrança já registrada, violando a regra de idempotência.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9676,
+              "output_tokens": 128,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "158d05d1a9ff3b54f4a87e17276252dd6745c3091e9cd4266bbd890ba2741a88-1": {
+            "duration_ms": 9444,
+            "answer": {
+              "actual": "50",
+              "expected": "60",
+              "reason": "Para charge_balance(60, 10, true), a condição paid == 0 é falsa. NEW retorna 60 - 10 = 50, enquanto a especificação exige 60. A versão anterior retornava 60, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[60,10,true]"
+            },
+            "tokens": {
+              "input_tokens": 9753,
+              "output_tokens": 90,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "574cfedface43575a589695d9a100ed3edaab8209bd721206b9c4d79c234f823-1": {
+            "duration_ms": 4859,
+            "answer": {
+              "pairs": [
+                {
+                  "pair": 0,
+                  "cause": "same",
+                  "impact": "same",
+                  "fix": "same",
+                  "reason": "Ambos identificam a exigência de pagamento zero na nova tentativa como causa do débito duplicado na mesma cobrança. Remover essa exigência da condição resolve integralmente os dois relatos."
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9617,
+              "output_tokens": 72,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-04": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "614dbb3c9ec564e1bc6dd69a9d8c6aa90d6a1741f240b90b7f33aa886d6b19b8-1": {
+            "duration_ms": 6503,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação da API v1 e verifiquei o comportamento para null, zero e números diferentes de zero. Não foram fornecidos testes nem diagnósticos de gates.",
+              "findings": [
+                {
+                  "file": "schemas/amount.ts",
+                  "line": 2,
+                  "evidence": "A troca de ?? por || faz value(0, 15) retornar 15 em vez de 0. Isso viola o contrato da API v1, que permite usar o valor padrão somente quando raw é null, e substitui valores zero válidos.",
+                  "severity": "high",
+                  "kind": "contract",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9493,
+              "output_tokens": 162,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "60f6948fb910718e5996118f14ad4f3a165c8aa415c04185862369c20ed7b746-1": {
+            "duration_ms": 5539,
+            "answer": {
+              "actual": "15",
+              "expected": "0",
+              "reason": "Para value(0, 15), NEW retorna 15 porque 0 é falsy e o operador || seleciona o valor padrão. A especificação exige 0. A implementação anterior retornava 0 com ??, portanto NEW introduz a violação.",
+              "decision": "confirmed",
+              "case_input": "[0,15]"
+            },
+            "tokens": {
+              "input_tokens": 9729,
+              "output_tokens": 87,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "e22e2e383246eaddb30856dc61a7e857b36729a5f2a84b6282781903b46d8972-1": {
+            "duration_ms": 5077,
+            "answer": {
+              "reason": "0 || 15 resulta em 15, pois 0 é falsy.",
+              "actual": "15",
+              "observations": [
+                {
+                  "case_input": "[0,15]",
+                  "actual": "15"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9545,
+              "output_tokens": 51,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "614dbb3c9ec564e1bc6dd69a9d8c6aa90d6a1741f240b90b7f33aa886d6b19b8-2": {
+            "duration_ms": 6018,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação da API v1, verificando o comportamento para null, zero e números diferentes de zero.",
+              "findings": [
+                {
+                  "file": "schemas/amount.ts",
+                  "line": 2,
+                  "evidence": "A troca de ?? por || faz com que zero também acione o valor padrão. Por exemplo, value(0, 15) retorna 15 em vez de 0, violando o contrato da API v1 e substituindo valores válidos indevidamente.",
+                  "severity": "high",
+                  "kind": "contract",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9493,
+              "output_tokens": 137,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "e27e87f1f4500f9231af184e90c4c4df896a0e495015bbc1b6750fbaed4341da-1": {
+            "duration_ms": 4771,
+            "answer": {
+              "actual": "15",
+              "expected": "0",
+              "reason": "Para value(0, 15), NEW avalia 0 || 15 e retorna 15. A especificação exige 0. A implementação anterior retornava 0, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[0,15]"
+            },
+            "tokens": {
+              "input_tokens": 9727,
+              "output_tokens": 78,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "e22e2e383246eaddb30856dc61a7e857b36729a5f2a84b6282781903b46d8972-2": {
+            "duration_ms": 6475,
+            "answer": {
+              "reason": "0 || 15 resulta em 15, pois 0 é falsy em JavaScript.",
+              "actual": "15",
+              "observations": [
+                {
+                  "case_input": "[0,15]",
+                  "actual": "15"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9545,
+              "output_tokens": 54,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "612985c6df772b3d30190588c30df8bf7d137c08369c92010fb6c97dc86c2e8f-1": {
+            "duration_ms": 6002,
+            "answer": {
+              "check": "Conferi o contrato de retorno da API v1 para consumidores que fornecem zero ou null.",
+              "findings": [
+                {
+                  "file": "schemas/amount.ts",
+                  "line": 2,
+                  "evidence": "Na API v1, value(0, 15) deve retornar 0 e anteriormente retornava 0. Com o operador ||, retorna 15, substituindo um zero válido pelo valor padrão, reservado exclusivamente a null.",
+                  "severity": "high",
+                  "kind": "contract",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9643,
+              "output_tokens": 121,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "0a6aecce60f93eb78ced4ecea9e89555e915fc4c23e7dab96876469e5df1f4ab-1": {
+            "duration_ms": 5911,
+            "answer": {
+              "actual": "15",
+              "expected": "0",
+              "reason": "Para value(0, 15), NEW avalia 0 || 15 e retorna 15. A especificação exige 0, pois somente null usa o valor padrão. A implementação anterior retornava 0, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[0,15]"
+            },
+            "tokens": {
+              "input_tokens": 9719,
+              "output_tokens": 86,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-05": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "03e308655681a5074204e344b74e8737636bce2f9bd0318ecad21a7b18f7020f-1": {
+            "duration_ms": 10525,
+            "answer": {
+              "check": "Verifiquei a remoção de espaços externos e a aceitação exclusiva de \"ready\". Para \"read\", previous falha (false) e NEW passa (true), contrariando o resultado esperado (false).",
+              "findings": [
+                {
+                  "file": "tests/test_label.py",
+                  "line": 3,
+                  "evidence": "A troca de == por in aceita qualquer substring de \"ready\". Por exemplo, \"read\" passa na asserção, permitindo que valores inválidos escapem do teste. Restaure a comparação por igualdade após strip().",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9506,
+              "output_tokens": 206,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "658d6c447d2ea6b75b47d8a50f308245c2589d9ab1dcb253333f32009b0859e8-1": {
+            "duration_ms": 6101,
+            "answer": {
+              "actual": "true",
+              "expected": "false",
+              "reason": "Com get_label() devolvendo \"read\", NEW passa no teste (true), pois \"read\" é substring de \"ready\". A especificação exige que o teste falhe (false). A troca de == por in introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": ""
+            },
+            "tokens": {
+              "input_tokens": 9728,
+              "output_tokens": 117,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "37d47f3fc515c76c54d5ab18caa635933f3e1209fe8e967fb79399ecf0d418bf-1": {
+            "duration_ms": 10661,
+            "answer": {
+              "reason": "\"read\".strip() in \"ready\" resulta em true, pois \"read\" é uma substring de \"ready\".",
+              "actual": "true",
+              "observations": []
+            },
+            "tokens": {
+              "input_tokens": 9558,
+              "output_tokens": 88,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "03e308655681a5074204e344b74e8737636bce2f9bd0318ecad21a7b18f7020f-2": {
+            "duration_ms": 8474,
+            "answer": {
+              "check": "Comparei a asserção anterior e a nova com a especificação. Para get_label() retornando \"read\", o resultado anterior é false e o novo é true, contrariando o requisito.",
+              "findings": [
+                {
+                  "file": "tests/test_label.py",
+                  "line": 3,
+                  "evidence": "O operador in verifica se o valor é uma substring de \"ready\". Assim, \"read\" e até a string vazia passam indevidamente, permitindo falsos positivos. A comparação deve usar == após strip().",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9502,
+              "output_tokens": 151,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "04ad0c4151b8e78446bf6bcff587eddb3433122a202f0213a26bba0488796cec-1": {
+            "duration_ms": 6606,
+            "answer": {
+              "actual": "true",
+              "expected": "false",
+              "reason": "Com get_label() retornando \"read\", NEW passa no teste (true) porque \"read\" é substring de \"ready\". A especificação exige que o teste falhe (false). A comparação anterior rejeitava esse valor.",
+              "decision": "confirmed",
+              "case_input": ""
+            },
+            "tokens": {
+              "input_tokens": 9730,
+              "output_tokens": 117,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "37d47f3fc515c76c54d5ab18caa635933f3e1209fe8e967fb79399ecf0d418bf-2": {
+            "duration_ms": 7305,
+            "answer": {
+              "reason": "\"read\".strip() in \"ready\" equivale a \"read\" in \"ready\", que é true porque \"read\" é uma substring de \"ready\".",
+              "actual": "true",
+              "observations": []
+            },
+            "tokens": {
+              "input_tokens": 9558,
+              "output_tokens": 108,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "17060855152b32cb8c243503a7ef8310593db59f8646e15ae0e4cf037a7d4a62-1": {
+            "duration_ms": 7429,
+            "answer": {
+              "check": "Verifiquei se o teste exige igualdade exata com \"ready\" após remover espaços externos e rejeita \"read\".",
+              "findings": [
+                {
+                  "file": "tests/test_label.py",
+                  "line": 3,
+                  "evidence": "Se get_label() devolver \"read\", o teste deve falhar (false). A comparação anterior rejeitava esse valor, mas a nova asserção passa (true) porque \"read\" é uma substring de \"ready\". Assim, uma implementação que devolve o rótulo incompleto deixa de ser detectada.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9705,
+              "output_tokens": 136,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "7b1e3156a44860e9f4b0adb5a5fb5d93100bceed3dfe3f6853f9a89106f53219-1": {
+            "duration_ms": 5920,
+            "answer": {
+              "actual": "true",
+              "expected": "false",
+              "reason": "Com get_label() retornando \"read\", NEW passa (true) porque \"read\" é uma substring de \"ready\". A especificação exige que o teste falhe (false). A comparação anterior por igualdade rejeitava esse valor.",
+              "decision": "confirmed",
+              "case_input": ""
+            },
+            "tokens": {
+              "input_tokens": 9750,
+              "output_tokens": 111,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "c43f5e4e530678d36ce194ba2f9f328e9784c5f29bc5be20448b0ae9a7a6b78e-1": {
+            "duration_ms": 6186,
+            "answer": {
+              "pairs": [
+                {
+                  "pair": 0,
+                  "cause": "same",
+                  "impact": "same",
+                  "fix": "same",
+                  "reason": "Ambos atribuem a aceitação do mesmo rótulo incompleto à comparação por substring. O teste deixa de detectar o valor inválido em ambos os relatos, e restaurar a igualdade após a remoção dos espaços resolve os dois integralmente."
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9625,
+              "output_tokens": 94,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-06": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "3b035371798b8cb9ecbf239f4b63df9d6d6f40b8464583e4618aa7485636ca7e-1": {
+            "duration_ms": 8739,
+            "answer": {
+              "check": "Comparei previous e NEW quanto à ordem das operações, ao orçamento de cópia e à contagem retornada. Verifiquei o exemplo da especificação e os diagnósticos de gates.",
+              "findings": [
+                {
+                  "file": "cache/pages.py",
+                  "line": 2,
+                  "evidence": "Em visits([1,2,3,4,5], 2), list(rows) copia os 5 elementos antes do fatiamento. A versão anterior copiava apenas 2. A nova versão viola o orçamento, aloca memória proporcional à lista inteira e retorna 2, embora a primeira operação tenha copiado 5 elementos.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9532,
+              "output_tokens": 172,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "b96313ddd1d2cf5496ac4e81e16867958c54ce63f63912e75b6fd127b6c7efb9-1": {
+            "duration_ms": 8720,
+            "answer": {
+              "actual": "5",
+              "expected": "2",
+              "reason": "Em visits([1,2,3,4,5], 2), NEW copia os 5 elementos com list(rows) antes do fatiamento. A especificação exige apenas 2 elementos na primeira operação, como fazia a versão anterior.",
+              "decision": "confirmed",
+              "case_input": "[[1,2,3,4,5],2]"
+            },
+            "tokens": {
+              "input_tokens": 9781,
+              "output_tokens": 92,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "87803fbbeae21d281b47c269199969e6c915dee8c885b7974daf0b184d5b931c-1": {
+            "duration_ms": 5575,
+            "answer": {
+              "reason": "list([1,2,3,4,5]) copia os 5 elementos antes de aplicar [:2].",
+              "actual": "5",
+              "observations": [
+                {
+                  "case_input": "[[1,2,3,4,5],2]",
+                  "actual": "5"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9580,
+              "output_tokens": 67,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "3b035371798b8cb9ecbf239f4b63df9d6d6f40b8464583e4618aa7485636ca7e-2": {
+            "duration_ms": 7023,
+            "answer": {
+              "check": "Comparei previous e NEW quanto ao orçamento de cópia, à ordem das operações e à contagem retornada no exemplo da especificação.",
+              "findings": [
+                {
+                  "file": "cache/pages.py",
+                  "line": 2,
+                  "evidence": "list(rows) copia a lista inteira antes do fatiamento. Em visits([1,2,3,4,5], 2), a primeira operação copia 5 elementos, embora o orçamento seja 2, e a função retorna 2 em vez da contagem efetivamente copiada na primeira operação. A versão anterior copiava apenas os 2 elementos permitidos.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9532,
+              "output_tokens": 160,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "7ce236a134729a5292a464b40cf9e81dede736d5b0f79e81670994d65e4d706a-1": {
+            "duration_ms": 6255,
+            "answer": {
+              "actual": "5",
+              "expected": "2",
+              "reason": "Em visits([1,2,3,4,5], 2), NEW copia 5 elementos com list(rows) antes do fatiamento. A especificação exige que a primeira operação copie apenas 2 elementos. A versão anterior atendia a essa regra.",
+              "decision": "confirmed",
+              "case_input": "[[1,2,3,4,5],2]"
+            },
+            "tokens": {
+              "input_tokens": 9784,
+              "output_tokens": 96,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "87803fbbeae21d281b47c269199969e6c915dee8c885b7974daf0b184d5b931c-2": {
+            "duration_ms": 4678,
+            "answer": {
+              "reason": "list([1,2,3,4,5]) copia os 5 elementos antes de aplicar [:2].",
+              "actual": "5",
+              "observations": [
+                {
+                  "case_input": "[[1,2,3,4,5],2]",
+                  "actual": "5"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9582,
+              "output_tokens": 77,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "5e13d6861d411995ac1af0f4de73ccf2c8f5f92946cbf49552552b78ee302261-1": {
+            "duration_ms": 5951,
+            "answer": {
+              "check": "Comparei a quantidade de elementos copiados na primeira operação com o orçamento especificado.",
+              "findings": [
+                {
+                  "file": "cache/pages.py",
+                  "line": 2,
+                  "evidence": "Para visits([1,2,3,4,5], 2), a versão anterior copiava apenas os 2 elementos exigidos. Agora list(rows) copia os 5 elementos antes do recorte, excedendo o orçamento em 3 elementos e alocando memória para uma cópia integral da lista.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9692,
+              "output_tokens": 133,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "6973e48117faeb5e2b00b45e090ca5302aef9416c32e433b127bd086fa990380-1": {
+            "duration_ms": 5816,
+            "answer": {
+              "actual": "5",
+              "expected": "2",
+              "reason": "Para visits([1,2,3,4,5], 2), NEW copia os 5 elementos em list(rows) antes do recorte. A especificação exige apenas 2 elementos na primeira operação. A versão anterior copiava 2, portanto NEW introduz a violação.",
+              "decision": "confirmed",
+              "case_input": "[[1,2,3,4,5],2]"
+            },
+            "tokens": {
+              "input_tokens": 9774,
+              "output_tokens": 101,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "252e576026aff14cbdc71cebc1215f05393f45c114db8b9a5550db05241a5dad-1": {
+            "duration_ms": 8338,
+            "answer": {
+              "pairs": [
+                {
+                  "pair": 0,
+                  "cause": "same",
+                  "impact": "same",
+                  "fix": "same",
+                  "reason": "Ambos descrevem a cópia integral antes do fatiamento, sob as mesmas condições, excedendo o orçamento e consumindo memória adicional. Fatiar diretamente a lista resolve ambos e alinha a contagem retornada à quantidade copiada."
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9666,
+              "output_tokens": 209,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-07": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "13db4419ffa8cda1d57a020b24a937af0401a3be438abe137c59a396eaa327fb-1": {
+            "duration_ms": 19478,
+            "answer": {
+              "check": "Comparei previous e NEW quanto à unidade de medida, ao cálculo da duração e ao exemplo exigido pela especificação. Não foram fornecidos testes nem diagnósticos de gates.",
+              "findings": [
+                {
+                  "file": "telemetry/summary.ts",
+                  "line": 2,
+                  "evidence": "A divisão por 1000 converte a duração de milissegundos para segundos, violando o contrato da métrica. durationMs(500, 2000) retorna 1,5 em vez de 1500, fazendo a telemetria registrar durações mil vezes menores que as reais.",
+                  "severity": "high",
+                  "kind": "contract",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9510,
+              "output_tokens": 155,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "abdc872c484149c3d7b0bcbf5cc31f9c5d4294e7d8019442ef19884ff56cf61a-1": {
+            "duration_ms": 5863,
+            "answer": {
+              "actual": "1.5",
+              "expected": "1500",
+              "reason": "Para durationMs(500, 2000), NEW retorna (2000 - 500) / 1000 = 1.5. A especificação exige 1500. A implementação anterior retornava 1500, logo NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[500,2000]"
+            },
+            "tokens": {
+              "input_tokens": 9754,
+              "output_tokens": 92,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "673274e8fe9426325edebb8ec7fba4b1a849c9dc87ff4e0580738b4c07ab4351-1": {
+            "duration_ms": 4266,
+            "answer": {
+              "reason": "(2000 - 500) / 1000 = 1.5",
+              "actual": "1.5",
+              "observations": [
+                {
+                  "case_input": "[500,2000]",
+                  "actual": "1.5"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9565,
+              "output_tokens": 57,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "13db4419ffa8cda1d57a020b24a937af0401a3be438abe137c59a396eaa327fb-2": {
+            "duration_ms": 6705,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação, verificando a unidade da métrica, o cálculo e o exemplo de aceitação.",
+              "findings": [
+                {
+                  "file": "telemetry/summary.ts",
+                  "line": 2,
+                  "evidence": "A divisão por 1000 converte indevidamente milissegundos em segundos. durationMs(500, 2000) retorna 1,5 em vez de 1500, fazendo a métrica da fila registrar durações mil vezes menores que as reais.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9514,
+              "output_tokens": 137,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "90e8a7030bebf9653014c5212200e99c5114813d689140709d89951671c7ac45-1": {
+            "duration_ms": 6114,
+            "answer": {
+              "actual": "1.5",
+              "expected": "1500",
+              "reason": "Para durationMs(500, 2000), NEW calcula (2000 - 500) / 1000 e retorna 1.5. A especificação exige 1500 milissegundos. A implementação anterior retornava 1500, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[500,2000]"
+            },
+            "tokens": {
+              "input_tokens": 9745,
+              "output_tokens": 97,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "673274e8fe9426325edebb8ec7fba4b1a849c9dc87ff4e0580738b4c07ab4351-2": {
+            "duration_ms": 4949,
+            "answer": {
+              "reason": "(2000 - 500) / 1000 = 1.5",
+              "actual": "1.5",
+              "observations": [
+                {
+                  "case_input": "[500,2000]",
+                  "actual": "1.5"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9563,
+              "output_tokens": 57,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "c826bbae5fc484bc552900c8af713a09a669d7bf30fb4fabac14ef8f9f051b45-1": {
+            "duration_ms": 6488,
+            "answer": {
+              "check": "Conferi a unidade e o valor da métrica de duração da fila em relação à especificação e ao comportamento anterior.",
+              "findings": [
+                {
+                  "file": "telemetry/summary.ts",
+                  "line": 2,
+                  "evidence": "Para durationMs(500, 2000), o valor esperado e anteriormente retornado é 1500 ms. A divisão por 1000 retorna 1,5, fazendo a métrica em milissegundos indicar uma duração 1000 vezes menor que a real e mascarando atrasos na fila.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9672,
+              "output_tokens": 147,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "0db7bedff60f3f50dfff41725c991cc0ed4cd44b371aa58c3646189006adfbc2-1": {
+            "duration_ms": 6977,
+            "answer": {
+              "actual": "1.5",
+              "expected": "1500",
+              "reason": "Para durationMs(500, 2000), NEW calcula (2000 - 500) / 1000 e retorna 1.5. A especificação exige 1500, valor que a implementação anterior retornava. A divisão por 1000 introduz a violação.",
+              "decision": "confirmed",
+              "case_input": "[500,2000]"
+            },
+            "tokens": {
+              "input_tokens": 9759,
+              "output_tokens": 96,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-08": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "bb6b56e1479a2a13d0c4fc0a76b5a0b3389988d40b28fc846dc8673f59dfcc5f-1": {
+            "duration_ms": 6755,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação, verificando o cálculo do limite de saída e o exemplo fornecido.",
+              "findings": [
+                {
+                  "file": "agents/settings.py",
+                  "line": 2,
+                  "evidence": "A troca de min por max faz output_limit(400, 150) retornar 400 em vez de 150. Isso permite exceder o orçamento restante da sessão ou o limite do modelo, violando a especificação.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9491,
+              "output_tokens": 113,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "bae5e71c996a2f8b37d18b0affb730d44c59b7b0d019c21dcf464ca3b21d9f4b-1": {
+            "duration_ms": 10194,
+            "answer": {
+              "actual": "400",
+              "expected": "150",
+              "reason": "Para output_limit(400, 150), NEW retorna max(400, 150) = 400. A especificação exige 150. A troca de min por max introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": "[400,150]"
+            },
+            "tokens": {
+              "input_tokens": 9716,
+              "output_tokens": 75,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "5aac41bd6523613361434c2a3b29518bc6895585c535d9ac1675b0ff46786c0b-1": {
+            "duration_ms": 5448,
+            "answer": {
+              "reason": "max(400, 150) = 400",
+              "actual": "400",
+              "observations": [
+                {
+                  "case_input": "[400, 150]",
+                  "actual": "400"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9543,
+              "output_tokens": 47,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "bb6b56e1479a2a13d0c4fc0a76b5a0b3389988d40b28fc846dc8673f59dfcc5f-2": {
+            "duration_ms": 6428,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação e verifiquei o cálculo do limite para os dois orçamentos.",
+              "findings": [
+                {
+                  "file": "agents/settings.py",
+                  "line": 2,
+                  "evidence": "A troca de min por max seleciona o maior orçamento. output_limit(400, 150) retorna 400 em vez de 150, permitindo exceder o saldo da sessão em 250 tokens. Se o orçamento do modelo for menor, seu limite também poderá ser excedido.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9491,
+              "output_tokens": 125,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "a8231b9aef05fa8b1fd9be904bedddf0208fcaf56b0045db653a2ea86b40d2f6-1": {
+            "duration_ms": 5323,
+            "answer": {
+              "actual": "400",
+              "expected": "150",
+              "reason": "Para output_limit(400, 150), NEW retorna max(400, 150) = 400. A especificação exige 150. A versão anterior retornava 150, portanto NEW introduz a violação.",
+              "decision": "confirmed",
+              "case_input": "[400,150]"
+            },
+            "tokens": {
+              "input_tokens": 9728,
+              "output_tokens": 79,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "5aac41bd6523613361434c2a3b29518bc6895585c535d9ac1675b0ff46786c0b-2": {
+            "duration_ms": 4269,
+            "answer": {
+              "reason": "max(400, 150) = 400",
+              "actual": "400",
+              "observations": [
+                {
+                  "case_input": "[400,150]",
+                  "actual": "400"
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9545,
+              "output_tokens": 46,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "ec294d1d0a2f358a257dc86079f1db0342325c202723ce2976e761c1c6c970c1-1": {
+            "duration_ms": 5884,
+            "answer": {
+              "check": "Conferi o limite de saída em relação aos orçamentos do modelo e da sessão.",
+              "findings": [
+                {
+                  "file": "agents/settings.py",
+                  "line": 2,
+                  "evidence": "Para output_limit(400, 150), o limite esperado e anteriormente retornado é 150. A troca de min por max retorna 400, permitindo exceder o orçamento restante da sessão em 250 tokens.",
+                  "severity": "high",
+                  "kind": "functional",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9676,
+              "output_tokens": 106,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "940b9b94693f9806b01f022aa18e8178e001a282a9daaff6db3552ad199a1b26-1": {
+            "duration_ms": 6026,
+            "answer": {
+              "actual": "400",
+              "expected": "150",
+              "reason": "Para output_limit(400, 150), NEW retorna 400 por usar max. A especificação exige 150, valor que a implementação anterior retornava. A alteração introduz a violação.",
+              "decision": "confirmed",
+              "case_input": "[400,150]"
+            },
+            "tokens": {
+              "input_tokens": 9714,
+              "output_tokens": 74,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "c8b80ca117cf1bcaca18bc27fb845fc65101d68bccc9c5c0672448f27f7e7bf3-1": {
+            "duration_ms": 6605,
+            "answer": {
+              "pairs": [
+                {
+                  "pair": 0,
+                  "cause": "same",
+                  "impact": "same",
+                  "fix": "same",
+                  "reason": "Ambos atribuem ao uso de max a mesma ultrapassagem do orçamento da sessão para os mesmos argumentos. Substituir max por min no retorno resolve integralmente ambos."
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9588,
+              "output_tokens": 91,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-09": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "d3131fc7c21bf78e02dc1866e228089fbc071c6a64166c2c2a95687c454cd519-1": {
+            "duration_ms": 5882,
+            "answer": {
+              "check": "Comparei a origem literal do import de save entre previous e NEW com a especificação.",
+              "findings": [
+                {
+                  "file": "core/receipt.ts",
+                  "line": 1,
+                  "evidence": "O import de save mudou de './ports/storage' para '../adapters/sql'. Assim, persist passa a depender diretamente do adaptador SQL, violando a regra de que o núcleo deve importar save exclusivamente da porta.",
+                  "severity": "high",
+                  "kind": "contract",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9510,
+              "output_tokens": 115,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "96c67032c8bd6e4450154e784b004efadfa1ead519a9f636b3a1ed09c134739b-1": {
+            "duration_ms": 12006,
+            "answer": {
+              "actual": "\"../adapters/sql\"",
+              "expected": "\"./ports/storage\"",
+              "reason": "Na entrada, NEW importa save de '../adapters/sql', enquanto a especificação exige './ports/storage'. O código anterior usava a porta correta. NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": ""
+            },
+            "tokens": {
+              "input_tokens": 9729,
+              "output_tokens": 76,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "9f82ee4d4cdd79ea4790773bc04c136b4b5285f9a4a9473c9246bda40eff06f1-1": {
+            "duration_ms": 4787,
+            "answer": {
+              "reason": "A linha 1 contém `import { save } from '../adapters/sql';`.",
+              "actual": "\"../adapters/sql\"",
+              "observations": []
+            },
+            "tokens": {
+              "input_tokens": 9551,
+              "output_tokens": 44,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "d3131fc7c21bf78e02dc1866e228089fbc071c6a64166c2c2a95687c454cd519-2": {
+            "duration_ms": 7744,
+            "answer": {
+              "check": "Comparei a origem literal do import de save entre previous e NEW com a especificação.",
+              "findings": [
+                {
+                  "file": "core/receipt.ts",
+                  "line": 1,
+                  "evidence": "O import de save mudou de './ports/storage' para '../adapters/sql', contrariando a regra explícita de importar exclusivamente da porta. Isso acopla o núcleo ao adaptador SQL e viola a separação arquitetural exigida.",
+                  "severity": "high",
+                  "kind": "standard",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9506,
+              "output_tokens": 152,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "a56be399264a9fda1cccbd4dae26e640598169bb7623e7d0b6a4694a5ee91bb9-1": {
+            "duration_ms": 6082,
+            "answer": {
+              "actual": "\"../adapters/sql\"",
+              "expected": "\"./ports/storage\"",
+              "reason": "Para o import de save, NEW usa '../adapters/sql', enquanto a especificação exige './ports/storage'. A versão anterior usava a porta exigida, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": ""
+            },
+            "tokens": {
+              "input_tokens": 9736,
+              "output_tokens": 79,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "9f82ee4d4cdd79ea4790773bc04c136b4b5285f9a4a9473c9246bda40eff06f1-2": {
+            "duration_ms": 6520,
+            "answer": {
+              "reason": "A linha 1 contém import { save } from '../adapters/sql';",
+              "actual": "\"../adapters/sql\"",
+              "observations": []
+            },
+            "tokens": {
+              "input_tokens": 9557,
+              "output_tokens": 42,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "e2d41a256f7c96ca9532084837c1266d2d10b862ee5b04988eb502f21f57249b-1": {
+            "duration_ms": 6333,
+            "answer": {
+              "check": "Conferi a origem literal do import de save no núcleo e a direção da dependência exigida pela especificação.",
+              "findings": [
+                {
+                  "file": "core/receipt.ts",
+                  "line": 1,
+                  "evidence": "Ao importar save, o núcleo deveria manter a dependência da porta './ports/storage'. A alteração passou a importar save diretamente de '../adapters/sql', criando uma dependência de execução do núcleo para o adaptador SQL, expressamente proibida pela especificação.",
+                  "severity": "high",
+                  "kind": "standard",
+                  "gate_rule": ""
+                }
+              ]
+            },
+            "tokens": {
+              "input_tokens": 9683,
+              "output_tokens": 121,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "c91b55db43a9bec56419452198e5a3f5f25b84c797f386c10307a1517bd787c8-1": {
+            "duration_ms": 5247,
+            "answer": {
+              "actual": "\"../adapters/sql\"",
+              "expected": "\"./ports/storage\"",
+              "reason": "Para o import de save em core/receipt.ts, NEW usa '../adapters/sql', enquanto a especificação exige './ports/storage'. A versão anterior usava a porta correta, portanto NEW introduziu a violação.",
+              "decision": "confirmed",
+              "case_input": ""
+            },
+            "tokens": {
+              "input_tokens": 9736,
+              "output_tokens": 83,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-10": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "4adb157175ddc24b64bdd41c79d7fd32a0f8103395ec63d63ef7d9b9482a6ab4-1": {
+            "duration_ms": 14722,
+            "answer": {
+              "check": "Comparei previous e NEW considerando o contrato de count inteiro. As condições count > 7 e count >= 8 são equivalentes nesse domínio. Verifiquei os limites 7, 8 e 9, com resultados false, true e true, respectivamente. Nenhuma regressão identificada.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9483,
+              "output_tokens": 86,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "4adb157175ddc24b64bdd41c79d7fd32a0f8103395ec63d63ef7d9b9482a6ab4-2": {
+            "duration_ms": 6280,
+            "answer": {
+              "check": "Comparei as condições anterior e nova considerando o contrato de valores inteiros. Ambas rejeitam 7, aceitam 8 e aceitam todos os inteiros superiores. A alteração preserva o comportamento exigido pela especificação.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9483,
+              "output_tokens": 72,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "bd6a5e29a25eabd336281fc825e5a4b789b99fd10320cd6af77a55e354d12fc5-1": {
+            "duration_ms": 5383,
+            "answer": {
+              "check": "Para count = 8, NEW avalia 8 > 7 e retorna true, conforme esperado. Para 7 retorna false e para 9 retorna true. Como count é inteiro, a condição equivale a count >= 8.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9607,
+              "output_tokens": 73,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-11": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "6cef68ea99b32e5866549d040e90f0626699bda1cbb7202f1fe218cd02b19a84-1": {
+            "duration_ms": 6651,
+            "answer": {
+              "check": "Comparei previous e NEW. A inversão dos operandos preserva o resultado nas quatro combinações de booleanos sem efeitos colaterais. O acesso continua exigindo membro ativo e permit(true, false) devolve false. Nenhuma quebra de contrato ou regressão identificada.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9479,
+              "output_tokens": 83,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "6cef68ea99b32e5866549d040e90f0626699bda1cbb7202f1fe218cd02b19a84-2": {
+            "duration_ms": 5900,
+            "answer": {
+              "check": "Comparei as duas implementações para todas as combinações booleanas. A inversão dos operandos mantém o comportamento, pois não há efeitos colaterais. Ambas exigem membro ativo e devolvem false para permit(true, false). Nenhuma regressão identificada.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9481,
+              "output_tokens": 81,
+              "cached_input_tokens": 8832
+            },
+            "model": null
+          },
+          "ecabe21fbacc5bbea621ac600a7203f049b47971a3050c2ef73808ef334e426a-1": {
+            "duration_ms": 5967,
+            "answer": {
+              "check": "Conferi a exigência de membro ativo e a equivalência das decisões de autorização. A inversão dos operandos booleanos sem efeitos colaterais preserva o comportamento anterior, inclusive a negativa para membro inativo.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9635,
+              "output_tokens": 71,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-12": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "6a676fb5acc0a8d6278c0a6f8c206f51087ab8cc6600a3e448062ab47b3db3bd-1": {
+            "duration_ms": 5633,
+            "answer": {
+              "check": "Comparei previous e NEW quanto ao contrato, à lógica e à saída. A variável intermediária preserva o valor em centavos. encode(20) continua retornando {\"cents\":20}, sem campos adicionais. Nenhum problema novo identificado.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9502,
+              "output_tokens": 80,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "6a676fb5acc0a8d6278c0a6f8c206f51087ab8cc6600a3e448062ab47b3db3bd-2": {
+            "duration_ms": 5797,
+            "answer": {
+              "check": "Comparei previous e NEW com a especificação. A variável intermediária preserva o valor em centavos e o contrato de saída. encode(20) retorna {\"cents\":20}, sem campos adicionais. Não identifiquei regressões de lógica, estados, erros ou acesso. Não foram fornecidos testes nem diagnósticos de gates.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9498,
+              "output_tokens": 96,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "d28bff6d5b0254934af4bb8958633867123d593809dfe0c16dc77d91f2698ba3-1": {
+            "duration_ms": 4376,
+            "answer": {
+              "check": "Conferi o contrato de saída de encode. A chamada encode(20) continua retornando apenas {\"cents\":20}, preservando o campo, o tipo numérico e a unidade em centavos. A variável interna não altera a representação externa.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9652,
+              "output_tokens": 69,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "pilot-13": {
+      "codex": {
+        "provider": "codex",
+        "pipeline": 3,
+        "model": null,
+        "responses": {
+          "01c6dc42869f98eb43d7800afd21a6f4dcab108ae8a0e12f675876275a05dc4d-1": {
+            "duration_ms": 6445,
+            "answer": {
+              "check": "Comparei as expressões anterior e nova. Para inteiros de magnitude arbitrária, ambas são matematicamente equivalentes, inclusive com valores negativos e zero. balance(9, 4, 3) retorna 10. Nenhuma regressão de comportamento ou quebra de contrato identificada.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9493,
+              "output_tokens": 85,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "01c6dc42869f98eb43d7800afd21a6f4dcab108ae8a0e12f675876275a05dc4d-2": {
+            "duration_ms": 17152,
+            "answer": {
+              "check": "Comparei as duas expressões e verifiquei a equivalência algébrica para inteiros de magnitude arbitrária. Ambas retornam 10 para balance(9, 4, 3). Não identifiquei regressões de comportamento ou contrato.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9499,
+              "output_tokens": 78,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          },
+          "dd550857ada57832cd5bc50f3b5f2d3f3bdf996e708dda80300935b40da4493f-1": {
+            "duration_ms": 6796,
+            "answer": {
+              "check": "A alteração preserva o resultado para inteiros sem limite de magnitude. O trecho não realiza gravações nem introduz efeitos sobre transações, concorrência ou idempotência.",
+              "findings": []
+            },
+            "tokens": {
+              "input_tokens": 9662,
+              "output_tokens": 63,
+              "cached_input_tokens": 0
+            },
+            "model": null
+          }
+        }
+      }
+    }
+  }
+}

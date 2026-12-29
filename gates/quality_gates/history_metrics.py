@@ -31,6 +31,29 @@ def price(call, rates):
     return total / 1_000_000
 
 
+def token_breakdown(calls):
+    """Entrada sem sobreposição de cache. Mantém as unidades brutas em usage.tokens."""
+    groups = defaultdict(Counter)
+    for call in calls:
+        provider = call["provider"]
+        key = provider + "/" + (call.get("model") or "unknown")
+        total = groups[key]
+        total["calls"] += 1
+        tokens = call.get("tokens") or {}
+        if not {"input_tokens", "output_tokens"} <= tokens.keys():
+            total["missing"] += 1
+            continue
+        cached = tokens.get("cached_input_tokens", 0) if provider == "codex" else 0
+        if cached > tokens["input_tokens"]:
+            total["invalid"] += 1
+            continue
+        total["uncached_input"] += tokens["input_tokens"] - cached
+        total["cache_read"] += cached + tokens.get("cache_read_input_tokens", 0)
+        total["cache_created"] += tokens.get("cache_creation_input_tokens", 0)
+        total["output"] += tokens["output_tokens"]
+    return {k: dict(v) for k, v in groups.items()}
+
+
 def usage(calls, rates):
     costs = [price(c, rates) for c in calls]
     tokens = Counter()
@@ -39,6 +62,7 @@ def usage(calls, rates):
     return {
         "calls": len(calls),
         "tokens": dict(tokens),
+        "token_breakdown": token_breakdown(calls),
         "unpriced": costs.count(None),
         "usd": sum(costs) if costs and None not in costs else None,
     }
@@ -82,6 +106,24 @@ def metrics(group, owners, rates):
         **{s: sum(row["status"] == s for row in rows) for s in STATES},
         "median_ms": median(times) if times else None,
         "candidates": len(issues),
+        "format_retries": sum(c.get("retry", False) for c in calls),
+        "recovered_confirmations": sum(
+            bool(i.get("initial_cause")) and i["decision"] == "confirmed"
+            for i in issues
+        ),
+        "inconclusive_by_cause": dict(
+            Counter(
+                i.get("cause", "unknown")
+                for i in issues
+                if i["decision"] == "inconclusive"
+            )
+        ),
+        "confirmed_by_judge": sum(
+            i.get("judge_decision") == "confirmed" for i in issues
+        ),
+        "operational_failures": sum(
+            c.get("status") in ("timeout", "unavailable") for c in calls
+        ),
         "confirmed": decisions["confirmed"],
         "semantic_proposed": sum(i.get("semantic_proposed", False) for i in issues),
         "semantic_applied": sum(i.get("semantic_applied", False) for i in issues),
@@ -154,6 +196,9 @@ def _groups(rows):
             by_role[call["role"] + "/" + call["provider"] + "/" + call["model"]].append(call)
         model = next((c["model"] for c in calls if c["role"] == "reviewer"), "unknown")
         keys = {k: row[k] for k in ("reviewer", "author", "risk")}
+        if "protocol" in row:
+            keys["protocol"] = str(row["protocol"])
+        keys["direction"] = row["reviewer"] + "_reviews_" + row["author"]
         keys["model"] = row["reviewer"] + "/" + model
         keys["version"] = "/".join(
             [

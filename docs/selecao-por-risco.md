@@ -18,6 +18,9 @@ auto_specialists = ["logic", "data_integrity", "security", "contracts", "tests"]
 ```
 
 - Sem nenhuma lista, uma revisão elegível continua com o generalista.
+- Na rc3 local, [a opção experimental `progressive`](revisao-progressiva.md)
+  pode dispensar um único especialista automático após confirmação independente.
+  O padrão permanece desligado. A prévia identifica os perfis condicionais.
 - `specialists` mantém os módulos fixos da etapa 12. Por exemplo, acrescente
   `specialists = ["contracts"]` para conferir contratos em toda revisão elegível
   com especificação. Essa escolha tem precedência sobre a lista automática.

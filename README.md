@@ -4,9 +4,15 @@
 para fixar esta versão. Projetos que usam `v0` ou `v1` permanecem nas respectivas
 linhas. A migração é explícita e os gates continuam sem chamadas de IA.
 
-A [candidata 2.1.0rc2 e o roadmap das etapas 26 a 29](docs/roadmap-v2-1.md)
-incluem a comparação com a v2.0.0. Para projetos em migração, veja o
+A [candidata local 2.1.0rc7](docs/roadmap-rc7.md) corrige a saída JSON no Windows,
+a comparação de origens Git e a validação em perfis com acentos. O protocolo 3 permanece padrão.
+Veja a [validação no Mac](docs/resultado-rc7.md), o [roteiro para o Windows](docs/validacao-rc7.md), as [duas rodadas reais da rc6](docs/resultado-rc6.md)
+e o [histórico das etapas 26 a 29](docs/roadmap-v2-1.md). Para projetos em migração, veja o
 [roteiro de validação com Claude Code e Codex](docs/validacao-claude.md).
+
+Para avaliar o comando experimental `kit`, consulte o [guia de ambientes de consultoria](docs/ambientes.md)
+e a [matriz de homologação das etapas 28 a 66](docs/roadmap-ambientes.md).
+O pacote de ambientes é separado da candidata dos gates e ainda está em piloto local.
 
 Para começar, ative o ambiente virtual do projeto e instale o pacote na raiz
 do repositório consumidor. Se a equipe já preparou os arquivos, depois da
@@ -33,6 +39,8 @@ A [deduplicação semântica](docs/deduplicacao-semantica.md) continua opcional.
 
 Para o uso diário, consulte o [guia de contexto, correções e resumo de PR](docs/fluxo-v2.md).
 Para avaliar a política, veja o [benchmark de 100 casos](docs/benchmark-v2.md).
+A [avaliação da revisão progressiva](docs/revisao-progressiva.md) acrescenta
+25 casos em duas amostras. A opção experimental da rc3 local vem desligada.
 A [auditoria da candidata](docs/auditoria-v2.md) fecha o [roadmap técnico](docs/roadmap.md).
 
 Consulte também a [auditoria da v1 e comparação com o uReview](docs/auditoria-ureview.md) e o

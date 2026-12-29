@@ -1,0 +1,102 @@
+description: Protocolo 4 com duas entradas
+prompts:
+- '{{caso}}'
+providers:
+- file://contract.py
+tests:
+- vars:
+    caso: valido
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause
+      === null
+- vars:
+    caso: argumento
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "format"
+- vars:
+    caso: inversao
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "disagreement"
+- vars:
+    caso: texto
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "disagreement"
+- vars:
+    caso: vazio
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "missing_evidence"
+- vars:
+    caso: duplicado
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause
+      === "unbound_input"
+- vars:
+    caso: retorno_tipado
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: retorno_divergente
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "disagreement"
+- vars:
+    caso: retorno_ausente
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: retorno_duplicado
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: misto
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: outra_funcao
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: apenas_outra
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: incerta
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: callback
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: callback_trocado
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: callback_texto
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: callback_conflito
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "disagreement"

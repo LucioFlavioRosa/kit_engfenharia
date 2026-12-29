@@ -1,0 +1,17 @@
+description: Contrato da skill de ambientes sem chamadas remotas
+prompts:
+  - "{{action}}"
+providers:
+  - file://contracts.py
+defaultTest:
+  assert:
+    - type: javascript
+      value: Object.values(JSON.parse(output)).every(Boolean)
+tests:
+  - vars: {action: init}
+  - vars: {action: prepare}
+  - vars: {action: start}
+  - vars: {action: doctor}
+  - vars: {action: repair}
+  - vars: {action: test}
+  - vars: {action: finish}

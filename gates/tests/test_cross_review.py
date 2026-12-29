@@ -145,6 +145,7 @@ def test_judge_unavailable_preserves_original(inputs, monkeypatch):
 
 @pytest.mark.parametrize("provider", ["codex", "claude"])
 def test_isolated_cli_protocol(provider, monkeypatch, tmp_path):
+    monkeypatch.setattr("quality_gates.review_cli.executable", lambda name: str(tmp_path / name))
     def fake(argv, **options):
         assert options["cwd"] != Path.cwd() and options["timeout"] == 30
         assert "secret-demo" not in options["input"] and "dados" in options["input"]
@@ -254,6 +255,7 @@ def test_invalid_cli_output(provider, raw, monkeypatch):
 
 
 def test_cli_smoke_project_policy(tmp_path, monkeypatch):
+    monkeypatch.setattr("quality_gates.review_cli.executable", lambda name: str(tmp_path / name))
     from helpers import commit, make_repo, write
     from quality_gates.common import git
     from quality_gates.cross_review import main
@@ -291,7 +293,7 @@ def test_cli_smoke_project_policy(tmp_path, monkeypatch):
     def fake(argv, **options):
         if argv[0] == "git":
             return real(argv, **options)
-        assert argv[0] == "claude" and "sonnet" in argv and "100 inclusive" in options["input"]
+        assert Path(argv[0]).stem == "claude" and "sonnet" in argv and "100 inclusive" in options["input"]
         return subprocess.CompletedProcess(
             argv, 0, json.dumps({"is_error": False, "structured_output": answer()}), ""
         )

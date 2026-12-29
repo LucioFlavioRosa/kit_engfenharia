@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import typed_review as typed
 from .executables import executable
 from .redaction import sanitize
 
@@ -20,6 +21,8 @@ class CLI:
     provider: str
     model: str | None
     timeout: int
+    protocol: int = 3
+    retry_format: bool = False
     usage: dict = field(default_factory=dict, init=False)
     observed_model: str | None = field(default=None, init=False)
 
@@ -146,6 +149,8 @@ class CLI:
             try:
                 answer = self._read(directory, result.stdout)
                 if schema.get("required") and (not isinstance(answer, dict) or set(answer) != set(schema["required"])):
+                    if schema is typed.VERDICT or schema is typed.BLIND:
+                        raise typed.Invalid()
                     raise ValueError("Resposta fora do contrato solicitado.")
                 return answer
             except RecursionError as exc:

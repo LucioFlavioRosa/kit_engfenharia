@@ -8,10 +8,12 @@ from pathlib import PurePosixPath
 
 from .. import reviewers
 from ..logic_review import _diff_rows
+from ..redaction import MASK
 from .changes import refine
 from .contract import Reviewer, ReviewInput
 
 VERSION = 2
+PROGRESSIVE_VERSION = 3
 MODES = ("general", "manual", "auto", "mixed")
 SOURCES = ("default", "manual", "auto", "disabled")
 REASONS = (
@@ -21,6 +23,7 @@ REASONS = (
     "policy",
     "no_match",
     "critical_only",
+    "confirmed_general",
 )
 
 
@@ -230,14 +233,42 @@ def plan(
     )
 
 
-def summary(choices: tuple[Choice, ...], *, legacy=False) -> dict:
+def _single_edit(diff: str) -> bool:
+    changed = [(path, hunk, side) for path, _, hunk, _, side in _diff_rows(diff) if side != " "]
+    return (diff.count("diff --git ") <= 1 and len(changed) == 2 and changed[0][:2] == changed[1][:2]
+            and [c[2] for c in changed] == ["-", "+"])
+
+
+def conditional(choices: tuple[Choice, ...], source: ReviewInput | None, diff: str,
+                disputes: tuple[str, ...], judge: bool, semantic: str | None) -> list[str]:
+    """Apenas uma edição localizada com um único perfil complementar pode encurtar o plano."""
+    if (not source or not source.has_spec or disputes or not judge or semantic == "observe"
+            or source.gates or len(source.added_lines) != 1 or MASK in diff or MASK in source.spec):
+        return []
+    active = [c for c in choices[1:] if c.reason is None]
+    if len(active) != 1 or active[0].selection != "auto":
+        return []
+    candidate = active[0].module.id
+    if candidate not in ("logic", "tests", "observability", "performance", "ai_engineering"):
+        return []
+    protected = {"security", "data_integrity", "architecture", "contracts"}
+    if any(protected.intersection(RULES[key].direct + RULES[key].critical)
+           for key in signals(diff, source)):
+        return []
+    return [candidate] if _single_edit(diff) else []
+
+
+def summary(choices: tuple[Choice, ...], *, legacy=False, conditional=None) -> dict:
     origins = {c.selection for c in choices}
     if "auto" in origins:
         mode = "mixed" if "manual" in origins else "auto"
     else:
         mode = "manual" if "manual" in origins else "general"
-    return {
+    result = {
         "version": 1 if legacy else VERSION,
         "mode": mode,
         "planned_calls": sum(c.reason is None for c in choices),
     }
+    if conditional is not None:
+        result.update(version=PROGRESSIVE_VERSION, conditional=conditional)
+    return result

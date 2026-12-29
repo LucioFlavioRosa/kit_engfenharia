@@ -2,25 +2,183 @@
 
 from __future__ import annotations
 
+import ast
+import itertools
+import re
 from collections import Counter, defaultdict
 from statistics import median
 
+SCORING_VERSION = 2
 STAGES = ("candidates", "forwarded", "judged", "confirmed")
 DECISIONS = {"skipped", "inconclusive", "confirmed", "rejected"}
 
 
-def score(case: dict, findings: list[dict]) -> tuple[int, int, int, int]:
-    """Conta acertos, alertas indevidos, omissões e omissões críticas."""
-    remaining = {label["line"]: label for label in case["expected"]}
-    for finding in findings:
-        label = remaining.get(finding["line"])
-        if not label or finding["file"] != case["file"]:
+_SECTIONS = re.compile(
+    r"^\s*\[causa\]\s*(.+?)\[exemplo\]\s*(.+?)\[impacto\]\s*(.+)$", re.DOTALL
+)
+_ARGUMENTS = re.compile(r"\b\w+\s*\(([^()]{1,256})\)")
+
+
+def _focused(candidates, labels, evidence):
+    """O impacto pode citar outra regra. Exigir uma única causa ou uma testemunha inequívoca."""
+    sections = _SECTIONS.fullmatch(evidence)
+    if not sections or len(candidates) <= 1:
+        return candidates
+    cause, example, _ = sections.groups()
+    primary = [
+        k
+        for k in candidates
+        if any(term.casefold() in cause for term in labels[k]["terms"])
+    ]
+    # Só uma chamada com argumentos completos pode resolver uma expressão
+    # composta. Um número solto (por exemplo, o valor cobrado) não é um vínculo.
+    calls = {re.sub(r"\s+", "", args) for args in _ARGUMENTS.findall(example)}
+    witnesses = [
+        k
+        for k in candidates
+        if any(
+            "," in term and re.sub(r"\s+", "", term.casefold()) in calls
+            for term in labels[k]["terms"]
+        )
+    ]
+    if witnesses:
+        if len(witnesses) == 1 and (not primary or witnesses[0] in primary):
+            return witnesses
+        return candidates
+    return primary if len(primary) == 1 else candidates
+
+
+def _returns(source):
+    """Apenas atribuição simples e retorno imediatamente seguinte no mesmo bloco."""
+    if not source or len(source) > 100_000:
+        return {}
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return {}
+    links = {}
+    for node in ast.walk(tree):
+        block = getattr(node, "body", None)
+        if not isinstance(block, list):
             continue
+        for first, second in itertools.pairwise(block):
+            if (
+                not isinstance(first, ast.Assign)
+                or len(first.targets) != 1
+                or not isinstance(first.targets[0], ast.Name)
+                or not isinstance(second, ast.Return)
+                or not isinstance(second.value, (ast.BinOp, ast.Name))
+                or first.end_lineno + 1 != second.lineno
+            ):
+                continue
+            name = first.targets[0].id
+            if any(
+                isinstance(v, ast.Name) and v.id == name for v in ast.walk(second.value)
+            ):
+                links[second.lineno] = (first.lineno, name)
+    return links
+
+
+def _consequence(finding, findings, hits, labels, case, links):
+    path = finding["file"]
+    if not path.endswith(".py") or not hits:
+        return False
+    if path not in links:
+        source = next(
+            (
+                f.get("after", "")
+                for f in (case, *case.get("files", []))
+                if f["file"] == path
+            ),
+            "",
+        )
+        links[path] = _returns(source)
+    origin = links[path].get(finding["line"])
+    if not origin:
+        return False
+    line, symbol = origin
+    text = finding["evidence"].casefold()
+    if not re.search(r"(?<!\w)" + re.escape(symbol.casefold()) + r"(?!\w)", text):
+        return False
+    related = []
+    for key, index in hits.items():
+        root = findings[index]
+        if root["file"] != path or root["line"] != line:
+            continue
+        shared = any(
+            term.casefold() in text and term.casefold() in root["evidence"].casefold()
+            for term in labels[key]["terms"]
+            if not term.strip().isdigit()
+        )
+        same_result = all(
+            root.get(k) not in (None, "", "?") and root[k] == finding.get(k)
+            for k in ("actual", "expected")
+        )
+        if shared or same_result:
+            related.append(key)
+    return len(related) == 1
+
+
+def match(case: dict, findings: list[dict], *, version=SCORING_VERSION) -> dict:
+    """Um relato sustenta no máximo uma confirmação. A versão 1 permite auditoria histórica."""
+    if version not in (1, SCORING_VERSION):
+        raise ValueError("Versão de pontuação desconhecida.")
+    labels = {item.get("id", str(i)): item for i, item in enumerate(case["expected"])}
+    if len(labels) != len(case["expected"]):
+        raise ValueError("Identificadores de defeito repetidos.")
+    hits, duplicates, ambiguous, unmatched = {}, [], [], []
+    for i, finding in enumerate(findings):
         evidence = finding["evidence"].casefold()
-        if any(term.casefold() in evidence for term in label["terms"]):
-            del remaining[finding["line"]]
-    hits = len(case["expected"]) - len(remaining)
-    return hits, len(findings) - hits, len(remaining), sum(label["critical"] for label in remaining.values())
+        candidates = [
+            key
+            for key, label in labels.items()
+            if label.get("file", case["file"]) == finding["file"]
+            and label["line"] <= finding["line"] <= label.get("end_line", label["line"])
+            and any(term.casefold() in evidence for term in label["terms"])
+        ]
+        if version == SCORING_VERSION:
+            candidates = _focused(candidates, labels, evidence)
+        if not candidates:
+            unmatched.append(i)
+        elif len(candidates) > 1:
+            ambiguous.append(i)
+        elif candidates[0] in hits:
+            duplicates.append(i)
+        else:
+            hits[candidates[0]] = i
+    if version == SCORING_VERSION and len(labels) > 1:
+        links = {}
+        remaining = []
+        for i in unmatched:
+            target = (
+                duplicates
+                if _consequence(findings[i], findings, hits, labels, case, links)
+                else remaining
+            )
+            target.append(i)
+        unmatched = remaining
+        duplicates.sort()
+    missed = sorted(labels.keys() - hits.keys())
+    return {
+        "hits": hits,
+        "missed": missed,
+        "critical_missed": [k for k in missed if labels[k]["critical"]],
+        "duplicates": duplicates,
+        "unmatched": unmatched,
+        "ambiguous": ambiguous,
+    }
+
+
+def score(case: dict, findings: list[dict]) -> tuple[int, int, int, int]:
+    """Na série histórica todo relato além de um acerto por defeito é extra."""
+    result = match(case, findings)
+    hits = len(result["hits"])
+    return (
+        hits,
+        len(findings) - hits,
+        len(result["missed"]),
+        len(result["critical_missed"]),
+    )
 
 
 def metrics(tp: int, fp: int, fn: int, critical_missed: int) -> dict:
@@ -38,16 +196,23 @@ def metrics(tp: int, fp: int, fn: int, critical_missed: int) -> dict:
 
 def _stages(case: dict, findings: list[dict]) -> dict:
     forwarded = [f for f in findings if f["decision"] != "skipped"]
-    judged = [f for f in forwarded if f.get("judge_decision", f["decision"]) == "confirmed"]
+    judged = [
+        f for f in forwarded if f.get("judge_decision", f["decision"]) == "confirmed"
+    ]
     confirmed = [f for f in forwarded if f["decision"] == "confirmed"]
     return {
         name: score(case, group)
-        for name, group in zip(STAGES, (findings, forwarded, judged, confirmed), strict=True)
+        for name, group in zip(
+            STAGES, (findings, forwarded, judged, confirmed), strict=True
+        )
     }
 
 
 def _aggregate(rows: list[dict]) -> dict:
-    return {stage: metrics(*(sum(row[stage][i] for row in rows) for i in range(4))) for stage in STAGES}
+    return {
+        stage: metrics(*(sum(row[stage][i] for row in rows) for i in range(4)))
+        for stage in STAGES
+    }
 
 
 def _usage(calls: list[dict]) -> dict:
@@ -69,7 +234,9 @@ def _index(cases: list[dict], rows: list[dict]) -> dict:
     for row in rows:
         if row["status"] not in ("completed", "incomplete"):
             raise ValueError("Status inválido.")
-        if row["status"] == "completed" and any(f["decision"] not in DECISIONS for f in row["findings"]):
+        if row["status"] == "completed" and any(
+            f["decision"] not in DECISIONS for f in row["findings"]
+        ):
             raise ValueError("Decisão inválida.")
     return by_id
 
@@ -112,6 +279,7 @@ def summarize(cases: list[dict], rows: list[dict]) -> dict:
         "by_case": per_case,
         "median_case_ms": median(times) if times else None,
         "usage": {
-            role: _usage([c for c in calls if c["role"] == role]) for role in ("reviewer", "judge", "probe")
+            role: _usage([c for c in calls if c["role"] == role])
+            for role in ("reviewer", "judge", "probe")
         },
     }

@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, replace
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
+from . import typed_review as typed
 from .ai_review import AIReview, Finding, read_ai_review
 from .common import SetupError, git
 from .redaction import MASK, sanitize
@@ -144,6 +145,9 @@ class Decision:
     probe_reason: str | None = None
     probe_reused_from: str | None = None
     duplicate_of: str | None = None
+    cause: str | None = None
+    initial_cause: str | None = None
+    stage: str = "judge"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -231,7 +235,26 @@ def _judge(judge: Model, context: dict, item: Finding, has_spec: bool, *, legacy
     protocol = 1 if legacy else getattr(judge, "protocol", 3)
     historical = protocol in (1, 2)
     prompt = (JUDGE_V1 if legacy else JUDGE) if historical else CASE_JUDGE
-    vote = judge(prompt, {**context, "hypothesis": hypothesis}, VERDICT if historical else CASE_VERDICT)
+    payload = {**context, "hypothesis": hypothesis}
+    initial = None
+    if protocol == 4:
+        try:
+            vote, initial = typed.read(
+                judge, typed.JUDGE, payload, typed.VERDICT, typed.verdict
+            )
+        except typed.Invalid as exc:
+            return Decision(
+                finding_id=item.finding_id,
+                decision="inconclusive",
+                cause=exc.cause,
+                judge_decision="invalid",
+                judge_reason="",
+                reason="Parecer sem dados válidos.",
+                expected="?",
+                actual="?",
+            )
+    else:
+        vote = judge(prompt, payload, VERDICT if historical else CASE_VERDICT)
     if not isinstance(vote, dict) or vote.get("decision") not in OPTIONS:
         raise ValueError("Decisão inválida.")
     reason, expected, actual = (_text(vote.get(k)) for k in ("reason", "expected", "actual"))
@@ -243,20 +266,37 @@ def _judge(judge: Model, context: dict, item: Finding, has_spec: bool, *, legacy
         actual=actual,
         judge_decision=vote["decision"],
         judge_reason=reason,
+        initial_cause=initial,
+        cause={"rejected": "refuted", "inconclusive": "insufficient"}.get(
+            vote["decision"]
+        ),
     )
     if not has_spec:
         return replace(
-            original, decision="inconclusive", reason="Falta a especificação do comportamento esperado."
+            original,
+            decision="inconclusive",
+            cause="missing_spec",
+            reason="Falta a especificação do comportamento esperado.",
         )
     if original.decision != "confirmed":
         return original
     compare = equivalent if legacy else same_result
     uncertain = "?" in (expected, actual) if legacy else any(map(_unknown, (expected, actual)))
     if uncertain or compare(expected, actual):
-        return replace(original, decision="inconclusive", reason="Confirmação sem diferença demonstrada.")
+        return replace(
+            original,
+            decision="inconclusive",
+            cause="missing_evidence" if uncertain else "no_difference",
+            reason="Confirmação sem diferença demonstrada.",
+        )
     case = "" if historical else vote.get("case_input", "")
-    if case != "" and _input_key(case) is None:
-        return replace(original, decision="inconclusive", reason="Entrada do exemplo ausente ou ambígua.")
+    if protocol != 4 and case != "" and _input_key(case) is None:
+        return replace(
+            original,
+            decision="inconclusive",
+            cause="unbound_input",
+            reason="Entrada do exemplo ausente ou ambígua.",
+        )
     if legacy or probes is None or owner is None:
         return _check_blind(judge, context, item, original, legacy=legacy, case=case)
     return _shared_probe(judge, context, item, original, probes, owner, case)
@@ -268,8 +308,13 @@ def _shared_probe(judge, context, item, original, probes, owner, case) -> Decisi
     if key in probes:
         previous_owner, prior = probes[key]
         if previous_owner != owner:
-            return replace(original, probe_actual=prior.probe_actual, probe_reason=prior.probe_reason,
-                           probe_reused_from=prior.finding_id)
+            return replace(
+                original,
+                probe_actual=prior.probe_actual,
+                probe_reason=prior.probe_reason,
+                probe_reused_from=prior.finding_id,
+                stage="probe",
+            )
     checked = _check_blind(judge, context, item, original, legacy=False, case=case)
     if checked.decision == "confirmed":
         probes[key] = (owner, checked)
@@ -314,20 +359,76 @@ def _observed(blind, case):
 def _check_blind(judge: Model, context: dict, item: Finding, original: Decision, *, legacy: bool, case="") -> Decision:
     historical = legacy or getattr(judge, "protocol", 3) in (1, 2)
     compare = equivalent if legacy else same_result
-    blind = judge(
-        (PROBE_V1 if legacy else PROBE) if historical else CASE_PROBE,
-        {("code" if legacy else "NEW"): context["NEW"], "spec": context["spec"], "file": item.file, "line": item.line,
-         **({"related": context["related"]} if "related" in context else {})},
-        BLIND if historical else CASE_BLIND,
+    payload = {
+        ("code" if legacy else "NEW"): context["NEW"],
+        "spec": context["spec"],
+        "file": item.file,
+        "line": item.line,
+        **({"related": context["related"]} if "related" in context else {}),
+    }
+    initial = None
+    if not legacy and getattr(judge, "protocol", 3) == 4:
+        try:
+            blind, initial = typed.read(
+                judge,
+                typed.PROBE,
+                payload,
+                typed.BLIND,
+                lambda row: typed.observed(row, case),
+            )
+        except typed.Invalid as exc:
+            return replace(
+                original,
+                decision="inconclusive",
+                stage="probe",
+                cause=exc.cause,
+                reason="Leitura sem evidência válida para esta entrada.",
+            )
+        value = blind["actual"]
+    else:
+        blind = judge(
+            (PROBE_V1 if legacy else PROBE) if historical else CASE_PROBE,
+            payload,
+            BLIND if historical else CASE_BLIND,
+        )
+        if not isinstance(blind, dict) or "actual" not in blind:
+            raise ValueError("Verificação independente inválida.")
+        value = _observed(blind, case)
+    checked = replace(
+        original,
+        stage="probe",
+        initial_cause=initial or original.initial_cause,
+        probe_actual=value,
+        probe_reason=_text(blind.get("reason")),
     )
-    if not isinstance(blind, dict) or "actual" not in blind:
-        raise ValueError("Verificação independente inválida.")
-    checked = replace(original, probe_actual=_observed(blind, case), probe_reason=_text(blind.get("reason")))
-    if not legacy and _unknown(checked.probe_actual):
-        return replace(checked, decision="inconclusive", reason="Resultado indeterminado na verificação independente.")
-    if not compare(checked.probe_actual, original.actual):
+    if not legacy and _unknown(value):
+        cause = "missing_evidence"
+        if case and blind.get("observations"):
+            rows = blind["observations"]
+            cause = "unbound_input"
+            if (
+                isinstance(rows, list)
+                and len(rows) == 1
+                and isinstance(rows[0], dict)
+                and _input_key(rows[0].get("case_input")) == _input_key(case)
+            ):
+                cause = (
+                    "disagreement"
+                    if rows[0].get("actual") != "?"
+                    else "missing_evidence"
+                )
         return replace(
-            checked, decision="inconclusive", reason="As duas leituras divergem sobre o resultado."
+            checked,
+            decision="inconclusive",
+            cause=cause,
+            reason="Resultado indeterminado na verificação independente.",
+        )
+    if not compare(value, original.actual):
+        return replace(
+            checked,
+            decision="inconclusive",
+            cause="disagreement",
+            reason="As duas leituras divergem sobre o resultado.",
         )
     return checked
 

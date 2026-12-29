@@ -72,15 +72,37 @@ def validate(cases: list[dict]) -> None:
         ):
             raise ValueError("ID repetido, conjunto inválido ou alteração compartilhada entre conjuntos.")
         ids.add(case["id"])
-        lines = logic_review._added_lines(_diff(case)).get(case["file"])
-        if not lines or not isinstance(case["expected"], list):
+        files = [case["file"], *(f["file"] for f in case.get("files", []))]
+        lines = logic_review._added_lines(_diff(case))
+        if (
+            len(set(files)) != len(files)
+            or set(files) != set(lines)
+            or not isinstance(case["expected"], list)
+        ):
             raise ValueError("Falta alteração de texto ou gabarito.")
         labeled = set()
-        for item in case["expected"]:
-            _check_label(item, lines)
-            if item["line"] in labeled:
-                raise ValueError("Use um defeito por linha.")
-            labeled.add(item["line"])
+        spans = {}
+        for index, item in enumerate(case["expected"]):
+            path = item.get("file", case["file"])
+            active = lines.get(path, [])
+            _check_label(item, active)
+            key = item.get("id", str(index))
+            if not isinstance(key, str) or not key.strip() or key in labeled:
+                raise ValueError("Identificador de defeito ausente ou repetido.")
+            labeled.add(key)
+            start = item["line"]
+            end = item.get("end_line", start)
+            if type(end) is not int or not start <= end <= max(active):
+                raise ValueError("Intervalo inválido.")
+            for line in range(start, end + 1):
+                if line not in active:
+                    raise ValueError("Intervalo fora da alteração.")
+                if (other := spans.get((path, line))) and any(
+                    not label.get("id") or not label.get("rule")
+                    for label in (other, item)
+                ):
+                    raise ValueError("Use id e regra por defeito na mesma linha.")
+                spans[path, line] = item
 
 
 def evaluate(case: dict, reviewer: str, judge: str, reviewer_model: str, judge_model: str) -> dict:
@@ -110,6 +132,14 @@ def digest(value: object) -> str:
 
 def versions(*, legacy=False, protocol=3) -> dict:
     """Identifica instruções e contratos de resposta de cada etapa."""
+    if not legacy and protocol == 4:
+        from . import typed_review
+
+        return {
+            "reviewer": digest([cross_review.PROMPT + typed_review.REVIEW, cross_review.SCHEMA]),
+            "judge": digest([typed_review.JUDGE, typed_review.VERDICT]),
+            "probe": digest([typed_review.PROBE, typed_review.BLIND]),
+        }
     if not legacy and protocol == 3:
         return {
             "reviewer": digest([cross_review.PROMPT, cross_review.SCHEMA]),

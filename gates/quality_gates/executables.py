@@ -4,12 +4,68 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+from pathlib import Path
+
+
+def _signed_claude(path: Path) -> bool:
+    """O fallback do app só aceita o CLI assinado pela Anthropic."""
+    requirement = (
+        'anchor apple generic and identifier "com.anthropic.claude-code" '
+        'and certificate leaf[subject.OU] = "Q6L2SF6YDW"'
+    )
+    try:
+        if (
+            path.resolve(strict=True) != path
+            or not path.is_file()
+            or not os.access(path, os.X_OK)
+        ):
+            return False
+        result = subprocess.run(
+            [
+                "/usr/bin/codesign",
+                "--verify",
+                "--strict",
+                "-R=" + requirement,
+                str(path),
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=8,
+            check=False,
+        )
+        return result.returncode == 0
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return False
+
+
+def _mac_claude() -> str | None:
+    try:
+        root = Path.home().resolve() / "Library/Application Support/Claude/claude-code"
+        versions = [
+            (tuple(map(int, d.name.split("."))), d)
+            for d in root.iterdir()
+            if re.fullmatch(r"[0-9]{1,8}(?:[.][0-9]{1,8}){2}", d.name)
+            and not d.is_symlink()
+        ]
+        for _, folder in sorted(versions, reverse=True):
+            for path in sorted(folder.glob("*/claude.app/Contents/MacOS/claude")):
+                if _signed_claude(path):
+                    return str(path)
+    except (OSError, RuntimeError):
+        return None
+    return None
 
 
 def locate(name: str) -> str | None:
     found = shutil.which(name)
-    return os.path.abspath(found) if found else None
+    if found:
+        return os.path.abspath(found)
+    if name == "claude" and sys.platform == "darwin":
+        return _mac_claude()
+    return None
 
 
 def executable(name: str) -> str:

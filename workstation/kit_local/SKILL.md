@@ -1,0 +1,12 @@
+---
+name: kit-ambiente
+description: Preparar, iniciar, testar, reparar ou encerrar um ambiente local com o Kit de Engenharia. Funciona a partir de uma pasta vazia, com Claude Code ou Codex.
+---
+
+Use o comando local `kit` para gerenciar o ambiente. Se estiver fora do PATH, procure o lançador do usuário em `~/.local/bin/kit` ou `~/.local/bin/kit.cmd`. Se ele faltar, oriente a instalação pelo pacote aprovado. Respeite as políticas e instruções locais de cada projeto.
+
+1. **Identifique o destino.** Consulte `kit environments --json`. Peça apenas o apelido, a pasta ou as URLs que faltarem. Use sempre `--client` explícito. Pare diante de um destino ambíguo. Nunca suponha URLs ou credenciais.
+2. **Prepare.** Comece com `kit doctor --json`. Confira a prévia de `kit init --client loja --root PASTA --repo api=URL --repo web=URL` e acrescente `--apply` se o pedido autorizar o clone. Repita o cadastro após corrigir acessos. Um clone não autoriza scripts ou transmissão de código. Mostre o plano de `kit prepare --client loja`. Use `--provision` apenas se a pessoa autorizar instalar dependências após conferir a prévia e as licenças. Não troque Docker por outro modo automaticamente.
+3. **Valide.** Inspecione comandos, imagens e regras do cliente. Use `kit prepare --client loja --apply`, com `--trust` somente após autorização explícita da configuração. Confira as verificações obrigatórias. Relate estado, cliente, serviços, URLs, testes e próxima ação. Diferencie pronto, parcial e bloqueado. Não anuncie prontidão se faltar evidência.
+4. **Trabalhe.** Para iniciar e encerrar o dia, use `kit start` e `kit finish`. Para retomar, use `kit resume`. Para diagnóstico, use `kit doctor` e `kit status`. Para reparar, confira a prévia de `kit repair` e repita o diagnóstico após a mudança. Para testes de projeto, use `kit quick`, `kit test` ou `kit check`. Para os gates completos use `kit gates`. Inclua o cliente e use `--apply` nas mudanças autorizadas. A execução dos gates requer confiança explícita. Preserve o CI e confira o resultado do PR.
+5. **Preserve o trabalho.** Não autorize revisão externa, publicação, produção, instalação administrativa ou exclusão de volumes por inferência. Não inclua credenciais nos comandos. Não transmita logs, código nem dados sem aprovação. Se houver falha, indique o que já foi feito, o impacto e a ação mínima para retomar. Nunca substitua `kit finish` por `kit env reset`.

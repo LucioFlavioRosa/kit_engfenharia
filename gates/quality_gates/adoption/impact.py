@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from .. import graph_context as graph
@@ -27,7 +28,7 @@ CI = (
 # Retorne só a categoria. O texto de uma linha pode conter senhas.
 SENSITIVE = re.compile(
     r"(?<![a-z0-9])(?P<auth>(?:(?:un|re|o)?auth(?:2|n|z|enticate\w*|entic\w*|oriz\w*|oris\w*)?|"
-    r"autoriz\w*|permiss\w*|acesso|role|acl|jwt|login))(?=$|[^a-z0-9])|"
+    r"autoriz\w*|super[_ -]?usu[áa]ri[oa]s?|super[_ -]?users?|permiss\w*|acesso|role|acl|jwt|login))(?=$|[^a-z0-9])|"
     r"(?<![a-z0-9])(?P<credencial>tokens?|passwords?|senhas?|secrets?|segredos?|credentials?|api[_ -]?key)(?![a-z0-9])|"
     r"(?P<isolamento>(?:organization|tenant)[_ -]?id)|"
     r"(?<![a-z0-9])(?P<estrutura>migrat\w*|migraç\w*|contrat\w*|contract\w*|schemas?)(?![a-z0-9])|"
@@ -119,6 +120,20 @@ def classify(changed, language, source):
     return direct, modules
 
 
+# Remova da consulta somente o literal de um import de tipos conhecido.
+# O diff completo abaixo mantém sensível qualquer mudança no próprio import.
+TYPE_SCHEMA = re.compile(
+    r"""^([ \t]*import[ \t]+type[ \t]*\{[\w, \t]+\}[ \t]*from[ \t]+)(['"])@/api/schema\2[ \t]*;?[ \t]*$""",
+    re.MULTILINE,
+)
+
+
+def file_signal(path, content):
+    if path.endswith((".ts", ".tsx")):
+        content = TYPE_SCHEMA.sub(r"\1", content)
+    return signal(content)
+
+
 def high_risk(base, changed):
     if git(
         "diff", "--no-renames", "--name-only", "--diff-filter=DT", base, "--"
@@ -138,7 +153,7 @@ def high_risk(base, changed):
         ):
             return "Política ou arquivo sem leitura segura"
         if not DOC.fullmatch(path) and (
-            category := signal(file.read_text(encoding="utf-8"))
+            category := file_signal(path, file.read_text(encoding="utf-8"))
         ):
             return f"Mudança sensível no arquivo ({category})"
     # Incluir também remoções, ignorando cabeçalhos e nomes de funções do Git.
@@ -152,9 +167,37 @@ def high_risk(base, changed):
     return None
 
 
+def pnpm_dir(config):
+    m = re.fullmatch(
+        r"pnpm --dir ([A-Za-z0-9][A-Za-z0-9_-]*(?:/[A-Za-z0-9][A-Za-z0-9_-]*)*) run test:coverage",
+        config.get("test_command", ""),
+    )
+    return m[1] if m else None
+
+
 def runner(module, config):
     if not module or module.NAME not in ("python", "typescript"):
         return None
+    if module.NAME == "typescript" and (folder := pnpm_dir(config)):
+        if (
+            config.get("project_dir", "") not in ("", folder)
+            or not config["source"].startswith(folder + "/")
+            or config.get("coverage_report") != folder + "/coverage/lcov.info"
+        ):
+            return None
+        path = target(Path.cwd(), folder)
+        pkg = json.loads(target(path, "package.json").read_text(encoding="utf-8"))
+        scripts = pkg.get("scripts", {})
+        # pnpm pode criar um link para o pacote instalado dentro do workspace.
+        vitest = path / "node_modules/vitest/vitest.mjs"
+        if (
+            not vitest.is_file()
+            or not vitest.resolve().is_relative_to(Path.cwd())
+            or any(k in scripts for k in ("pretest:coverage", "posttest:coverage"))
+            or scripts.get("test:coverage") != "vitest run --coverage"
+        ):
+            return None
+        return ["node", "node_modules/vitest/vitest.mjs", "run", "--coverage"]
     if config.get("test_command") != module.DEFAULTS["test_command"] or config.get(
         "project_dir"
     ):
@@ -193,9 +236,17 @@ def choose(base, risk):
         selected = direct | affected(modules, module.NAME)
         if not selected or len(selected) > 32:
             raise ValueError
-        return decision(
+        plan = decision(
             "targeted", "Testes alterados e dependências identificadas", selected
-        ), cmd
+        )
+        if folder := pnpm_dir(config):
+            if not all(
+                t.startswith(folder + "/") and safe_name(t[len(folder) + 1 :])
+                for t in selected
+            ):
+                raise ValueError
+            plan["cwd"] = folder
+        return plan, cmd
     except IndexUnavailable:
         return decision(
             "full",
@@ -233,7 +284,17 @@ def quick(argv):
     status = run_checks(base, Report(), ["testes"] if partial else [])
     if runner_cmd:
         print("Testes selecionados · " + ", ".join(plan["tests"]), flush=True)
-        result = subprocess.run([*runner_cmd, *plan["tests"]], check=False)
+        if folder := plan.get("cwd"):
+            args = [t[len(folder) + 1 :] for t in plan["tests"]]
+            # Uma validação parcial não deve substituir a cobertura dos gates completos.
+            with tempfile.TemporaryDirectory(prefix="kit-vitest-") as temporary:
+                result = subprocess.run(
+                    [*runner_cmd, "--coverage.reportsDirectory=" + temporary, *args],
+                    cwd=target(Path.cwd(), folder),
+                    check=False,
+                )
+        else:
+            result = subprocess.run([*runner_cmd, *plan["tests"]], check=False)
         if result.returncode:
             return 1 if result.returncode == 1 else 2
     return status

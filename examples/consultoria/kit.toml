@@ -1,0 +1,43 @@
+[kit]
+language = "python"
+source = "app"
+forbid = "app.domain:app.ui"
+mode = "docker"
+version = "2.1.0rc7"
+
+[services.backend]
+image = "python:3.12-slim"
+command = ["python", "-B", "/app/server.py"]
+volumes = ["./:/app:ro"]
+depends_on = ["db"]
+port = 8000
+health = ["python", "-c", "from urllib.request import urlopen; assert urlopen('http://localhost:8000').read() == b'ok'"]
+test = ["python", "-B", "/app/test_price.py"]
+quick = ["python", "-B", "/app/test_price.py"]
+check = ["python", "-B", "/app/test_price.py"]
+
+[services.frontend]
+image = "node:22-slim"
+command = ["node", "--experimental-strip-types", "/app/server.ts"]
+volumes = ["./:/app:ro"]
+depends_on = ["backend"]
+port = 8080
+health = ["node", "-e", "fetch('http://127.0.0.1:8080').then(async r => process.exit(await r.text() === 'ok' ? 0 : 1))"]
+smoke = ["node", "-e", "fetch('http://backend:8000').then(async r => process.exit(await r.text() === 'ok' ? 0 : 1))"]
+test = ["node", "-e", "if (process.versions.node.split('.')[0] !== '22') process.exit(1)"]
+
+[services.worker]
+role = "worker"
+image = "python:3.12-slim"
+depends_on = ["backend"]
+command = ["python", "-c", "import time;time.sleep(86400)"]
+health = ["python", "-c", "from urllib.request import urlopen; assert urlopen('http://backend:8000').read()==b'ok'"]
+
+[services.db]
+role = "database"
+image = "postgres:17-alpine"
+environment = {POSTGRES_HOST_AUTH_METHOD="trust", POSTGRES_DB="kit_local"}
+volumes = ["pgdata:/var/lib/postgresql/data"]
+health = ["pg_isready", "-U", "postgres", "-d", "kit_local"]
+seed = ["psql","-U","postgres","-d","kit_local","-v","ON_ERROR_STOP=1","-c","CREATE TABLE IF NOT EXISTS synthetic (id int primary key); INSERT INTO synthetic VALUES(1) ON CONFLICT DO NOTHING;"]
+smoke = ["psql","-U","postgres","-d","kit_local","-v","ON_ERROR_STOP=1","-c","SELECT 1 / (count(*) = 1)::int FROM synthetic;"]

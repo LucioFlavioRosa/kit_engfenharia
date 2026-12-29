@@ -46,14 +46,14 @@ def location():
     return Path(git("rev-parse", "--git-common-dir").strip()) / "quality-history.sqlite3"
 
 
-def stamp(sample):
+def stamp(sample, *, protocol=3):
     from .benchmark import versions
 
     return {
         "run_id": uuid4().hex,
         "started_at": datetime.now(UTC).isoformat(),
         "source": "sample" if sample else "live",
-        "prompts": versions(),
+        "prompts": versions(protocol=protocol),
     }
 
 
@@ -82,6 +82,7 @@ def _call(call):
         "model": _label(call.get("model") or "unknown"),
         **{key: _label(call[key]) for key in ("role", "provider", "status")},
         "ms": _num(call["duration_ms"]),
+        **({"retry": True} if call.get("retry") is True else {}),
         "tokens": {k: _num(tokens[k]) for k in TOKENS if k in tokens},
     }
 
@@ -93,6 +94,29 @@ def _issue(item, decision):
         "language": LANGUAGES.get(Path(item.file or "").suffix.lower(), "Outra"),
         "route": _label(decision["route"]),
         "decision": _label(decision["decision"]),
+        **{
+            key: _label(decision[key])
+            for key in ("cause", "stage", "judge_decision", "initial_cause")
+            if isinstance(decision.get(key), str)
+            and decision.get(key)
+            in {
+                "format",
+                "insufficient",
+                "refuted",
+                "no_difference",
+                "unbound_input",
+                "disagreement",
+                "redacted",
+                "missing_evidence",
+                "missing_spec",
+                "judge",
+                "probe",
+                "invalid",
+                "confirmed",
+                "inconclusive",
+                "rejected",
+            }
+        },
     }
 
 
@@ -131,7 +155,10 @@ def _selection(entry, audit):
         raise ValueError("Sinais inválidos.")
     result = {"selection": origin, "signals": signals}
     if entry["status"] == "skipped":
-        if entry["reason"] not in selection.REASONS:
+        if entry["reason"] not in selection.REASONS or (
+            entry["reason"] == "confirmed_general" and
+            (origin != "auto" or audit["selection"]["version"] != selection.PROGRESSIVE_VERSION)
+        ):
             raise ValueError("Motivo de dispensa inválido.")
         result["reason"] = entry["reason"]
     return result
@@ -140,7 +167,8 @@ def _selection(entry, audit):
 def _selection_metadata(audit, metrics):
     if "selection" in audit:
         plan = audit["selection"]
-        if plan["mode"] not in selection.MODES or _num(plan["version"]) not in (1, selection.VERSION):
+        versions = (1, selection.VERSION, selection.PROGRESSIVE_VERSION)
+        if plan["mode"] not in selection.MODES or _num(plan["version"]) not in versions:
             raise ValueError("Política de seleção inválida.")
         metrics["selection"] = plan["mode"]
         metrics["selection_version"] = plan["version"]
@@ -186,11 +214,18 @@ def _record(data):
     metrics = {
         "kit": _label(audit.get("kit_version", data["kit_version"])),
         "filter": _num(audit.get("filter_version", 0)),
-        "prompts": {k: _label(audit["prompts"][k]) for k in ("reviewer", "judge", "probe")},
+        "prompts": {
+            k: _label(audit["prompts"][k]) for k in ("reviewer", "judge", "probe")
+        },
         **{k: _label(audit[k]) for k in ("author", "reviewer", "risk", "status")},
         "ms": _num(audit["duration_ms"]),
         "calls": [_call(c) for c in audit["calls"]],
         "issues": issues,
+        **(
+            {"protocol": audit["protocol"]}
+            if type(audit.get("protocol")) is int and audit["protocol"] in (1, 2, 3, 4)
+            else {}
+        ),
     }
     if "semantic_dedup" in audit:
         info = audit["semantic_dedup"]

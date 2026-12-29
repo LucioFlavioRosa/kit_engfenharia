@@ -1,0 +1,73 @@
+{
+  "commit": "0b6ac2cb7eab4b3e3610cc0e914090f8659abf8e",
+  "source_sha256": "e1e60d463880d6f756b90f941a2e603b8f3b2d794df2b206eab3c665dd4ee4bb",
+  "summary": {
+    "system": "Windows",
+    "python": "3.11.4",
+    "quality-gates": "2.1.0rc7",
+    "kit-consultoria": "0.1.0.dev6",
+    "protocol": 3,
+    "tests": {
+      "passed": 341,
+      "skipped": [
+        "test_container_gates",
+        "test_real_two_clients_and_regression",
+        "test_real_hybrid_generated_image_and_host_to_container"
+      ]
+    },
+    "bundle": "passed",
+    "calls": 0
+  },
+  "plan": {
+    "cases": 25,
+    "defects": 29,
+    "controls": 7,
+    "groups": {
+      "eligible": 6,
+      "protected": 14,
+      "complex": 5
+    },
+    "estimate_per_direction_per_round": {
+      "reviewer_calls": 74,
+      "if_one_judge_and_probe_per_review": 222,
+      "note": "Estimativa com reuso. O número de achados, as comparações semânticas e as falhas variam."
+    },
+    "rounds": 2,
+    "protocol": 4,
+    "retry_format": false,
+    "versions": {
+      "dataset": "52a697691b5a2c5609483e7d0662599e951e0a262d08d11d93e2722e48910d48",
+      "general": "995b3031fd68a9ad14bc7b8174d44d5069625f930e8691da84e211a4b77ba802",
+      "logic": "9545585ddae763aa3ce5161d1067bc4afe534107c5fc574f6d9586e56e8b7224",
+      "data_integrity": "0e709f4e05a86961f601213c4a7a45e74d5ee684bdaccd494f4bfbff9f70529d",
+      "security": "e7392d03f6395e9233a33b606007cf7625b38d565b7e78e07599276e7a6a8160",
+      "contracts": "359c4e223c34853ba1abfa86218e018e19c9964913cd49f0eaef7c7db2798133",
+      "tests": "78417e606eaedb3b40c9c98d3e9acc1a6e20f97d33f1b838d0a1eebe64fed375",
+      "architecture": "61e31f988d44b0162075deacfaaa77ddb3c8b67e67fc09c26fedb3dadbcb9db4",
+      "performance": "8e40a82f7603ecf68cf6d5f1b1a1b2a69f493e7026b02cd617ad6b3ce44a4dfb",
+      "observability": "f8d83109bc090f6f5529e7123243824c52d91ee74d2090bf4a9eb9381c6d581a",
+      "ai_engineering": "6b53639821cef38ba6f5c8285dcab413a63419ba8801ab68c8a81cb44310e59e",
+      "prompts": {
+        "reviewer": "89ea42c8ceb9824f3d2cbe4fd94dc5b01dfbcaf243daf6f56fa0a38344929bf7",
+        "judge": "9b6401e52ac47ffe2a3f837c24094c5859f67bf12834238d7acd762a8e615afc",
+        "probe": "9de11ecfcdb31ea263b45aa66199186dac7cd1ae8b50493787468408472271e4"
+      },
+      "semantic": "c589e647478059d8c9ba5b7fe60a08cb564fde77ce94117877016a29d1079543",
+      "selection": 2
+    },
+    "modes": [
+      "general",
+      "auto",
+      "progressive",
+      "twice",
+      "progressive_dedup"
+    ],
+    "selection": 3,
+    "scoring": 2,
+    "targets": {
+      "calls": 0.3,
+      "median_case_ms": 0.25,
+      "duplicates": 0.7
+    }
+  }
+}

@@ -12,8 +12,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
+        python: ["3.12"]
+        include:
+          - os: windows-latest
+            python: "3.11"
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 35
     env:
       PYTHONUTF8: "1"
     steps:
@@ -22,11 +26,23 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - run: python -m pip install ./gates
-      - run: python -m pip check
-      - run: python -m pytest -q gates/tests/test_windows28.py gates/tests/test_judge21.py
-      - run: python gates/tests/ci_adoption.py
+      - name: Conferir orientação no Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $log = & powershell.exe -NoProfile -NonInteractive -File .\install.ps1 -DryRun 2>&1
+          if ($LASTEXITCODE -eq 0 -or "$log" -notmatch 'PowerShell 7' -or "$log" -notmatch 'pwsh') {
+            throw "O instalador deve orientar o uso do pwsh antes de qualquer alteração."
+          }
+          exit 0
+      - run: python -m pip install ./gates ./workstation
+      - name: Homologar em pasta com acentos e conferir pacote offline
+        run: python workstation/tests/ci_compatibility.py "${{ runner.temp }}/kit-${{ github.run_id }}-${{ github.run_attempt }}"
+      - name: Executar os ensaios de Docker no Linux
+        if: runner.os == 'Linux'
+        run: sh workstation/tests/ci_container.sh

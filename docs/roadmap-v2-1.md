@@ -1,15 +1,25 @@
 # Roadmap de validação e seleção para a v2.1
 
 A versão estável continua em [v2.0.0](https://github.com/LucioFlavioRosa/kit_engfenharia/releases/tag/v2.0.0).
-A candidata `2.1.0rc2` dá continuidade ao [roadmap de adoção](roadmap-adocao.md).
+A candidata publicada `2.1.0rc2` dá continuidade ao [roadmap de adoção](roadmap-adocao.md).
+A [rc4 local](roadmap-refinamento.md) inclui a revisão progressiva da rc3, desligada por padrão.
+O [roteiro de homologação da rc4](validacao-rc4.md) separa as provas locais da validação autenticada.
 Quem usa `v0`, `v1`, `v2` ou uma versão exata mantém a referência atual.
 
 | Etapa | Situação | Entrega e critério |
 |---|---|---|
 | 26 | Implementada na candidata | O Judge e a leitura independente usam a mesma definição do resultado. Preservar incerteza, reproduzir a v2 e medir defeitos e controles novos. |
 | 27 | Implementada na candidata | Selecionar especialistas por mudanças locais, respeitar risco e permissões, evitar verificações repetidas e medir a contribuição efetiva por perfil. |
+| 27.1 | Implementada e medida | Reproduzir 112 casos em três modos e medir cinco modos nos 13 casos novos, incluindo segunda revisão geral e deduplicação. |
+| 27.2 | Implementada e medida | Medir contribuição exclusiva de cada um dos nove especialistas, alertas extras, omissões, repetições, chamadas, tokens e tempo por papel. |
+| 27.3 | Implementada, opcional | Ouvir o generalista primeiro e decidir por evidência. Preservar risco, contestações, perfis fixos e permissões. |
+| 27.4 | Implementada e medida | Evitar repetir o voto para a mesma ocorrência na mesma revisão. Registrar a dispensa do especialista e conservar as evidências. |
+| 27.5 | Executada na rc3 | Windows, cinco modos, duas direções reais. O generalista detectou 9/9 em ambas e confirmou 5/9 com Claude julgando e 9/9 com Codex julgando. |
+| 27.6 | Auditoria executada, padrão preservado | Comparar qualidade e consumo caso a caso com a seleção automática. Metas de chamadas e repetições ainda não atingidas nos dois bancos mais recentes. |
+| 27.7 a 27.9 | Implementadas na rc4 | Avaliador por defeito, 12 casos adicionais, comparação por rodada e orçamento. Prova real da rc4 pendente. |
 | 28 | [Em validação](#28-ensaio-no-windows-e-próximos-testes) | Exercitar Claude Code e Codex autenticados em ambos os papéis. Repetir a regressão e o controle do [roteiro de validação](validacao-claude.md), guardar resultados agregados e separar erros de autenticação de omissões. |
-| 29 | Planejada | Durante 30 dias, medir uso e utilidade nos projetos autorizados. Separar PRs elegíveis, revisados e sem alertas. Registrar taxa de resposta, utilidade entre os avaliados, falsos positivos, resolução, tempo e consumo. Amostrar PRs silenciosos para procurar omissões. |
+| 28.5 a 28.9 | Implementadas na rc4 | Prontidão, plano de testes TypeScript, contrato tipado opcional, recuperação limitada e validação integrada. Ver [critérios](roadmap-refinamento.md). |
+| 29 | Instrumentação disponível | Durante 30 dias, medir uso e utilidade nos projetos autorizados. Separar PRs elegíveis, revisados e sem alertas. Registrar taxa de resposta, utilidade entre os avaliados, falsos positivos, resolução, tempo e consumo. Amostrar PRs silenciosos para procurar omissões. |
 
 ## Como usar no dia a dia
 
@@ -21,7 +31,7 @@ automático, com menos chamadas. Os especialistas podem trazer outra evidência
 para a decisão. O ensaio ainda não demonstrou ganho exclusivo de cobertura
 para a candidata.
 
-Para testar o checkout local da candidata, use um ambiente virtual isolado e execute `python -m pip install ./gates`. Depois da publicação do commit, também será possível fixá-lo diretamente.
+Para testar a rc3 local, instale o checkout completo em um ambiente virtual isolado com `python -m pip install ./gates`. A instalação abaixo fixa a **rc2** publicada e não contém o experimento.
 
 ```bash
 python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@b7fd918097363081ef89a52b497ac9c1b9ebf9e1#subdirectory=gates"
@@ -30,8 +40,7 @@ quality-gates doctor
 ```
 
 Execute o diagnóstico no consumidor. O commit acima identifica o pacote e a
-Action. O workflow reutilizável recebe a referência a esse commit em uma
-alteração posterior. Para uso estável siga o [primeiro uso](inicio-rapido.md).
+Action da rc2. Para uso estável siga o [primeiro uso](inicio-rapido.md).
 Publicar `v2.1.0` e mover `v2` requer uma decisão de lançamento separada.
 
 ## 26. Julgamento e leitura independente
@@ -57,6 +66,25 @@ locais. Preserva lista aprovada, seleção manual e dispensas por risco. O
 [reaproveitamento da leitura independente](revisao-cruzada.md) ocorre só para
 hipóteses elegíveis e equivalentes nos campos auditados, dentro da mesma
 revisão. Cada hipótese elegível continua tendo voto próprio do Judge.
+
+### Etapas 27.1 a 27.6 · Decisão de 28/12/2026
+
+O [relatório do experimento](revisao-progressiva.md) compara as mesmas
+entradas com cada estratégia. Nos 12 casos que motivaram a mudança, o modo
+progressivo preservou 8/8 acertos e um alerta extra, com 53 → 44 chamadas,
+7 → 3 confirmações repetidas e mediana de 30,7 → 19,9 s. Nos 13 novos
+casos com Codex, preservou 9/9 acertos e nenhum alerta extra, com 57 → 49
+chamadas, 9 → 5 repetições e mediana de 34,7 → 23,0 s.
+
+Mantemos `progressive = false`. Para reconsiderar a decisão exigimos
+outra amostra, o [ensaio cruzado real](revisao-progressiva.md#validar-com-claude-e-codex)
+e o atendimento conjunto dos critérios de precisão, detecção, tempo,
+chamadas e repetições. Nenhum benchmark entra no fluxo diário.
+
+O pacote e a Action da rc3 têm como referência histórica
+`133ab7f53e9aaef35d6b99cd77664d4a1b0c7fa3`. O workflow desta branch
+depende de publicar esse commit antes de usá-lo no GitHub. As tags existentes
+permanecem intactas.
 
 ## Resultado pareado com Codex na rc1
 
@@ -173,7 +201,9 @@ estabelecer versão mínima, ganho de desempenho ou superioridade de um agente.
 | Codex | Claude Code | 9 | 90 s | Detectado, com voto inicial favorável e decisão final inconclusiva. |
 | Claude Code | Codex | 8 | 72 s | Detectado e confirmado. |
 
-### Achados corrigidos na rc2, com homologação pendente
+### Achados corrigidos na rc2
+
+O reteste no Windows da rc2 intacta confirmou o defeito e o controle nos dois sentidos. Ficou pendente observar duas entradas na mesma resposta real. Os critérios abaixo documentam o roteiro original. O [refinamento](roadmap-refinamento.md) registra os novos critérios.
 
 | Item | Evidência | Critério de reteste |
 |---|---|---|
@@ -186,7 +216,7 @@ Repetir o [roteiro de validação](validacao-claude.md) nas duas direções com
 um defeito e um controle sem defeito em pacote oficial corrigido, sem ajustes
 locais. Registrar versão, decisões, tempo e chamadas por papel. Separar o
 reteste do frontend e a investigação da espera pelo banco da avaliação dos
-agentes. A etapa 29 continua planejada para 30 dias de uso autorizado.
+agentes. A [instrumentação da etapa 29](roadmap-ambientes.md#medição-de-qualidade-em-30-dias) está disponível no piloto local. A medição depende de 30 dias de uso autorizado.
 
 ### Evidências da candidata 2.1.0rc2
 
