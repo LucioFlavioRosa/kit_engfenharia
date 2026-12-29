@@ -17,6 +17,9 @@ if [ "${1:-}" = "--dependencies" ]; then assist=1; shift; fi
 find_python() {
     for python in "python$preferred" python3 python3.13 python3.11; do
         if command -v "$python" >/dev/null 2>&1 && "$python" -I -c 'import sys,venv; v=sys.version_info; sys.exit(not (v >= (3,11) and sys.argv[1] in ("any", f"{v.major}.{v.minor}")))' "$required" >/dev/null 2>&1; then
+            if [ -f "$base/plataformas.json" ] && ! "$python" -I "$base/workstation/bootstrap.py" --check-runtime; then
+                continue
+            fi
             exec "$python" -I "$base/workstation/bootstrap.py" "$@"
         fi
     done
@@ -40,6 +43,10 @@ if [ "$assist" -eq 1 ]; then
         fi
         find_python "$@"
     fi
+fi
+if [ -f "$base/plataformas.json" ]; then
+    printf '%s\n' 'Selecione Python 3.12 ou 3.11 de 64 bits com venv compatível com o pacote.' >&2
+    exit 2
 fi
 if [ "$required" != any ]; then
     printf 'O pacote requer Python %s com venv no PATH. Selecione essa versão ou use um ZIP compatível.\n' "$required" >&2

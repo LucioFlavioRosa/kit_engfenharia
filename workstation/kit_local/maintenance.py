@@ -31,9 +31,30 @@ def inside(folder):
         os.chdir(previous)
 
 
+def profile_path(root):
+    # Separado por caminho do clone. A política versionada sempre prevalece.
+    return contained(home(), "profiles", digest(os.fsencode(root.resolve())) + ".toml")
+
+
+def policy_bytes(root):
+    raw = read(root, "kit.toml")
+    if raw is not None:
+        return raw
+    path = profile_path(root)
+    if not path.exists():
+        return b""
+    if not path.is_file() or path.stat().st_size > 128000:
+        raise Blocked("Perfil local inválido.")
+    return path.read_bytes()
+
+
 def policy(root):
+    return parse_policy(policy_bytes(root))
+
+
+def parse_policy(raw):
     try:
-        data = tomllib.loads((read(root, "kit.toml") or b"").decode("utf-8"))
+        data = tomllib.loads(raw.decode("utf-8-sig"))
     except ValueError as exc:
         raise Blocked("Confira o formato do arquivo kit.toml.") from exc
     if data.keys() - {"kit", "services"} or not all(

@@ -26,18 +26,28 @@ if ($DryRun) { $Options += "--dry-run" }
 if ($Prefix) { $Options += @("--prefix", $Prefix) }
 if ($Wheelhouse) { $Options += @("--wheelhouse", $Wheelhouse) }
 
+$Multi = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'plataformas.json') -PathType Leaf
+
 function Find-KitPython {
-    foreach ($Candidate in @("python","py","python3")) {
-        if (Get-Command $Candidate -CommandType Application -ErrorAction SilentlyContinue) {
+    $Versions = if ($Multi) { @("3.12","3.11") } else { @($Required) }
+    foreach ($Wanted in $Versions) {
+        $Candidates = @("python","py","python3")
+        if ($Wanted -ne "any") { $Candidates = @("python$Wanted") + $Candidates }
+        foreach ($Candidate in $Candidates) {
+            $Exe = Get-Command $Candidate -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $Exe) { continue }
             $PythonOptions = @()
             if ($Candidate -eq "py") {
-                $PythonOptions = if ($Required -eq "any") { "-3" } else { "-$Required" }
+                $PythonOptions = if ($Wanted -eq "any") { "-3" } else { "-$Wanted" }
             }
-            & $Candidate @PythonOptions -I -c "import sys,venv; v=sys.version_info; sys.exit(not (v >= (3,11) and sys.argv[1] in ('any', f'{v.major}.{v.minor}')))" $Required 2>$null
-            if ($LASTEXITCODE -eq 0) {
-                & $Candidate @PythonOptions @Options
-                exit $LASTEXITCODE
+            & $Exe.Source @PythonOptions -I -c "import sys,venv; v=sys.version_info; sys.exit(not (v >= (3,11) and sys.argv[1] in ('any', f'{v.major}.{v.minor}')))" $Wanted 2>$null
+            if ($LASTEXITCODE -ne 0) { continue }
+            if ($Multi) {
+                & $Exe.Source @PythonOptions -I -X utf8 (Join-Path $PSScriptRoot 'workstation/bootstrap.py') --check-runtime
+                if ($LASTEXITCODE -ne 0) { continue }
             }
+            & $Exe.Source @PythonOptions @Options
+            exit $LASTEXITCODE
         }
     }
 }
@@ -51,6 +61,7 @@ if ($Dependencies -and -not $DryRun) {
         Find-KitPython
     }
 }
+if ($Multi) { throw "Selecione um Python 3.12 ou 3.11 de 64 bits com venv compativel com o pacote." }
 if ($Required -ne "any") {
     throw "O pacote requer Python $Required com venv. Selecione essa versao ou use um ZIP compativel."
 }

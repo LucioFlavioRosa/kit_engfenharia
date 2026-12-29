@@ -92,11 +92,29 @@ def activate(client):
     return selected
 
 
+def folder_name(value):
+    if (
+        not isinstance(value, str)
+        or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,159}", value)
+        or value.endswith(".")
+        or value.split(".")[0].lower() in {"con", "prn", "aux", "nul"}
+        or re.fullmatch(r"(?:com|lpt)[0-9]", value.split(".")[0].lower())
+    ):
+        raise Blocked("Nome de pasta incompatível. Use um apelido local seguro.")
+    return value
+
+
 def destinations(env):
     root = Path(env["root"])
     if not root.is_absolute() or root.resolve() != root or root == Path(root.anchor):
         raise Blocked("Pasta do cliente inválida ou movida.")
-    return {name(key): contained(root, key) for key in env["repos"]}
+    folders = env.get("folders", {})
+    if not isinstance(folders, dict) or folders.keys() - env["repos"].keys():
+        raise Blocked("Revise as pastas do cadastro.")
+    names = {name(k): folder_name(folders.get(k, k)) for k in env["repos"]}
+    if len({v.casefold() for v in names.values()}) != len(names):
+        raise Blocked("Repositórios com pastas conflitantes.")
+    return {key: contained(root, folder) for key, folder in names.items()}
 
 
 def same_origin(remote, expected):
@@ -209,6 +227,8 @@ def definition(client, root=None, repos=(), *, local=False, mode=None):
         "mode": mode or (prior or {}).get("mode", "docker"),
         "blocked": list(sources),
     }
+    if prior and prior.get("folders"):
+        env["folders"] = dict(prior["folders"])
     return env
 
 
@@ -245,8 +265,15 @@ def workspace(path, root, *, local=False):
     )
 
 
-def register(client, root=None, repos=(), *, apply=False, local=False, mode=None):
+def register(
+    client, root=None, repos=(), *, apply=False, local=False, mode=None, folders=None
+):
     env = definition(client, root, repos, local=local, mode=mode)
+    if folders:
+        prior = registry()["clients"].get(client, {})
+        if prior.get("repos", {}).keys() & folders.keys():
+            raise Blocked("A pasta de um clone já cadastrado não pode ser redefinida.")
+        env.setdefault("folders", {}).update(folders)
     db = registry()
     sources = env["repos"]
     details = {

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import shlex
 import subprocess
@@ -19,6 +20,23 @@ WIN = os.name == "nt"
 
 def check_python():
     """Verifique a versão do pacote antes de criar o ambiente ou alterar arquivos."""
+    matrix = SOURCE / "plataformas.json"
+    if matrix.exists():
+        data = json.loads(matrix.read_bytes())
+        system = platform.system().lower()
+        arch = platform.machine().lower()
+        arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(arch, arch)
+        key = f"{system}-{arch}-{sys.version_info.major}.{sys.version_info.minor}"
+        if key not in data["targets"] or sys.maxsize <= 2**32:
+            raise ValueError(
+                "Selecione um Python 64 bits compatível com plataformas.json."
+            )
+        if not (SOURCE / "wheels").is_dir() or data["skill_sha256"] != hash_bytes(
+            (SOURCE / "workstation/kit_local/SKILL.md").read_bytes()
+        ):
+            raise ValueError(
+                "Distribuição incompleta ou divergente. Obtenha uma nova cópia."
+            )
     marker = SOURCE / "python-version.txt"
     if not marker.is_file():
         return  # instalação diretamente dos fontes
@@ -327,11 +345,18 @@ def main():
         "--action", choices=("install", "rollback", "uninstall"), default="install"
     )
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--check-runtime", action="store_true")
     parser.add_argument("--wheelhouse", type=Path)
     parser.add_argument(
         "--prefix", type=Path, help="pasta absoluta para instalação isolada"
     )
     args = parser.parse_args()
+    if args.check_runtime:
+        try:
+            check_python()
+        except (ValueError, KeyError, OSError, TypeError):
+            parser.exit(2)
+        return
     try:
         wheels = args.wheelhouse or (
             SOURCE / "wheels" if (SOURCE / "wheels").is_dir() else None

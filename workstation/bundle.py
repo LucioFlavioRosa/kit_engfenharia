@@ -38,6 +38,9 @@ def main():
                 f"{sys.version_info.major}.{sys.version_info.minor}\n",
             )
             for source in (
+                "COMECE-AQUI.md",
+                "AGENTS.md",
+                "CLAUDE.md",
                 "install.ps1",
                 "install.sh",
                 "workstation/bootstrap.py",

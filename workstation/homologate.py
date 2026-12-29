@@ -28,10 +28,20 @@ CONTAINERS = {
 
 def extract(bundle, folder):
     with ZipFile(bundle) as archive:
-        if (
-            archive.read("python-version.txt").decode().strip()
-            != f"{sys.version_info.major}.{sys.version_info.minor}"
-        ):
+        version = f"{sys.version_info.major}.{sys.version_info.minor}"
+        if "plataformas.json" in archive.namelist():
+            matrix = json.loads(archive.read("plataformas.json"))
+            arch = platform.machine().lower()
+            arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(arch, arch)
+            key = f"{platform.system().lower()}-{arch}-{version}"
+            skill = archive.read("workstation/kit_local/SKILL.md")
+            if (
+                key not in matrix["targets"]
+                or sys.maxsize <= 2**32
+                or hashlib.sha256(skill).hexdigest() != matrix["skill_sha256"]
+            ):
+                raise ValueError("Pacote incompatível ou instruções divergentes.")
+        elif archive.read("python-version.txt").decode().strip() != version:
             raise ValueError("Pacote de outra versão de Python.")
         manifest = json.loads(archive.read("wheels/sha256.json"))
         members = [
@@ -186,7 +196,7 @@ def main():
                 "--only-binary=:all:",
                 "--find-links",
                 wheels,
-                "kit-consultoria==0.1.0.dev9",
+                "kit-consultoria==0.1.0.dev10",
                 "quality-gates==2.1.0",
             )
             save("compatibility")
@@ -232,17 +242,21 @@ def main():
                     summary["docker"] = check_docker_report(xml)
                 finally:
                     docker("image", "rm", tag)
-                save("docker_journey")
-                task = subprocess.run(
-                    [str(python), "-I", "workstation/tests/ci_consulting.py"],
-                    cwd=ROOT,
-                    env=env,
-                    check=True,
-                    timeout=1800,
-                    stdout=subprocess.PIPE,
-                    stderr=log,
-                )
-                summary["docker"]["journey"] = json.loads(task.stdout)
+                for key, script in (
+                    ("journey", "ci_consulting"),
+                    ("links", "ci_links"),
+                ):
+                    save("docker_" + key)
+                    task = subprocess.run(
+                        [str(python), "-I", f"workstation/tests/{script}.py"],
+                        cwd=ROOT,
+                        env=env,
+                        check=True,
+                        timeout=1800,
+                        stdout=subprocess.PIPE,
+                        stderr=log,
+                    )
+                    summary["docker"][key] = json.loads(task.stdout)
         summary["result"] = "passed"
         save("complete")
     except (

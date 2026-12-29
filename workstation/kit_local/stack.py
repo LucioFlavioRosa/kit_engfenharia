@@ -13,7 +13,7 @@ import yaml
 from quality_gates.adoption.files import read
 
 from .core import Blocked, contained, home, load, name, write
-from .maintenance import compatible, policy
+from .maintenance import compatible, policy, policy_bytes
 from .projects import verified
 
 FILES = ("compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml")
@@ -507,7 +507,11 @@ def plan(env, testing=False, *, stopping=False):
             "Dockerfile",
             "quality-gates.toml",
         ):
-            blob = read(root, filename)
+            blob = (
+                policy_bytes(root) or None
+                if filename == "kit.toml"
+                else read(root, filename)
+            )
             if blob is not None:
                 config.inputs[str(root / filename)] = hashlib.sha256(blob).hexdigest()
         for volume, spec in (volumes or {}).items():
