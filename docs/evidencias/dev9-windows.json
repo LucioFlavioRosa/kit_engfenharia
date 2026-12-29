@@ -2,14 +2,16 @@
   "date": "2026-12-29",
   "commit": "e0a3232f1a52dfd22540b4c97b67673108295fb1",
   "platform": "Windows x64",
-  "decision": "passed_python_3.11.4",
-  "python_3_12_local": "not_run",
+  "decision": "passed_python_3.11.4_matrix_and_3.12.10_complete",
+  "python_3_12_local": "passed_complete_docker_index",
   "source_sha256": {
     "RESUMO-WINDOWS-DEV9.md": "27976694d846c6e404d4da6e1bc0be9dbba804993877ab4481e21a4d3ccc0de3",
     "resumo-dev9-basico.json": "8b3b28c528987c29c3280dfca230672864bb671b6796c36fb8937793147a5255",
     "resumo-dev9-indice.json": "943e7a2c163034d310b8d471049470cdfa6d1481385cd53fc853e6d1db94c5cf",
     "resumo-dev9-docker.json": "7432526cc0a52ff03b94d63af337901c97db18534cfa8c237468d2f24fa199b5",
-    "resumo-dev9-completo.json": "16a400c15597cb63414a3c0e659e951de1c5d4b4fcd988f1c9baa06813af65df"
+    "resumo-dev9-completo.json": "16a400c15597cb63414a3c0e659e951de1c5d4b4fcd988f1c9baa06813af65df",
+    "RESUMO-WINDOWS-DEV9-PY312.md": "a4dc9176ac2cf3fd7d3fdd9e1ca7dba269b8ac02e2f105d983426c441882ea3c",
+    "resumo-dev9-py312-completo.json": "5c19abcceb4171556dc19e10c58f2014c48a926f07a77524eeecad9e13c35f8b"
   },
   "outer_sha256": "80379db6e8b41b6a4c2a3d34395507737bae94e2b11ccc758f43009bdc3f851e",
   "bundles_sha256": {
@@ -17,7 +19,22 @@
     "kit-3.11.zip": "773437bb5fa725ce96c7abf5d78312e4d9ab6b5c405b51d81a5219fe51d81b86"
   },
   "tracked_files_verified": 351,
-  "seconds_sum": 3031.6,
+  "seconds_sum": 4324.2,
+  "wheel_counts_verified": {
+    "kit-3.12.zip": 26,
+    "kit-3.11.zip": 26
+  },
+  "comparison_complete": {
+    "delta_seconds": 325.0,
+    "percent_change": 33.6,
+    "runs_per_version": 1,
+    "changed_keys": [
+      "python",
+      "seconds",
+      "sha256",
+      "compatibility.python"
+    ]
+  },
   "windows": {
     "basico": {
       "result": "passed",
@@ -198,6 +215,65 @@
       "compatibility": {
         "system": "Windows",
         "python": "3.11.4",
+        "quality-gates": "2.1.0",
+        "kit-consultoria": "0.1.0.dev9",
+        "index": "passed",
+        "calls": 0,
+        "bundle": "passed",
+        "step": "complete",
+        "protocol": 3,
+        "tests": {
+          "passed": 386,
+          "skipped": [
+            "test_container_gates",
+            "test_real_two_clients_and_regression",
+            "test_real_hybrid_generated_image_and_host_to_container"
+          ]
+        },
+        "plan_only": {
+          "cases": 25,
+          "defects": 29,
+          "controls": 7,
+          "rounds": 2,
+          "protocol": 4,
+          "scoring": 2
+        },
+        "journey": {
+          "commands": 22,
+          "expected_blocks": 5,
+          "repos": 2,
+          "result": "passed"
+        }
+      }
+    },
+    "py312_completo": {
+      "result": "passed",
+      "system": "Windows",
+      "machine": "AMD64",
+      "python": "3.12.10",
+      "docker": {
+        "status": "passed",
+        "passed": 17,
+        "scenarios": [
+          "test_container_gates",
+          "test_real_hybrid_generated_image_and_host_to_container",
+          "test_real_two_clients_and_regression"
+        ],
+        "journey": {
+          "result": "passed",
+          "commands": 11,
+          "services": 4,
+          "regression_detected": true,
+          "persistence": true
+        }
+      },
+      "calls": 0,
+      "phase": "complete",
+      "seconds": 1292.6,
+      "sha256": "2bfa4c8a0e99338753b3d5fb41ca51f6f3fbcc268b03eaa5a13ba8752425a435",
+      "compatibility": {
+        "system": "Windows",
+        "python": "3.12.10",
         "quality-gates": "2.1.0",
         "kit-consultoria": "0.1.0.dev9",
         "index": "passed",

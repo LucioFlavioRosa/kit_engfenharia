@@ -20,4 +20,6 @@ No Windows 11 x64 com Python 3.11.4 a dev8 passou na jornada básica (361 testes
 
 ## Decisão
 
-Em 29/12/2026, a [matriz Windows da dev9](resultado-dev9.md) passou nos quatro cenários com Python 3.11.4. As falhas da dev8 não reapareceram. Manter o PR aberto. Para completar a cobertura local de 3.12, repetir o cenário combinado com Docker e índice. Uma execução aprovada deve terminar em `complete` com todas as opções solicitadas comprovadas. Uma falha anterior ao Docker deixa essa parte pendente. Um plano de 25 casos sem chamadas de IA não equivale à execução ao vivo. A validação com novos consultores, a medição de 30 dias e os provedores autorizados continuam no [plano de adoção](homologacao-29-66.md).
+Em 29/12/2026, a [homologação técnica da dev9 no Windows](resultado-dev9.md) foi concluída na máquina de referência. Passaram os quatro cenários com Python 3.11.4 e o cenário completo com Python 3.12.10, Docker Desktop e CodeGraph. Os dois bloqueios da dev8 foram encerrados nessa configuração. Os [cinco resumos](evidencias/dev9-windows.json) confirmam a fase final e a execução de todas as opções solicitadas.
+
+O laboratório validou o plano de 25 casos sem chamadas de IA. A avaliação com novos consultores em máquinas corporativas limpas, a medição de 30 dias e a validação com provedores autenticados continuam no [plano de adoção](homologacao-29-66.md).

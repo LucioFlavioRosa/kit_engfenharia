@@ -2,7 +2,7 @@
 
 Consulte o [roadmap 66.1 a 66.7](roadmap-dev9.md) para os bloqueios do Windows na dev8 e os critérios de revalidação da dev9. O resumo parcial inclui a subetapa da compatibilidade e diferencia uma validação não executada de um teste reprovado.
 
-**Windows 11 x64** · Os [quatro cenários da dev9](resultado-dev9.md) passaram com Python 3.11.4. O [ensaio complementar com Python 3.12](resultado-dev9.md#ensaio-complementar) usa o mesmo pacote.
+**Windows 11 x64** · A [homologação da dev9](resultado-dev9.md) passou nos quatro cenários com Python 3.11.4. O [cenário completo com Python 3.12.10](resultado-dev9.md#ensaio-complementar) também passou com Docker Desktop e CodeGraph na mesma máquina.
 
 **Base de referência** · `quality-gates 2.1.0` em `36ac387`, com o piloto separado `kit-consultoria 0.1.0.dev9`. O fluxo diário de revisão mantém a política da versão estável. A configuração aprovada pela equipe determina quais serviços e validações são necessários.
 
