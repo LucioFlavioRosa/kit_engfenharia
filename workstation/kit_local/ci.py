@@ -1,6 +1,7 @@
 """Estado remoto explícito. Usa apenas as CLIs já autenticadas e descarta o conteúdo do PR."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote
 
 from .core import Blocked, run
@@ -11,7 +12,10 @@ def fetch(args):
     response = run(
         args,
         timeout=25,
-        reason="Não foi possível conferir o PR. Confira acesso e origem no provedor.",
+        reason=(
+            "Falha na consulta de leitura. Confira a origem, a permissão e o login com "
+            + ("gh auth status." if args[0] == "gh" else "az account show.")
+        ),
     )
     return json.loads(response.stdout)
 
@@ -117,3 +121,70 @@ def refresh(env, project, pr):
         else azure
     )
     return provider(url, pr, repo["commit"])
+
+
+def inventory(url, start):
+    """Leitura explícita de metadados mínimos. Recusa uma amostra truncada."""
+    url = origin(url)
+    stop = start + timedelta(days=30)
+    if url.startswith(
+        ("https://github.com/", "git@github.com:", "ssh://git@github.com/")
+    ):
+        repo = url.split("github.com", 1)[1].lstrip(":/").removesuffix(".git")
+        rows = fetch(
+            [
+                "gh",
+                "pr",
+                "list",
+                "--repo",
+                repo,
+                "--state",
+                "all",
+                "--search",
+                f"created:{start}..{stop - timedelta(days=1)}",
+                "--limit",
+                "501",
+                "--json",
+                "number,createdAt",
+            ]
+        )
+        number, field = "number", "createdAt"
+    else:
+        org, project, repo = unquote(url).replace("/_git/", "/").rsplit("/", 3)[-3:]
+        rows = fetch(
+            [
+                "az",
+                "repos",
+                "pr",
+                "list",
+                "--org",
+                "https://dev.azure.com/" + org,
+                "--project",
+                project,
+                "--repository",
+                repo.removesuffix(".git"),
+                "--status",
+                "all",
+                "--top",
+                "501",
+                "--only-show-errors",
+                "--output",
+                "json",
+                "--query",
+                "[].{pullRequestId:pullRequestId,creationDate:creationDate}",
+            ]
+        )
+        number, field = "pullRequestId", "creationDate"
+    if not isinstance(rows, list) or len(rows) > 500:
+        raise Blocked(
+            "Inventário possivelmente truncado. Exporte a lista completa e use --input."
+        )
+    items = []
+    for row in rows:
+        at = datetime.fromisoformat(row[field])
+        if at.tzinfo is None:
+            raise Blocked("O provedor retornou uma data sem fuso.")
+        day = at.astimezone(UTC).date()
+        if start <= day < stop:
+            items.append({"pr": row[number], "day": day.isoformat()})
+    return items

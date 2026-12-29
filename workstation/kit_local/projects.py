@@ -64,6 +64,17 @@ def registry():
 def select(client=None):
     db = registry()
     key = client or db["active"]
+    if not client:
+        here = Path.cwd().resolve()
+        matches = [
+            k for k, v in db["clients"].items() if here.is_relative_to(Path(v["root"]))
+        ]
+        if len(matches) > 1 or (matches and key and key not in matches):
+            raise Blocked(
+                "A pasta atual diverge do cliente ativo. Confira kit environments e use --client ou kit use."
+            )
+        if matches:
+            key = matches[0]
     if not key and len(db["clients"]) == 1:
         key = next(iter(db["clients"]))
     if not key or name(key) not in db["clients"]:
@@ -201,6 +212,39 @@ def definition(client, root=None, repos=(), *, local=False, mode=None):
     return env
 
 
+def workspace(path, root, *, local=False):
+    """Uma ficha compartilhável de origens. A pasta é sempre escolhida localmente."""
+    data = load(path)
+    if (
+        not isinstance(data, dict)
+        or data.keys() - {"schema", "client", "mode", "repos"}
+        or type(data.get("schema")) is not int
+        or data["schema"] != 1
+        or data.get("mode", "docker") not in ("docker", "hybrid", "native")
+        or not isinstance(data.get("repos"), dict)
+        or not data["repos"]
+    ):
+        raise Blocked(
+            "Confira a ficha JSON. Use schema 1, client, repos e, se necessário, mode."
+        )
+    client = name(data.get("client"))
+    prior = registry()["clients"].get(client)
+    if prior and prior["repos"].keys() - data["repos"].keys():
+        raise Blocked(
+            "A ficha omite projetos já cadastrados. Confira o cliente e as origens."
+        )
+    if not root and not prior:
+        root = Path.cwd() / client
+    sources = []
+    for key, value in data["repos"].items():
+        if not isinstance(value, str):
+            raise Blocked("Use apenas origens Git autorizadas na ficha.")
+        sources.append(name(key) + "=" + origin(value, local=local))
+    return definition(
+        client, root, sources, local=local, mode=data.get("mode", "docker")
+    )
+
+
 def register(client, root=None, repos=(), *, apply=False, local=False, mode=None):
     env = definition(client, root, repos, local=local, mode=mode)
     db = registry()
@@ -208,13 +252,19 @@ def register(client, root=None, repos=(), *, apply=False, local=False, mode=None
     details = {
         "client": client,
         "mode": env["mode"],
+        "root": env["root"],
         "planned": [],
         "reused": [],
         "cloned": [],
         "blocked": [],
         "reasons": {},
     }
-    for key, dest in destinations(env).items():
+    paths = destinations(env)
+    if apply:
+        # Uma interrupção no primeiro clone também deve admitir retomada.
+        db["clients"][client] = env
+        write(contained(home(), "clients.json"), db)
+    for key, dest in paths.items():
         try:
             action = ensure(dest, sources[key], apply)
             details[action].append(key)

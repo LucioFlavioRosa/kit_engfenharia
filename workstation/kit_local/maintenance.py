@@ -15,10 +15,10 @@ from quality_gates.adoption import doctor, install
 from quality_gates.adoption.commands import parser_for
 from quality_gates.adoption.files import digest, read, state
 from quality_gates.adoption.index import synchronize
-from quality_gates.common import SetupError
 
 from .core import Blocked, contained, home, load, name, write
 from .projects import check_credentials, describe, verified
+from .readiness import index_check
 
 
 @contextmanager
@@ -55,6 +55,7 @@ def policy(root):
         "library",
         "tools",
         "validation",
+        "validate_on_start",
         "ci",
         "ref",
         "review",
@@ -76,6 +77,7 @@ def policy(root):
             key not in ("git", "npm", "npx", "node", "codegraph", "claude", "codex")
             for key in tools
         )
+        or type(settings.get("validate_on_start", False)) is not bool
         or not isinstance(settings.get("library", False), bool)
         or not isinstance(settings.get("review", False), bool)
         or ("ci" in settings) != ("ref" in settings)
@@ -85,7 +87,15 @@ def policy(root):
         or any(
             not isinstance(v, str) or not v or v.startswith("-")
             for k, v in settings.items()
-            if k not in ("tools", "validation", "library", "hashes", "review")
+            if k
+            not in (
+                "tools",
+                "validation",
+                "validate_on_start",
+                "library",
+                "hashes",
+                "review",
+            )
         )
     ):
         raise Blocked(
@@ -237,32 +247,12 @@ def diagnose(root, *, auth=False):
             drift.append("credentials")
             result["checks"].append(doctor.check("credentials", False, str(exc)))
         if (root / ".codegraph").is_dir():
-            from subprocess import SubprocessError
-
-            from quality_gates import graph_context
-
-            try:
-                fresh = graph_context._ready(describe(root)["commit"])
-            except (
-                ValueError,
-                KeyError,
-                TypeError,
-                OSError,
-                SetupError,
-                SubprocessError,
-            ):
-                fresh = False
-            mandatory = "codegraph" in settings.get("tools", [])
-            result["checks"].append(
-                doctor.check(
-                    "index_fresh",
-                    fresh,
-                    "Atualize o índice local com kit repair --index.",
-                    optional=not mandatory,
-                )
-            )
-            if not fresh and mandatory:
+            row = index_check(root, "codegraph" in settings.get("tools", []))
+            result["checks"].append(row)
+            if row["status"] == "error":
                 result["ready"] = False
+                result["reason"] = row["reason"]
+                result["message"] = row["message"]
         elif "codegraph" in settings.get("tools", []):
             drift.append("index")
         if settings.get("version", VERSION) != VERSION:

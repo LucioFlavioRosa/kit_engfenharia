@@ -52,6 +52,8 @@ def local_endpoint():
 
 def docker(args, *, check=True, timeout=30, reason=None):
     endpoint = local_endpoint()
+    # Docker Desktop busca o plugin Compose na instalação do Windows.
+    windows = platform.system() == "Windows"
     env = {
         k: v
         for k, v in os.environ.items()
@@ -70,6 +72,7 @@ def docker(args, *, check=True, timeout=30, reason=None):
             "COMSPEC",
             "PATHEXT",
         }
+        or (windows and k.upper() == "PROGRAMFILES")
     }
     return run(
         ["docker", "--host", endpoint, *args],
@@ -85,7 +88,11 @@ def engine():
     version = docker(
         ["version", "--format", "{{.Server.Version}}"], timeout=10
     ).stdout.strip()
-    compose = docker(["compose", "version", "--short"], timeout=10).stdout.strip()
+    compose = docker(
+        ["compose", "version", "--short"],
+        timeout=10,
+        reason="O Docker respondeu, mas o Docker Compose não está disponível. Confira docker compose version no mesmo ambiente.",
+    ).stdout.strip()
     if not version or not re.match(r"^v?(?:[2-9]|[1-9]\d+)\.", compose):
         raise Blocked("Instale Docker Compose v2 ou superior pelo canal autorizado.")
     stats = docker(
@@ -236,9 +243,16 @@ def usable(key):
 def dependencies(keys, *, apply=False):
     result = []
     for key in dict.fromkeys(keys):
+        if key not in TOOLS and key != "codegraph":
+            raise Blocked("Dependência fora do catálogo.")
+        if usable(key):
+            result.append(
+                {"tool": key, "command": [], "applied": False, "verified": True}
+            )
+            continue
         cmd = dependency_command(key)
         applied = False
-        if apply and not usable(key):
+        if apply:
             if cmd[0] != "npm" and locate(key):
                 raise Blocked(
                     "Versão existente incompatível. Isole a versão no projeto ou confirme a atualização fora do kit."

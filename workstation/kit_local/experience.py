@@ -168,6 +168,82 @@ def metrics(client, *, record=None, session=None):
     return summarize(rows.values())
 
 
+def clock_path(client):
+    return contained(home(), "metrics", name(client) + ".clock.json")
+
+
+def session_clock(client, session, operation, apply):
+    """Cronômetro opt-in. Não persiste o código nem presume sucesso ou ajuda."""
+    if not session or not session.strip() or len(session) > 120:
+        raise Blocked("Informe um código anônimo curto com --session.")
+    path = clock_path(client)
+    data = load(path, {})
+    key = sha256(session.encode()).hexdigest()
+    if data and data["id"] != key:
+        raise Blocked(
+            "Já existe um ensaio ativo para o cliente. Conclua ou cancele o anterior."
+        )
+    if operation == "start":
+        if not data:
+            data = {
+                "id": key,
+                "start": datetime.now(UTC).isoformat(),
+                "observed": {
+                    "platform": {
+                        "Darwin": "macos",
+                        "Windows": "windows",
+                        "Linux": "linux",
+                    }[platform.system()]
+                },
+            }
+            if apply:
+                write(path, data)
+    elif not data:
+        raise Blocked(
+            "Inicie o cronômetro com kit metrics start --session CÓDIGO --apply."
+        )
+    elif operation == "cancel" and apply:
+        path.unlink()
+        return {"cancelled": True}
+    elif operation == "pr" and apply:
+        milestone(client, "pr_s")
+        data = load(path)
+    return {"observed": data["observed"], "operation": operation}
+
+
+def milestone(client, field, *, now=None):
+    path = clock_path(client)
+    data = load(path, {})
+    if not data or field in data["observed"]:
+        return
+    observed = data["observed"]
+    if field == "pr_s" and "first_test_s" not in observed:
+        raise Blocked("O primeiro teste aprovado ainda não foi observado.")
+    elapsed = (
+        (now or datetime.now(UTC)) - datetime.fromisoformat(data["start"])
+    ).total_seconds()
+    if not 0 <= elapsed <= 31536000 or (
+        field == "pr_s" and elapsed < observed["first_test_s"]
+    ):
+        raise Blocked("Confira o relógio da estação e o início do ensaio.")
+    observed[field] = int(elapsed)
+    write(path, data)
+
+
+def complete_record(client, session, row):
+    if not isinstance(row, dict):
+        raise Blocked("Informe um formulário JSON válido.")
+    if clock_path(client).exists():
+        observed = session_clock(client, session, "draft", False)["observed"]
+        if any(k in row and row[k] != v for k, v in observed.items()):
+            raise Blocked(
+                "O formulário diverge do ensaio medido. Confira kit metrics draft."
+            )
+        row = {**row, **observed}
+    validate(row)
+    return row
+
+
 def track(client, action, duration, state):
     if os.environ.get("KIT_METRICS") != "1":
         return
@@ -310,18 +386,15 @@ def assessment(sessions):
     def group(row):
         return tuple(row[k] for k in ("agent", "platform", "scenario", "first"))
 
+    def complete(row):
+        return (
+            row["verified"] == row["sessions"] == row["first_test_s_n"] == row["pr_s_n"]
+        )
+
     baseline = {
-        group(r)
-        for r in sessions
-        if r["version"] == "baseline" and r["sessions"] == r["verified"]
+        group(r) for r in sessions if r["version"] == "baseline" and complete(r)
     }
-    comparable = sum(
-        group(r) in baseline
-        and r["verified"] == r["sessions"]
-        and r["first_test_s_n"] > 0
-        and r["pr_s_n"] > 0
-        for r in current
-    )
+    comparable = sum(group(r) in baseline and complete(r) for r in current)
     decision = (
         "blocked"
         if any(risks.values())

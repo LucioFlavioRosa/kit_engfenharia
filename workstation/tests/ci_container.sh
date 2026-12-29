@@ -8,3 +8,4 @@ image="kit-gates:ci-$(python -c 'import uuid; print(uuid.uuid4().hex)')"
 docker build --tag "$image" "$folder"
 trap 'docker image rm "$image"' EXIT
 KIT_DOCKER_TESTS=1 KIT_TEST_IMAGE="$image" python -m pytest -q workstation/tests/test_runtime.py workstation/tests/test_gate_runtime.py
+python -I workstation/tests/ci_consulting.py
