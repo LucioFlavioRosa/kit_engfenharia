@@ -1,6 +1,6 @@
 # Validação local da v2.1.0rc7
 
-**Decisão.** A candidata está pronta para repetir a homologação no Windows. A publicação da versão estável continua pendente. A implementação está no commit `fcce6fde4f865a3b80db6951c65c79d635eff13c`, com `quality-gates 2.1.0rc7` e `kit-consultoria 0.1.0.dev6`.
+**Decisão.** O roteiro de homologação passou no Mac e no Windows. A publicação da versão estável continua pendente. A implementação está no commit `fcce6fde4f865a3b80db6951c65c79d635eff13c`, com `quality-gates 2.1.0rc7` e `kit-consultoria 0.1.0.dev6`.
 
 [Roadmap das etapas 28.12 a 28.18](roadmap-rc7.md) · [Roteiro do Windows](validacao-rc7.md) · [Benchmark anterior](resultado-rc6.md)
 
@@ -33,6 +33,19 @@ Os totais se sobrepõem. A matriz final tem 344 testes, incluindo os 43 novos. N
 
 A rc7 preserva o protocolo 3 de uso diário. O plano e a reprodução dos 25 casos, em duas rodadas, duas direções e cinco modos, coincidiram com a rc6. As 877 chamadas registradas são da execução anterior. A rc7 fez **zero chamadas adicionais**. O conjunto histórico de 125 casos também foi reproduzido sem mudança. A reprodução preserva a referência de 114 confirmações em 116 oportunidades no automático. Ela não mede a qualidade em casos inéditos.
 
-## Pendências de homologação
+## Homologação no Windows em 28/12/2026
 
-A execução local não testa o resolvedor do Windows nem a página de código de um processo Windows real. Para concluir a etapa 28.18, executar o [roteiro](validacao-rc7.md) no Windows e conferir os resultados da matriz hospedada em Windows com Python 3.11 e 3.12, macOS e Linux. A distribuição para Windows contém fontes e instruções de validação. O instalador offline de Windows é montado na própria máquina de teste.
+O ensaio oficial foi concluído com código zero em Windows, Python 3.11.4, Node 22.24.0, Git 2.47.1.windows.2 e PowerShell 7.7.1 portátil. O ZIP do commit `0b6ac2cb7eab4b3e3610cc0e914090f8659abf8e` corresponde ao SHA-256 conferido no Mac. O [registro sanitizado](evidencias/rc7-windows.json) inclui o hash, o resumo e o plano de referência. O plano coincide integralmente com o do Mac.
+
+| Critério | Evidência da execução nativa |
+|---|---|
+| Suíte | 344 coletados, 341 aprovados, zero falhas e três testes opcionais de Docker pulados por falta das imagens de prova. |
+| Compatibilidade | Passaram o resolvedor nativo de `codex.cmd` e os 43 testes da rc7. A comparação de origens e o uso de perfil acentuado passaram sem adaptações. |
+| Pacote offline | O construtor e o ZIP usaram Python 3.11. O leitor original aceitou o JSON de `kit.cmd`. O ensaio verificou repetição, rejeição de adulteração, preservação da versão ativa e da personalização. |
+| Revisão | Protocolo 3 no uso diário. O plano experimental não iniciou chamadas aos modelos. |
+
+As falhas F1, F2 e F3 da rc6 não voltaram a ocorrer nesse ambiente. O relatório de Windows registra o resultado individual dos testes. O XML, os logs e o pacote gerado ficaram no laboratório de origem.
+
+## Matriz hospedada
+
+A parcela nativa do roteiro foi aprovada. A conclusão da etapa 28.18 depende também dos resultados do CI hospedado em Windows com Python 3.11 e 3.12, macOS e Linux. Os testes opcionais de Docker executados no Mac não comprovam a execução de Docker no Windows.
