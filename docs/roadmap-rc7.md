@@ -26,6 +26,6 @@ No Mac com Python 3.11 e 3.12 no PATH, o instalador da primeira montagem escolhe
 
 Nenhuma captura de cliente entra nos artefatos. A aprovação é por plataforma. O ensaio do PowerShell no Mac verifica o script e não substitui a execução do `kit.cmd` no Windows. Testes pulados devem vir com motivo. Não publicar tags ou mudar a versão estável durante esta preparação.
 
-## Estado após a homologação nativa
+## Encerramento da etapa 28.18
 
-Etapas 28.12 a 28.17 implementadas e verificadas no Mac. A etapa 28.18 tem roteiro compartilhado com o CI, critérios de aprovação e pacote de transferência. O Windows passou com 341 aprovações, zero falhas e três testes opcionais de Docker pulados. A etapa 28.18 depende agora da confirmação da matriz hospedada no PR. As evidências locais estão no [relatório da rc7](resultado-rc7.md). O [roteiro de Windows](validacao-rc7.md) não consome cota de revisão.
+As etapas 28.12 a 28.17 passaram no Mac. O [ensaio nativo do Windows](resultado-rc7.md#homologação-no-windows-em-28122026) teve 341 aprovações e três exclusões opcionais de Docker. As [11 verificações do PR #62](resultado-rc7.md#matriz-hospedada) passaram, concluindo a etapa 28.18. O [roteiro de Windows](validacao-rc7.md) preserva a reprodução sem chamadas aos modelos. A [preparação da 2.1.0](versao-2.1.0.md) mantém o piloto de ambientes separado.

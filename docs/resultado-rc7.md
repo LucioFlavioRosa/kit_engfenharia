@@ -1,6 +1,6 @@
-# Validação local da v2.1.0rc7
+# Homologação da v2.1.0rc7
 
-**Decisão.** O roteiro de homologação passou no Mac e no Windows. A publicação da versão estável continua pendente. A implementação está no commit `fcce6fde4f865a3b80db6951c65c79d635eff13c`, com `quality-gates 2.1.0rc7` e `kit-consultoria 0.1.0.dev6`.
+**Decisão.** A etapa 28.18 passou no Mac, no Windows e na matriz do PR. O commit de implementação `fcce6fde4f865a3b80db6951c65c79d635eff13c` contém `quality-gates 2.1.0rc7` e `kit-consultoria 0.1.0.dev6`. Os testes da [preparação da 2.1.0](versao-2.1.0.md) têm registro próprio.
 
 [Roadmap das etapas 28.12 a 28.18](roadmap-rc7.md) · [Roteiro do Windows](validacao-rc7.md) · [Benchmark anterior](resultado-rc6.md)
 
@@ -48,4 +48,12 @@ As falhas F1, F2 e F3 da rc6 não voltaram a ocorrer nesse ambiente. O relatóri
 
 ## Matriz hospedada
 
-A parcela nativa do roteiro foi aprovada. A conclusão da etapa 28.18 depende também dos resultados do CI hospedado em Windows com Python 3.11 e 3.12, macOS e Linux. Os testes opcionais de Docker executados no Mac não comprovam a execução de Docker no Windows.
+O [PR #62](https://github.com/LucioFlavioRosa/kit_engfenharia/pull/62) passou nas 11 verificações para a revisão `b7fba54268832bd1386406f66377c2bff108f250`. A diferença em relação aos fontes homologados no Windows está restrita à documentação e às evidências. O [registro do CI](evidencias/ci-rc7.json) identifica cada execução.
+
+| Execução | Resultado |
+|---|---|
+| [CI do kit](https://github.com/LucioFlavioRosa/kit_engfenharia/actions/runs/52429998700) | Sete verificações aprovadas. A suíte teve 1.220 aprovações e uma exclusão por plataforma. Passaram a validação dos workflows, os dois empacotamentos e os três cenários da Action em consumidores. |
+| [Compatibilidade](https://github.com/LucioFlavioRosa/kit_engfenharia/actions/runs/52429998774) | Os quatro pacotes offline passaram. Windows com Python 3.11 e 3.12 teve 341 aprovações e três exclusões de Docker em cada execução. macOS e Linux com Python 3.12 tiveram 340 aprovações e quatro exclusões por plataforma ou Docker em cada execução. |
+| Docker no Linux | Os 17 testes da execução separada passaram. A execução de Docker no Windows continua fora desta evidência. |
+
+Os conjuntos têm testes em comum. Os totais indicam o resultado de cada ambiente e não devem ser somados.

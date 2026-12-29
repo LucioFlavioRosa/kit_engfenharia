@@ -1,10 +1,9 @@
 # Roadmap de validação e seleção para a v2.1
 
-A versão estável continua em [v2.0.0](https://github.com/LucioFlavioRosa/kit_engfenharia/releases/tag/v2.0.0).
-A candidata publicada `2.1.0rc2` dá continuidade ao [roadmap de adoção](roadmap-adocao.md).
-A [rc4 local](roadmap-refinamento.md) inclui a revisão progressiva da rc3, desligada por padrão.
-O [roteiro de homologação da rc4](validacao-rc4.md) separa as provas locais da validação autenticada.
-Quem usa `v0`, `v1`, `v2` ou uma versão exata mantém a referência atual.
+A [preparação da 2.1.0](versao-2.1.0.md) reúne as melhorias das candidatas e mantém o protocolo 3 como padrão.
+A [homologação da rc7](resultado-rc7.md) encerrou a etapa 28.18 com a validação nativa do Windows e as 11 verificações do PR.
+A medição de 30 dias e a avaliação do [piloto de ambientes](roadmap-ambientes.md) dependem de uso autorizado.
+O [roadmap de adoção](roadmap-adocao.md) documenta o ponto de partida na 2.0.0.
 
 | Etapa | Situação | Entrega e critério |
 |---|---|---|
@@ -16,9 +15,11 @@ Quem usa `v0`, `v1`, `v2` ou uma versão exata mantém a referência atual.
 | 27.4 | Implementada e medida | Evitar repetir o voto para a mesma ocorrência na mesma revisão. Registrar a dispensa do especialista e conservar as evidências. |
 | 27.5 | Executada na rc3 | Windows, cinco modos, duas direções reais. O generalista detectou 9/9 em ambas e confirmou 5/9 com Claude julgando e 9/9 com Codex julgando. |
 | 27.6 | Auditoria executada, padrão preservado | Comparar qualidade e consumo caso a caso com a seleção automática. Metas de chamadas e repetições ainda não atingidas nos dois bancos mais recentes. |
-| 27.7 a 27.9 | Implementadas na rc4 | Avaliador por defeito, 12 casos adicionais, comparação por rodada e orçamento. Prova real da rc4 pendente. |
-| 28 | [Em validação](#28-ensaio-no-windows-e-próximos-testes) | Exercitar Claude Code e Codex autenticados em ambos os papéis. Repetir a regressão e o controle do [roteiro de validação](validacao-claude.md), guardar resultados agregados e separar erros de autenticação de omissões. |
+| 27.7 a 27.9 | Implementadas na rc4 | Avaliador por defeito, 12 casos adicionais, comparação por rodada e orçamento. Ver [medições posteriores](resultado-rc6.md). |
+| 28 | Validada no escopo da rc7 | [Resultados dos dois sentidos](resultado-rc6.md) e [compatibilidade](resultado-rc7.md). O [ensaio original do Windows](#28-ensaio-no-windows-e-próximos-testes) permanece como referência. |
 | 28.5 a 28.9 | Implementadas na rc4 | Prontidão, plano de testes TypeScript, contrato tipado opcional, recuperação limitada e validação integrada. Ver [critérios](roadmap-refinamento.md). |
+| 28.10 a 28.11 | Implementadas | [Detecção do Claude Code no Mac e revalidação dos pacotes](roadmap-rc5.md). |
+| 28.12 a 28.18 | Homologadas na rc7 | [Roteiro, resultados e limites do ensaio](roadmap-rc7.md). |
 | 29 | Instrumentação disponível | Durante 30 dias, medir uso e utilidade nos projetos autorizados. Separar PRs elegíveis, revisados e sem alertas. Registrar taxa de resposta, utilidade entre os avaliados, falsos positivos, resolução, tempo e consumo. Amostrar PRs silenciosos para procurar omissões. |
 
 ## Como usar no dia a dia
@@ -30,6 +31,8 @@ abaixo, o generalista da candidata confirmou os mesmos defeitos que o conjunto
 automático, com menos chamadas. Os especialistas podem trazer outra evidência
 para a decisão. O ensaio ainda não demonstrou ganho exclusivo de cobertura
 para a candidata.
+
+### Reprodução histórica da rc2 e da rc3
 
 Para testar a rc3 local, instale o checkout completo em um ambiente virtual isolado com `python -m pip install ./gates`. A instalação abaixo fixa a **rc2** publicada e não contém o experimento.
 

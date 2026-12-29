@@ -1,0 +1,105 @@
+{
+  "pr": 62,
+  "head": "b7fba54268832bd1386406f66377c2bff108f250",
+  "runs": [
+    {
+      "name": "CI do kit",
+      "url": "https://github.com/LucioFlavioRosa/kit_engfenharia/actions/runs/52429998700",
+      "result": "success",
+      "jobs": [
+        {
+          "name": "package (3.12)",
+          "id": 162186785949,
+          "result": "success",
+          "summary": []
+        },
+        {
+          "name": "gates-tests",
+          "id": 162186786243,
+          "result": "success",
+          "summary": [
+            "1220 passed, 1 skipped in 170.40s (0:02:50)"
+          ]
+        },
+        {
+          "name": "consumer (violation)",
+          "id": 162186786308,
+          "result": "success",
+          "summary": []
+        },
+        {
+          "name": "package (3.11)",
+          "id": 162186786316,
+          "result": "success",
+          "summary": []
+        },
+        {
+          "name": "consumer (configuration)",
+          "id": 162186786348,
+          "result": "success",
+          "summary": []
+        },
+        {
+          "name": "workflows",
+          "id": 162186786392,
+          "result": "success",
+          "summary": []
+        },
+        {
+          "name": "consumer (success)",
+          "id": 162186786792,
+          "result": "success",
+          "summary": []
+        }
+      ]
+    },
+    {
+      "name": "Compatibilidade do kit",
+      "url": "https://github.com/LucioFlavioRosa/kit_engfenharia/actions/runs/52429998774",
+      "result": "success",
+      "jobs": [
+        {
+          "name": "platform (windows-latest, 3.11)",
+          "id": 162186786605,
+          "result": "success",
+          "summary": [
+            "341 passed, 3 skipped in 47.40s",
+            "\"python\": \"3.11.9\",",
+            "\"bundle\": \"passed\","
+          ]
+        },
+        {
+          "name": "platform (windows-latest, 3.12)",
+          "id": 162186786893,
+          "result": "success",
+          "summary": [
+            "341 passed, 3 skipped in 47.69s",
+            "\"python\": \"3.12.10\",",
+            "\"bundle\": \"passed\","
+          ]
+        },
+        {
+          "name": "platform (ubuntu-latest, 3.12)",
+          "id": 162186787030,
+          "result": "success",
+          "summary": [
+            "340 passed, 4 skipped in 13.99s",
+            "\"python\": \"3.12.16\",",
+            "\"bundle\": \"passed\",",
+            "17 passed in 96.37s (0:01:36)"
+          ]
+        },
+        {
+          "name": "platform (macos-latest, 3.12)",
+          "id": 162186787105,
+          "result": "success",
+          "summary": [
+            "340 passed, 4 skipped in 19.25s",
+            "\"python\": \"3.12.10\",",
+            "\"bundle\": \"passed\","
+          ]
+        }
+      ]
+    }
+  ]
+}

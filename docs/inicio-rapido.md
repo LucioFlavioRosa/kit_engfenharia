@@ -1,4 +1,4 @@
-# Primeiro uso da versão 2.0.0
+# Primeiro uso da versão 2.1.0
 
 Instale uma vez em cada ambiente de desenvolvimento. O responsável pelo projeto
 prepara os arquivos compartilhados e confere a proposta antes de incorporá-la
@@ -8,11 +8,13 @@ ao Git. Quem recebe o projeto já configurado começa pelo diagnóstico.
 
 Use Git, Python 3.11 ou posterior, Node.js e npx. Para o front, prefira Node 22.
 Entre no repositório consumidor e ative o ambiente virtual do projeto, com as
-dependências de desenvolvimento instaladas. O comando abaixo fixa a versão 2.0.0.
+dependências de desenvolvimento instaladas. Após a publicação da tag, o comando
+abaixo fixa a versão 2.1.0. Antes disso, instale o [wheel local](versao-2.1.0.md#atualização-e-reversão).
+As referências de CI a `v2.1.0` também exigem a tag publicada.
 Para acompanhar a linha 2 nas próximas instalações, use `@v2`.
 
 ```bash
-python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v2.0.0#subdirectory=gates"
+python -m pip install "quality-gates @ git+https://github.com/LucioFlavioRosa/kit_engfenharia@v2.1.0#subdirectory=gates"
 quality-gates init --dry-run
 quality-gates init
 quality-gates doctor
@@ -180,8 +182,8 @@ Para trocar o pacote e sincronizar em uma operação, use um wheel local de
 origem confiável com suporte à adoção integrada, dentro de um ambiente virtual.
 
 ```bash
-quality-gates update --wheel /caminho/quality_gates-2.0.0-py3-none-any.whl --dry-run
-quality-gates update --wheel /caminho/quality_gates-2.0.0-py3-none-any.whl
+quality-gates update --wheel /caminho/quality_gates-2.1.0-py3-none-any.whl --dry-run
+quality-gates update --wheel /caminho/quality_gates-2.1.0-py3-none-any.whl
 quality-gates doctor
 ```
 
@@ -199,8 +201,8 @@ A troca do pacote por si só não desfaz as alterações no consumidor.
 
 ## 6. CI e calibração
 
-`quality-gates init --ci github --ref v2.0.0` cria o workflow apenas se ele
-ainda não existir. No Azure, use `quality-gates init --ci azure --ref v2.0.0`.
+`quality-gates init --ci github --ref v2.1.0` cria o workflow apenas se ele
+ainda não existir. No Azure, use `quality-gates init --ci azure --ref v2.1.0`.
 Para acompanhar a linha 2, use `--ref v2`. O GitHub também aceita um SHA
 completo do kit. Confira a conexão de serviço, a branch de
 destino, comandos de instalação, serviços e proteção de branches. Projetos com
