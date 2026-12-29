@@ -5,9 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kit-consultoria"
 description = "Ambientes locais de consultoria para o Kit de Engenharia"
-version = "0.1.0.dev4"
+version = "0.1.0.dev5"
 requires-python = ">=3.11"
-dependencies = ["quality-gates==2.1.0rc5", "PyYAML>=6.0.2,<7", "psutil>=6.0,<8"]
+dependencies = ["quality-gates==2.1.0rc6", "PyYAML>=6.0.2,<7", "psutil>=6.0,<8"]
 
 [project.scripts]
 kit = "kit_local.cli:main"

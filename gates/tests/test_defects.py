@@ -97,6 +97,7 @@ def fake(self, prompt, payload, schema):
     def row(x):
         return {
             "scope": "call",
+            "function": "price",
             "stub": [],
             "arguments": [value(x)],
             "actual": value(x * 2),

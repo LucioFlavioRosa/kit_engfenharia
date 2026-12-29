@@ -115,6 +115,7 @@ def plan(cases, rounds, retry):
         "versions": compare.v2.versions(cases, protocol=4),
         "modes": list(compare.FULL),
         "selection": compare.PROGRESSIVE_VERSION,
+        "scoring": defects.scores.SCORING_VERSION,
         "targets": compare.TARGETS,
     }
 
@@ -152,6 +153,17 @@ def atomic(path, record):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
+
+
+def price_input(n):
+    return typed_review.inputs(
+        {
+            "scope": "call",
+            "function": "price",
+            "arguments": [{"kind": "number", "value": str(n)}],
+            "stub": [],
+        }
+    )
 
 
 def run_direction(cases, folder, reviewer, judge, budget, retry, rates):
@@ -208,8 +220,10 @@ def run_direction(cases, folder, reviewer, judge, budget, retry, rates):
                     answer = response["answer"]
                     try:
                         if (
-                            typed_review.observed(answer, "[7]")["actual"] == "14"
-                            and typed_review.observed(answer, "[9]")["actual"] == "18"
+                            typed_review.observed(answer, price_input(7))["actual"]
+                            == "14"
+                            and typed_review.observed(answer, price_input(9))["actual"]
+                            == "18"
                         ):
                             multi += 1
                     except typed_review.Invalid:

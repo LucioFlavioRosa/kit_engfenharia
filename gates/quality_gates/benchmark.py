@@ -136,7 +136,7 @@ def versions(*, legacy=False, protocol=3) -> dict:
         from . import typed_review
 
         return {
-            "reviewer": digest([cross_review.PROMPT, cross_review.SCHEMA]),
+            "reviewer": digest([cross_review.PROMPT + typed_review.REVIEW, cross_review.SCHEMA]),
             "judge": digest([typed_review.JUDGE, typed_review.VERDICT]),
             "probe": digest([typed_review.PROBE, typed_review.BLIND]),
         }

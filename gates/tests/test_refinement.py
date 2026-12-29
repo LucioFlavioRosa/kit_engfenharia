@@ -81,6 +81,7 @@ def value(raw, kind="number"):
 def observation(x, actual):
     return {
         "scope": "call",
+        "function": "price",
         "stub": [],
         "arguments": [value(x)],
         "actual": value(actual),
@@ -289,17 +290,19 @@ def test_nested_lists_and_static_scope():
 
     nested = {
         "scope": "call",
+        "function": "price",
         "stub": [],
         "arguments": [value("[1,2,3,4,5]", "array"), value("2")],
         "actual": value("5"),
     }
     row = {"observations": [nested], "reason": "conta"}
-    assert t.observed(row, "[[1,2,3,4,5], 2]")["actual"] == "5"
+    assert t.observed(row, t.inputs(nested))["actual"] == "5"
+    nested["function"] = ""
     nested["scope"] = "static"
     nested["arguments"] = []
     assert t.observed(row, "")["actual"] == "5"
     with pytest.raises(t.Invalid):
-        t.observed(row, "[2]")
+        t.observed(row, t.inputs(observation("2", "4")))
 
 
 def test_retry_is_global_and_bounded():
@@ -331,7 +334,7 @@ def test_retry_is_global_and_bounded():
                 t.PROBE,
                 {},
                 t.BLIND,
-                lambda row: t.observed(row, "[1]"),
+                lambda row: t.observed(row, t.inputs(observation("1", "2"))),
             )
     assert timeouts == [180, 30, 180] and original.timeout == 180
     assert sum(bool(c.get("retry")) for c in calls) == 1

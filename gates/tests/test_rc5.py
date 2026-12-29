@@ -13,6 +13,7 @@ from test_refinement import check4, value
 def simulated(label="read", result="true", function="get_label"):
     return {
         "scope": "call",
+        "function": function,
         "arguments": [],
         "stub": [{"function": function, "returns": value(label, "text")}],
         "actual": value(result, "boolean"),
@@ -58,8 +59,8 @@ def test_typed_return_and_arguments_are_separate():
         decide([row], stub=[{"function": "get_label", "returns": value("1")}]).cause
         == "unbound_input"
     )
-    assert typed.inputs(dict(row, stub=[])) == "[]"
-    assert typed.inputs(dict(row, scope="static", stub=[])) == ""
+    assert typed.inputs(dict(row, stub=[])) != ""
+    assert typed.inputs(dict(row, scope="static", function="", stub=[])) == ""
 
 
 @pytest.mark.parametrize(
@@ -78,7 +79,7 @@ def test_reject_bad_scenario(stub):
     with pytest.raises(typed.Invalid):
         typed.inputs(dict(simulated(), stub=stub))
     with pytest.raises(typed.Invalid):
-        typed.inputs(dict(simulated(), scope="static"))
+        typed.inputs(dict(simulated(), scope="static", function=""))
 
 
 def bundle(home, version):
@@ -164,11 +165,11 @@ def test_correct_behavior_does_not_pass_as_a_defect():
 
 
 def test_static_result_cannot_substitute_for_no_arg_call():
-    static = dict(simulated(), scope="static", stub=[])
+    static = dict(simulated(), scope="static", function="", stub=[])
     assert decide([static], stub=[]).cause == "unbound_input"
     assert decide([dict(simulated(), stub=[])]).cause == "unbound_input"
     assert decide([dict(simulated(), stub=[])], stub=[]).decision == "confirmed"
-    assert decide([simulated(), static]).cause == "unbound_input"
+    assert decide([simulated(), static]).decision == "confirmed"
 
 
 def test_mac_diagnosis_and_cli_use_same_signed_executable(mac, monkeypatch):

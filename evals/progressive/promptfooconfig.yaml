@@ -60,3 +60,43 @@ tests:
   assert:
   - type: javascript
     value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: misto
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: outra_funcao
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: apenas_outra
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: incerta
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: callback
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'confirmed' && JSON.parse(output).cause === null
+- vars:
+    caso: callback_trocado
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: callback_texto
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "unbound_input"
+- vars:
+    caso: callback_conflito
+  assert:
+  - type: javascript
+    value: JSON.parse(output).decision === 'inconclusive' && JSON.parse(output).cause === "disagreement"

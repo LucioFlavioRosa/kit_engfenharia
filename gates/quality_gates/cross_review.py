@@ -389,7 +389,8 @@ def _collect(source: reviewers.ReviewInput, audit: dict, client: CLI,
                 continue
             entry["status"] = "incomplete"
             reviewer = Tracked(client, audit["calls"], "reviewer", reviewer_id=module.id)
-            answer = reviewer(module.prompt, source.payload(module.inputs), module.schema)
+            prompt = module.prompt + typed.REVIEW if reviewer.protocol == 4 else module.prompt
+            answer = reviewer(prompt, source.payload(module.inputs), module.schema)
             result = module.parse(answer, source, audit["reviewer"])
             entry.update(status="completed", check=result.check)
             if module is reviewers.GENERAL:

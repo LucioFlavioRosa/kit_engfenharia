@@ -47,3 +47,5 @@ A avaliação da candidata permanece congelada. Os pontos abaixo ficam para a pr
 ## Fechamento local
 
 As correções 28.8.4 e 28.10 passaram no Mac. A medição 27.10 foi concluída com 841 chamadas, sem novas chamadas no replay. A etapa 28.11 gerou os pacotes locais e continua aberta para homologação nativa no Windows e CI hospedado. A decisão 27.11 é manter a política atual. Os resultados de 25 casos não justificam mudar o padrão. Consulte as [tabelas por modo e as limitações da medição](resultado-rc5.md).
+
+Os três pontos de refinamento e a nova medição continuam no [roteiro da rc6](roadmap-rc6.md).
