@@ -32,3 +32,5 @@ Os 25 casos já serviram ao diagnóstico. São regressões conhecidas, inclusive
 As três alterações foram implementadas e as quatro execuções completas foram reproduzidas sem novas chamadas. No automático, as confirmações passaram de 95 para 114 em 116 oportunidades, com 28 de 28 confirmações críticas. Os 28 controles permaneceram limpos. A decisão é manter o padrão atual. O [relatório da rc6](resultado-rc6.md) separa os efeitos da pontuação, as omissões, as chamadas e os tempos.
 
 Antes de mudar o gabarito, revisar a atribuição e o retorno imediato de `multi-04`. O placar oficial preserva as duas omissões e os seis relatos excedentes do automático. Registrar também a ambiguidade residual de `multi-01` e avaliar separadamente as duas combinações de organização e permissão em `multi-07`. Validar eventuais ajustes primeiro em exemplos inéditos e publicar o resultado anterior ao lado da nova pontuação. Windows e CI hospedado continuam pendentes.
+
+A homologação no Windows encontrou problemas na distribuição e nos testes de caminhos. A continuação está no [roadmap da rc7](roadmap-rc7.md).

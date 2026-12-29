@@ -17,6 +17,20 @@ SOURCE = Path(__file__).resolve().parents[1]
 WIN = os.name == "nt"
 
 
+def check_python():
+    """Verifique a versão do pacote antes de criar o ambiente ou alterar arquivos."""
+    marker = SOURCE / "python-version.txt"
+    if not marker.is_file():
+        return  # instalação diretamente dos fontes
+    version = marker.read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"3\.[1-9][0-9]", version) or int(version[2:]) < 11:
+        raise ValueError("Versão de Python do pacote inválida.")
+    if version != f"{sys.version_info.major}.{sys.version_info.minor}":
+        raise ValueError(
+            f"Este pacote exige Python {version}. Use o instalador correspondente."
+        )
+
+
 def root():
     p = Path(os.environ.get("KIT_HOME", Path.home() / ".kit-engenharia")).expanduser()
     if p.is_symlink() or not p.is_absolute() or p == Path.home() or p == Path(p.anchor):
@@ -158,7 +172,7 @@ def files_for(directory, prefix=None):
             + private
             + '"\r\n"%KIT_HOME%\\versions\\'
             + directory.name
-            + '\\Scripts\\python.exe" -I -m kit_local.cli %*\r\nexit /b %errorlevel%\r\n'
+            + '\\Scripts\\python.exe" -I -X utf8 -m kit_local.cli %*\r\nexit /b %errorlevel%\r\n'
         )
     else:
         body = "#!/bin/sh\nexec " + shlex.quote(python) + ' -I -m kit_local.cli "$@"\n'
@@ -200,6 +214,7 @@ def manage(action, apply, wheels, *, prefix=None):
                 "O prefixo deve indicar uma pasta absoluta exclusiva do usuário."
             )
         prefix = prefix.resolve()
+    check_python()
     base = prefix / ".kit-engenharia" if prefix else root()
     if base.is_symlink():
         raise ValueError("Selecione uma pasta exclusiva sem atalhos.")

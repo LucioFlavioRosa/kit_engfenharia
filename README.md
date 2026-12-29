@@ -4,10 +4,9 @@
 para fixar esta versão. Projetos que usam `v0` ou `v1` permanecem nas respectivas
 linhas. A migração é explícita e os gates continuam sem chamadas de IA.
 
-A [candidata local 2.1.0rc6](docs/roadmap-rc6.md) separa a evidência de cada função,
-representa funções passadas como argumentos e distingue causas de consequências na pontuação.
-O uso diário continua no protocolo 3. Confira os [resultados das duas rodadas](docs/resultado-rc6.md),
-o [roteiro Windows](docs/validacao-rc6.md)
+A [candidata local 2.1.0rc7](docs/roadmap-rc7.md) corrige a saída JSON no Windows,
+a comparação de origens Git e a validação em perfis com acentos. O protocolo 3 permanece padrão.
+Veja o [roteiro para o Windows](docs/validacao-rc7.md), as [duas rodadas reais da rc6](docs/resultado-rc6.md)
 e o [histórico das etapas 26 a 29](docs/roadmap-v2-1.md). Para projetos em migração, veja o
 [roteiro de validação com Claude Code e Codex](docs/validacao-claude.md).
 

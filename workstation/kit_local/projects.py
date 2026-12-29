@@ -91,9 +91,11 @@ def destinations(env):
 def same_origin(remote, expected):
     if PureWindowsPath(expected).drive:
         return PureWindowsPath(remote) == PureWindowsPath(expected)
-    if Path(expected).is_absolute():
-        return remote == expected
-    return remote.removesuffix(".git") == expected.removesuffix(".git")
+    # Apenas remotos aceitos pelo cadastro admitem o sufixo opcional.
+    # Em caminhos locais ".git" faz parte do nome, inclusive em outro SO.
+    if REMOTE.fullmatch(expected) and REMOTE.fullmatch(remote):
+        return remote.removesuffix(".git") == expected.removesuffix(".git")
+    return remote == expected
 
 
 def verify(path, expected):

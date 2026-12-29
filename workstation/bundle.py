@@ -33,6 +33,10 @@ def main():
             check=True,
         )
         with ZipFile(args.output, "x", compression=ZIP_DEFLATED) as bundle:
+            bundle.writestr(
+                "python-version.txt",
+                f"{sys.version_info.major}.{sys.version_info.minor}\n",
+            )
             for source in (
                 "install.ps1",
                 "install.sh",

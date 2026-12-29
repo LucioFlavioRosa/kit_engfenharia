@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import platform
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -13,26 +14,39 @@ from zipfile import ZipFile
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("bundle", type=Path)
+    parser.add_argument(
+        "--powershell",
+        action="store_true",
+        help="exercitar install.ps1 também fora do Windows",
+    )
     args = parser.parse_args()
+    windows = os.name == "nt"
+    powershell = windows or args.powershell
+    pwsh = shutil.which("pwsh") if powershell else None
+    if powershell and not pwsh:
+        parser.error(
+            "PowerShell 7 (pwsh) não encontrado. Inclua a pasta do pwsh no PATH "
+            "desta sessão e repita o ensaio. Uma cópia portátil é suficiente."
+        )
     print(platform.system(), platform.machine(), platform.python_version())
     with tempfile.TemporaryDirectory(prefix="kit-piloto-") as tmp:
         root = Path(tmp).resolve()
         target = root / "Área de teste"
-        windows = os.name == "nt"
         with ZipFile(args.bundle) as archive:
             if archive.testzip():
                 raise ValueError("Arquivo de distribuição corrompido")
             archive.extractall(root)
         command = (
             [
-                "pwsh",
+                pwsh,
                 "-NoProfile",
+                "-NonInteractive",
                 "-File",
                 str(root / "install.ps1"),
                 "-Prefix",
                 str(target),
             ]
-            if windows
+            if powershell
             else ["sh", str(root / "install.sh"), "--prefix", str(target)]
         )
 
@@ -42,7 +56,7 @@ def main():
             )
             assert proc.returncode == expected
 
-        call("-DryRun" if windows else "--dry-run")
+        call("-DryRun" if powershell else "--dry-run")
         assert not target.exists()
         call()
         state = target / ".kit-engenharia"
@@ -69,7 +83,7 @@ def main():
         assert (state / "current").read_bytes() == version
         customized = target / ".claude/skills/kit-ambiente/SKILL.md"
         customized.write_text("local", encoding="utf-8")
-        call("-Action" if windows else "--action", "uninstall")
+        call("-Action" if powershell else "--action", "uninstall")
         assert not exe.exists() and customized.read_text(encoding="utf-8") == "local"
 
 

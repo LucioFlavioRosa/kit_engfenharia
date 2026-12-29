@@ -761,7 +761,16 @@ def perform(args):
 
 def present(args, result):
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        # O protocolo de saída é UTF-8, mesmo em um pipe do Windows com ANSI.
+        # Streams de texto em memória (sem buffer binário) recebem Unicode.
+        text = json.dumps(result, ensure_ascii=False, indent=2)
+        stream = getattr(sys.stdout, "buffer", None)
+        if stream is None:
+            print(text)
+        else:
+            sys.stdout.flush()
+            stream.write((text + "\n").encode("utf-8"))
+            stream.flush()
         return
     title = result["state"].upper() + " · " + result.get("client", "kit")
     print(title)

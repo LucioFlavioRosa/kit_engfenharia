@@ -1,6 +1,6 @@
 # Ambientes de consultoria
 
-**Piloto local para avaliação.** A candidata `quality-gates 2.1.0rc6` funciona de forma independente. O pacote experimental `kit-consultoria 0.1.0.dev5` acrescenta o comando `kit` e usa a candidata. A versão estável publicada continua em 2.0.0. Consulte a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
+**Piloto local para avaliação.** A candidata `quality-gates 2.1.0rc7` funciona de forma independente. O pacote experimental `kit-consultoria 0.1.0.dev6` acrescenta o comando `kit` e usa a candidata. A versão estável publicada continua em 2.0.0. Consulte a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
 
 No macOS, o diagnóstico e a revisão procuram primeiro o comando `claude` no PATH. Se estiver ausente, o kit procura o CLI no diretório versionado do aplicativo Claude, começando pela versão mais recente. Para essa descoberta automática exige o binário executável, sem desvios por links simbólicos e com assinatura válida da Anthropic. Sem confirmação da assinatura, o kit ignora o candidato. Nenhum alias ou configuração de shell é criado. O login no app e a sessão do CLI podem ser diferentes. Confirme ambos os revisores com `quality-gates doctor --auth --json` em um projeto configurado para revisão cruzada.
 
@@ -23,16 +23,18 @@ sh install.sh --dry-run
 sh install.sh
 ```
 
-No Windows, use PowerShell.
+No Windows, abra o PowerShell 7 ou superior (`pwsh`). O instalador detecta o Windows PowerShell 5.1 antes de alterar a máquina. Uma cópia portátil aprovada funciona sem instalação global. Se usar essa opção, inclua a pasta do `pwsh` no PATH apenas desta sessão para que os subprocessos também o encontrem.
 
 ```powershell
 .\install.ps1 -DryRun
 .\install.ps1
 ```
 
+O perfil padrão e o prefixo explícito aceitam espaços e acentos. Para um destino personalizado com acentos no Windows, use `-Prefix` em vez de apontar `KIT_HOME` para uma pasta arbitrária. O lançador resolve a pasta a partir da sua própria localização. A saída de `kit ... --json` em um pipe usa UTF-8 mesmo quando o terminal usa outra página de código. Veja o [ensaio de compatibilidade da rc7](validacao-rc7.md).
+
 Para uma instalação de avaliação em diretório separado, acrescente `--prefix "/pasta/absoluta"` ou `-Prefix "C:\Pasta de teste"` em todas as chamadas. Sem prefixo, o instalador cria versões isoladas em `~/.kit-engenharia`, o lançador em `~/.local/bin` e a mesma skill em `~/.agents/skills` e `~/.claude/skills`. Ele preserva skills personalizadas e recusa sobrescrever outro comando `kit`. O lançador fica em `.local/bin/kit` ou `.local\bin\kit.cmd` sob o destino. Se a pasta estiver fora do PATH, use o caminho completo. Reinicie o agente para atualizar a descoberta de skills.
 
-É necessário Python 3.11 ou superior com `venv`, compatível com as rodas do ZIP. Na ausência de Python, `sh install.sh --dependencies` tenta um gerenciador disponível e `.\install.ps1 -Dependencies` usa WinGet. Confira a política do cliente antes de autorizar. O kit não eleva privilégios, aceita licenças ou modifica o perfil do terminal automaticamente. O ZIP criado com Python 3.12 deve ser usado com Python 3.12. Sem gerenciador ou permissão, a preparação para e pode ser repetida.
+É necessário Python 3.11 ou superior com `venv`, compatível com as rodas do ZIP. Na ausência de Python, `sh install.sh --dependencies` tenta um gerenciador disponível e `.\install.ps1 -Dependencies` usa WinGet. Confira a política do cliente antes de autorizar. O kit não eleva privilégios, aceita licenças ou modifica o perfil do terminal automaticamente. O arquivo `python-version.txt` do ZIP offline indica a versão de Python necessária. Os instaladores procuram essa versão e orientam a seleção de um pacote compatível caso não a encontrem. Sem gerenciador ou permissão, a preparação para e pode ser repetida.
 
 ```sh
 kit doctor
@@ -98,7 +100,7 @@ Parta do [exemplo sintético de quatro serviços](../examples/consultoria/kit.to
 
 ```toml
 [kit]
-version = "2.1.0rc6"
+version = "2.1.0rc7"
 mode = "docker"
 language = "python"
 source = "app"
@@ -123,7 +125,7 @@ base = "origin/main"
 A imagem de referência contém as dependências de gates para o exemplo Python. Acrescente as dependências específicas do seu projeto durante o build aprovado. Em uma pasta de build vazia, coloque apenas o wheel verificado da candidata e o [Dockerfile](../workstation/containers/Dockerfile).
 
 ```sh
-docker build -t kit-gates:2.1.0rc6 .
+docker build -t kit-gates:2.1.0rc7 .
 kit gates --client loja --project api --apply --trust --output local.json
 kit compare --input local.json --against ci.json --json
 ```

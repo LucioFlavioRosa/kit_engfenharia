@@ -15,9 +15,9 @@ def bootstrap():
 
 def test_install_updates_and_removal(monkeypatch, tmp_path):
     b = bootstrap()
-    user = tmp_path / "Pessoa Local"
-    root = user / ".kit"
-    monkeypatch.setenv("KIT_HOME", str(root))
+    user = tmp_path / "Lúcio Pessoa Local"
+    root = user / ".kit-engenharia"
+    monkeypatch.delenv("KIT_HOME", raising=False)
     monkeypatch.setattr(b.Path, "home", lambda: user)
     custom = user / ".claude/skills/kit-ambiente/SKILL.md"
     custom.parent.mkdir(parents=True)
@@ -66,7 +66,7 @@ def test_damaged_bundle(monkeypatch, tmp_path):
 
 def test_restore_exact_skill_version(monkeypatch, tmp_path):
     b = bootstrap()
-    user = tmp_path / "Pessoa"
+    user = tmp_path / "Área de teste"
     monkeypatch.setattr(b, "SOURCE", tmp_path)
     skill = tmp_path / "workstation/kit_local/SKILL.md"
     skill.parent.mkdir(parents=True)
