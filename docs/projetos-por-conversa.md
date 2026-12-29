@@ -24,6 +24,8 @@ A integração instalada em [SKILL.md](../workstation/kit_local/SKILL.md) coorde
 
 ## Operação da equipe
 
+Veja o [roadmap e os critérios de homologação da dev11](roadmap-dev11.md) para o ensaio de seleção do Python e recuperação automática.
+
 **Distribuição.** Para cada ambiente aprovado, `workstation/bundle.py` produz o pacote específico. Em seguida `workstation/bundle_agents.py` recebe o arquivo de saída e um par `--package PLATAFORMA ZIP` por combinação de plataforma e Python. Os identificadores são `windows-x64` e `darwin-arm64`, com Python 3.11 ou 3.12 de 64 bits. A montagem compara os guias e os componentes, valida os inventários e evita duplicar arquivos idênticos. Distribua o SHA-256 por canal confiável. O ZIP contém as dependências Python do kit. O interpretador, o Git, o Docker, imagens e dependências dos projetos podem exigir instalação ou rede.
 
 **Homologação.** Use `workstation/homologate.py` da mesma revisão com o ZIP, uma pasta nova de resultados e as opções `--docker --index` quando disponíveis. Registre a plataforma, a versão, o hash e a fase final de `resumo.json`. Mantenha o log bruto na estação. No ensaio de três links, o Git clona origens sintéticas locais e o Docker executa três serviços. O teste verifica o caminho da interface até a API e da API ao otimizador, a retomada e a parada. Não há envio de código de clientes nem chamadas de IA. Para avaliar a experiência de conversa, valide separadamente os dois aplicativos reais e as permissões da estação.

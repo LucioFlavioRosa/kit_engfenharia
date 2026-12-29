@@ -54,6 +54,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PATH = (Join-Path $tools "node_modules/.bin") + ";" + $env:PATH
           python -I workstation/tests/ci_journey.py --index
+      - name: Testar o lançador py com versões ausentes e processos travados
+        if: runner.os == 'Linux'
+        run: python workstation/tests/ci_runtime.py
       - name: Executar os ensaios de Docker no Linux
         if: runner.os == 'Linux'
         run: sh workstation/tests/ci_container.sh
+
+  universal-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        id: older
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-python@v7
+        id: newer
+        with:
+          python-version: "3.12"
+      - name: Instalar o mesmo ZIP universal com Python 3.11 e 3.12
+        shell: pwsh
+        env:
+          PY311: ${{ steps.older.outputs.python-path }}
+          PY312: ${{ steps.newer.outputs.python-path }}
+        run: python workstation/tests/ci_universal.py "$env:PY311" "$env:PY312"

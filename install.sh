@@ -14,24 +14,47 @@ preferred=3.12
 if [ "$required" != any ]; then preferred=$required; fi
 assist=0
 if [ "${1:-}" = "--dependencies" ]; then assist=1; shift; fi
+# Limite apenas a descoberta. O tempo de instalação é controlado separadamente.
+probe() {
+    "$1" -I -X utf8 "$base/workstation/bootstrap.py" --check-runtime "$2" </dev/null >/dev/null 2>&1 &
+    candidate=$!
+    (
+        trap 'test -z "${timer:-}" || kill "$timer" 2>/dev/null || :; exit 0' TERM
+        sleep 5 &
+        timer=$!
+        wait "$timer" || exit 0
+        kill -KILL "$candidate" 2>/dev/null || :
+    ) &
+    watchdog=$!
+    code=0
+    wait "$candidate" 2>/dev/null || code=$?
+    kill "$watchdog" 2>/dev/null || :
+    wait "$watchdog" 2>/dev/null || :
+    case "$code" in
+        0) return 0 ;;
+        11) printf '%s\n' 'KIT_PACKAGE_INVALID Confira a integridade do pacote aprovado.' >&2; exit 2 ;;
+        137) timed_out=1; printf '%s\n' 'KIT_RUNTIME_TIMEOUT O Python não respondeu em 5 s. Verificando alternativas locais.' >&2 ;;
+    esac
+    return 1
+}
 find_python() {
-    for python in "python$preferred" python3 python3.13 python3.11; do
-        if command -v "$python" >/dev/null 2>&1 && "$python" -I -c 'import sys,venv; v=sys.version_info; sys.exit(not (v >= (3,11) and sys.argv[1] in ("any", f"{v.major}.{v.minor}")))' "$required" >/dev/null 2>&1; then
-            if [ -f "$base/plataformas.json" ] && ! "$python" -I "$base/workstation/bootstrap.py" --check-runtime; then
-                continue
-            fi
-            exec "$python" -I "$base/workstation/bootstrap.py" "$@"
+    timed_out=0
+    for python in "python$preferred" python3 python3.11 python3.13; do
+        if command -v "$python" >/dev/null 2>&1 && probe "$python" "$required"; then
+            exec "$python" -I -X utf8 "$base/workstation/bootstrap.py" "$@"
         fi
     done
+    if [ "$timed_out" = 1 ]; then exit 2; fi
 }
 find_python "$@"
 for option in "$@"; do
-    if [ "$option" = "--dry-run" ]; then assist=0; fi
+    case "$option" in --dry-run|rollback|uninstall|--action=rollback|--action=uninstall) assist=0 ;; esac
 done
 if [ "$assist" -eq 1 ]; then
     if command -v uv >/dev/null 2>&1; then
         uv python install "$preferred"
-        exec "$(uv python find "$preferred")" -I "$base/workstation/bootstrap.py" "$@"
+        python=$(uv python find "$preferred")
+        if probe "$python" "$required"; then exec "$python" -I -X utf8 "$base/workstation/bootstrap.py" "$@"; fi
     elif command -v brew >/dev/null 2>&1; then
         brew install "python@$preferred"
         find_python "$@"
@@ -45,12 +68,12 @@ if [ "$assist" -eq 1 ]; then
     fi
 fi
 if [ -f "$base/plataformas.json" ]; then
-    printf '%s\n' 'Selecione Python 3.12 ou 3.11 de 64 bits com venv compatível com o pacote.' >&2
+    printf '%s\n' 'KIT_RUNTIME_MISSING Procure Python 3.12 ou 3.11 de 64 bits com venv ou solicite autorização para instalar.' >&2
     exit 2
 fi
 if [ "$required" != any ]; then
-    printf 'O pacote requer Python %s com venv no PATH. Selecione essa versão ou use um ZIP compatível.\n' "$required" >&2
+    printf 'KIT_RUNTIME_MISSING O pacote requer Python %s com venv. Confira a versão aprovada.\n' "$required" >&2
     exit 2
 fi
-printf '%s\n' 'É preciso Python 3.11+ com venv. Use --dependencies como primeiro argumento para autorizar a instalação pelo gerenciador disponível.' >&2
+printf '%s\n' 'KIT_RUNTIME_MISSING Procure um Python 3.11+ com venv ou solicite autorização para instalar.' >&2
 exit 2

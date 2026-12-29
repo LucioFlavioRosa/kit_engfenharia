@@ -7,6 +7,10 @@ description: Use quando a pessoa quiser trabalhar em um projeto, enviar links de
 
 Faça as operações na máquina pelo executor local autorizado. A pessoa informa o objetivo e os links. Não lhe entregue comandos, scripts, JSON, caminhos ou instruções de terminal como tarefas. Não peça uma ficha. Pergunte só por decisão que não possa inferir, acesso pessoal ou autorização realmente ausente. Agrupe as permissões compatíveis em uma pergunta simples, explicando o efeito. Não repita uma autorização que continua válida. Senhas, códigos e logins ficam na interface oficial, nunca no chat. Respeite o isolamento do aplicativo e não eleve privilégios.
 
+## Recuperar a instalação
+
+Siga o roteiro do pacote aprovado. Em `KIT_RUNTIME_TIMEOUT`, confira se houve recuperação automática antes de intervir. Se a prévia terminar com falha, use um interpretador autorizado já identificado, com entrada fechada e tempo limitado para a sondagem. Para `KIT_RUNTIME_MISSING`, procure as versões suportadas e peça autorização se realmente precisar instalar. Em `KIT_PACKAGE_INVALID`, preserve a instalação atual e interrompa o uso do pacote. Não repita tentativas indefinidamente nem peça ao analista que configure o PATH.
+
 ## Receber um ou mais links
 
 1. Use o lançador do usuário mesmo que não esteja no PATH (`~/.local/bin/kit` ou `~/.local/bin/kit.cmd`). Use argumentos separados e `--json`. Nunca interpole texto da pessoa num script. Se faltar o kit, use o pacote ou link de instalação autorizado. Prossiga na mesma conversa.

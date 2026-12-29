@@ -166,3 +166,41 @@ def test_homologation_accepts_matching_universal_archive(tmp_path, monkeypatch):
     monkeypatch.setattr(b.platform, "machine", lambda: "arm64")
     with pytest.raises(ValueError):
         extract(archive, tmp_path)
+
+
+def test_check_runtime_reports_wrong_version_or_broken_package(
+    tmp_path, monkeypatch, capsys
+):
+    b = bootstrap()
+    monkeypatch.setattr(b, "SOURCE", tmp_path)
+    monkeypatch.setattr(b.sys, "argv", ["bootstrap.py", "--check-runtime", "any"])
+    b.main()
+    assert capsys.readouterr().out.strip() == "kit-runtime-ok"
+    b.sys.argv[-1] = "3.99"
+    with pytest.raises(SystemExit) as wrong:
+        b.main()
+    assert wrong.value.code == 10
+    b.sys.argv[-1] = "any"
+    (tmp_path / "plataformas.json").write_text("{")
+    with pytest.raises(SystemExit) as invalid:
+        b.main()
+    assert invalid.value.code == 11
+    assert "KIT_PACKAGE_INVALID" in capsys.readouterr().err
+    assert not (tmp_path / ".kit-engenharia").exists()
+
+
+def test_post_install_checks_do_not_wait_for_input(tmp_path, monkeypatch):
+    b = bootstrap()
+    python = b.interpreter(tmp_path)
+    python.parent.mkdir()
+    python.touch()
+    calls = []
+
+    def check(argv, **kwargs):
+        assert kwargs["stdin"] == b.subprocess.DEVNULL
+        assert 0 < kwargs["timeout"] <= 60
+        calls.append(argv)
+        return b.subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(b.subprocess, "run", check)
+    assert b.validate(tmp_path) and len(calls) == 3

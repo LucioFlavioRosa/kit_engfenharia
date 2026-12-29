@@ -18,6 +18,10 @@ SOURCE = Path(__file__).resolve().parents[1]
 WIN = os.name == "nt"
 
 
+class IncompatibleRuntime(ValueError):
+    """Tente o próximo interpretador. O conteúdo do pacote não mudou."""
+
+
 def check_python():
     """Verifique a versão do pacote antes de criar o ambiente ou alterar arquivos."""
     matrix = SOURCE / "plataformas.json"
@@ -27,8 +31,10 @@ def check_python():
         arch = platform.machine().lower()
         arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(arch, arch)
         key = f"{system}-{arch}-{sys.version_info.major}.{sys.version_info.minor}"
+        if not isinstance(data, dict) or not isinstance(data.get("targets"), list):
+            raise ValueError("Matriz de plataformas inválida.")
         if key not in data["targets"] or sys.maxsize <= 2**32:
-            raise ValueError(
+            raise IncompatibleRuntime(
                 "Selecione um Python 64 bits compatível com plataformas.json."
             )
         if not (SOURCE / "wheels").is_dir() or data["skill_sha256"] != hash_bytes(
@@ -44,7 +50,7 @@ def check_python():
     if not re.fullmatch(r"3\.[1-9][0-9]", version) or int(version[2:]) < 11:
         raise ValueError("Versão de Python do pacote inválida.")
     if version != f"{sys.version_info.major}.{sys.version_info.minor}":
-        raise ValueError(
+        raise IncompatibleRuntime(
             f"Este pacote exige Python {version}. Use o instalador correspondente."
         )
 
@@ -139,7 +145,7 @@ def build(directory, wheels):
         )
     else:
         cmd.extend([str(SOURCE / "gates"), str(SOURCE / "workstation")])
-    subprocess.run(cmd, check=True, timeout=1200)
+    subprocess.run(cmd, check=True, timeout=1200, stdin=subprocess.DEVNULL)
 
 
 def validate(directory):
@@ -148,7 +154,11 @@ def validate(directory):
         return False
     return all(
         subprocess.run(
-            [python, "-I", "-m", *args], capture_output=True, check=False, timeout=60
+            [python, "-I", "-m", *args],
+            capture_output=True,
+            check=False,
+            timeout=60,
+            stdin=subprocess.DEVNULL,
         ).returncode
         == 0
         for args in (
@@ -345,17 +355,23 @@ def main():
         "--action", choices=("install", "rollback", "uninstall"), default="install"
     )
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--check-runtime", action="store_true")
+    parser.add_argument("--check-runtime", nargs="?", const="any", metavar="VERSÃO")
     parser.add_argument("--wheelhouse", type=Path)
     parser.add_argument(
         "--prefix", type=Path, help="pasta absoluta para instalação isolada"
     )
     args = parser.parse_args()
-    if args.check_runtime:
+    if args.check_runtime is not None:
+        current = f"{sys.version_info.major}.{sys.version_info.minor}"
+        if sys.version_info < (3, 11) or args.check_runtime not in ("any", current):
+            parser.exit(10)
         try:
             check_python()
+        except IncompatibleRuntime:
+            parser.exit(10)
         except (ValueError, KeyError, OSError, TypeError):
-            parser.exit(2)
+            parser.exit(11, "KIT_PACKAGE_INVALID Verifique a distribuição aprovada.\n")
+        print("kit-runtime-ok")
         return
     try:
         wheels = args.wheelhouse or (
@@ -369,16 +385,21 @@ def main():
         )
         if not args.dry_run and args.action == "install":
             print(
-                "Confirme com kit doctor. Se necessário adicione ao PATH do usuário:",
+                "Lançador disponível para o assistente:",
                 launcher(args.prefix).parent,
             )
+    except subprocess.TimeoutExpired:
+        parser.exit(
+            2,
+            "KIT_INSTALL_TIMEOUT A instalação excedeu o tempo. Confira a rede e o estado local antes de repetir.\n",
+        )
     except (ValueError, OSError, subprocess.SubprocessError) as e:
         parser.exit(
             2,
             (
                 str(e)
                 if isinstance(e, ValueError)
-                else "Instalação interrompida. Confira o Python, a origem e as permissões e repita o comando."
+                else "KIT_INSTALL_FAILED Confira o Python, a origem e as permissões antes de retomar."
             )
             + "\n",
         )

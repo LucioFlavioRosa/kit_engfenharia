@@ -179,7 +179,16 @@ def main():
     archive = args.bundle.resolve() if args.bundle else folder / "kit.zip"
     if not args.bundle:
         run("workstation/bundle.py", archive)
-    run("workstation/tests/ci_bundle.py", archive)
+    bundle_report = folder / "installer.json"
+    try:
+        run("workstation/tests/ci_bundle.py", archive, "--report", bundle_report)
+    except subprocess.CalledProcessError:
+        summary["bundle"] = "failed"
+        if bundle_report.is_file():
+            summary["installer"] = json.loads(bundle_report.read_bytes())
+        checkpoint("bundle")
+        raise
+    summary["installer"] = json.loads(bundle_report.read_bytes())
     summary["bundle"] = "passed"
     checkpoint("complete")
     print(json.dumps(summary, indent=2))
