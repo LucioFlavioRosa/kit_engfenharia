@@ -26,4 +26,4 @@ O [guia de primeiro uso](../COMECE-AQUI.md) atende o analista. O laboratório us
 
 Em cada rodada completa conferir o hash, a fase final, a instalação, o índice, a regressão sintética, a preservação dos dados e a comunicação entre três serviços por duas ligações. O plano de 25 casos em duas rodadas não executa modelos. A verificação de uma integração em disco não comprova a descoberta automática em uma sessão nova do aplicativo.
 
-As evidências da estação Windows devem identificar a dev11. O resultado da dev10 serve de referência para reproduzir F1. Registrar resultados e pendências no [PR 65](https://github.com/LucioFlavioRosa/kit_engfenharia/pull/65) antes de decidir sobre a publicação.
+A [homologação de campo da dev11](resultado-dev11.md) passou nas duas versões do Python na estação Windows de origem. Consulte os [resultados e limites verificados](evidencias/dev11-windows.json) antes de preparar o piloto. A aprovação não inicia a janela de 30 dias.
