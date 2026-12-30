@@ -25,9 +25,11 @@ PAIRS = {
     "fulano:segredo",
     "usuario:exemplo",
     "user:password",
+    "ana:segredo",
+    "usuario:senha",
 }
 HOST = re.compile(
-    r"(?:host|wiki|wiki\.exemplo|(?:[A-Za-z0-9-]+\.)*(?:example|exemplo)\.(?:invalid|test)|(?:[A-Za-z0-9-]+\.)+example|example\.(?:org|net|com))"
+    r"(?:host|wiki|(?:[A-Za-z0-9-]+\.)*(?:example|exemplo)\.(?:invalid|test)|(?:[A-Za-z0-9-]+\.)+(?:example|exemplo)|example\.(?:org|net|com))"
     r"(?=$|[/\s'\"<>)}\x60\],])"
 )
 
@@ -60,6 +62,9 @@ def illustrative(path, text, match):
         return True
     line = text.lstrip()
     if line.startswith(("#", "//", "/*")):
+        return True
+    # Linha interna de um comentário de bloco, com o exemplo entre crases.
+    if p.suffix != ".py" and line.startswith("* ") and "\x60" in text[: match.start()]:
         return True
     # Exemplo no início de docstring Python (inclusive o validador de URLs).
     return (

@@ -29,6 +29,10 @@ def put(root, path, body):
         ("tests/b.py", "https://" + "user:senha@wiki"),
         ("src/link.spec.ts", "it('https://" + "user:pass@exemplo.invalid')"),
         ("manual.md", "https://" + "usuario:exemplo@exemplo.invalid"),
+        ("src/__tests__/a.test.tsx", "x('https://" + "ana:segredo@wiki.exemplo/')"),
+        ("src/links.test.ts", "'https://" + "ana:segredo@servicos.exemplo/a'"),
+        ("src/b.test.ts", "'https://" + "usuario:senha@servicos.exemplo.invalid/'"),
+        ("src/links.ts", "/**\n * Recusa `https://" + "user:pass@host`.\n */"),
     ],
 )
 def test_documented_example_keeps_preflight_open(env, path, example):
@@ -46,6 +50,9 @@ def test_documented_example_keeps_preflight_open(env, path, example):
         "https://" + "user:not-example@host",
         "https://" + "u:p@host.externo",
         "https://" + "user:pass@host.evil",
+        "https://" + "ana:segredo@servicos.exemplo.com",
+        "https://" + "ana:segredo@servicos.exemplo:8443",
+        "https://" + "ana:outro-valor@servicos.exemplo",
         "ghp_" + "private" * 4,
         "-----BEGIN " + "PRIVATE KEY-----",
         "AKIA" + "Z" * 16,
@@ -63,6 +70,25 @@ def test_unknown_or_mixed_alert_is_not_suppressed(env, value):
 def test_app_literal_not_accepted(env):
     root = Path(env["root"]) / "api"
     put(root, "app/api.py", 'url="https://' + 'user:pass@host"')
+    with pytest.raises(Blocked):
+        projects.check_credentials(root)
+
+
+@pytest.mark.parametrize(
+    "path,line",
+    [
+        # Sem crase, com outro par, fora de JS/TS ou continuação de multiplicação.
+        ("src/links.ts", " * https://" + "user:pass@host"),
+        ("src/links.ts", " * `https://" + "user:not-example@host`"),
+        ("src/links.ts", " * `https://" + "user:pass@host.real.invalid`"),
+        ("app/links.py", " * `https://" + "user:pass@host`"),
+        ("src/links.ts", " *`https://" + "user:pass@host`"),
+        ("src/links.ts", "const a = 2 * `https://" + "user:pass@host`"),
+    ],
+)
+def test_block_comment_exception_stays_narrow(env, path, line):
+    root = Path(env["root"]) / "api"
+    put(root, path, line)
     with pytest.raises(Blocked):
         projects.check_credentials(root)
 

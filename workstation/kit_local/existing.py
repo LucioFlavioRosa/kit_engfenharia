@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+import yaml
+
 from .core import Blocked
 from .platform_check import docker, engine
 from .runtime import inspect_service
@@ -15,30 +17,99 @@ PROJECT = "com.docker.compose.project"
 WORK = PROJECT + ".working_dir"
 FILES = PROJECT + ".config_files"
 SERVICE = "com.docker.compose.service"
+# Única pasta aceita fora dos clones, na raiz do cadastro.
+LOCAL = "ambiente-local"
+BUILD = {"context", "dockerfile", "target", "args"}
 
 
-def matches(folder, roots):
+def local_folder(env, roots):
+    """Pasta reservada ao Compose que integra os clones, ou None se não houver."""
+    folder = Path(env["root"]) / LOCAL
+    if (
+        folder in roots.values()
+        or folder.is_symlink()
+        or not folder.is_dir()
+        or (folder / ".git").exists()
+    ):
+        return None
+    return folder
+
+
+def matches(folder, roots, local=None):
     if not folder or not Path(folder).is_absolute():
         return False
-    return Path(folder) in roots.values()
+    return Path(folder) in roots.values() or (
+        local is not None and Path(folder) == local
+    )
 
 
-def candidates(roots):
+def cloned(path, roots):
+    target = path.resolve()
+    return any(target.is_relative_to(root.resolve()) for root in roots.values())
+
+
+def local_services(files, roots):
+    """Serviços do Compose da pasta reservada. Todo build deve sair de um clone."""
+    refused = Blocked(
+        f"O Compose em {LOCAL} deve construir apenas os clones cadastrados, sem include, extends ou variáveis no build."
+    )
+    names = set()
+    built = False
+    for path in files:
+        if path.stat().st_size > 512000:
+            raise refused
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (yaml.YAMLError, UnicodeError) as exc:
+            raise refused from exc
+        services = data.get("services") if isinstance(data, dict) else None
+        if not isinstance(services, dict) or "include" in data:
+            raise refused
+        for key, spec in services.items():
+            if not isinstance(spec, dict) or "extends" in spec:
+                raise refused
+            names.add(key)
+            if "build" not in spec:
+                continue
+            build = spec["build"]
+            if isinstance(build, str):
+                build = {"context": build}
+            if not isinstance(build, dict) or build.keys() - BUILD:
+                raise refused
+            context = build.get("context")
+            dockerfile = build.get("dockerfile", "Dockerfile")
+            if (
+                not isinstance(context, str)
+                or not isinstance(dockerfile, str)
+                or "$" in context + dockerfile
+                or "://" in context
+            ):
+                raise refused
+            origin = path.parent / context
+            if not cloned(origin, roots) or not cloned(origin / dockerfile, roots):
+                raise refused
+            built = True
+    if not built:
+        raise refused
+    return names
+
+
+def candidates(roots, local=None):
     fmt = '{{.Label "' + PROJECT + '"}}|{{.Label "' + WORK + '"}}'
     rows = docker(["ps", "-a", "--filter", "label=" + PROJECT, "--format", fmt]).stdout
     found = set()
     for line in rows.splitlines():
         project, sep, folder = line.partition("|")
-        if sep and matches(folder, roots):
+        if sep and matches(folder, roots, local):
             found.add(identifier(project))
     return sorted(found)
 
 
-def checked_service(info, project, roots):
+def checked_service(info, project, roots, local=None):
     labels = info["Config"]["Labels"]
     directory = labels.get(WORK, "")
     if (
-        not matches(directory, roots)
+        not matches(directory, roots, local)
         or labels.get(PROJECT) != project
         or labels.get("com.docker.compose.oneoff", "false").lower() != "false"
     ):
@@ -46,6 +117,7 @@ def checked_service(info, project, roots):
             "Pilha de origem ambígua. Confira a pasta de cada serviço do Compose."
         )
     base = Path(directory)
+    files = []
     for file in labels.get(FILES, "").split(","):
         path = base / file
         if (
@@ -55,7 +127,14 @@ def checked_service(info, project, roots):
             or not path.is_file()
             or path.suffix.lower() not in {".yaml", ".yml"}
         ):
-            raise Blocked("O Compose precisa estar na raiz de um clone cadastrado.")
+            raise Blocked(
+                f"O Compose precisa estar na raiz de um clone cadastrado ou em {LOCAL}."
+            )
+        files.append(path)
+    if base not in roots.values() and labels.get(SERVICE) not in local_services(
+        files, roots
+    ):
+        raise Blocked("O serviço ativo não consta no Compose do cadastro.")
     host = info["HostConfig"]
     if (
         host.get("Privileged")
@@ -83,9 +162,9 @@ def checked_service(info, project, roots):
     return key, {**state, "id": info["Id"], "image": info["Config"]["Image"]}
 
 
-def discover(roots, selected=None):
+def discover(roots, selected=None, local=None):
     engine()
-    options = candidates(roots)
+    options = candidates(roots, local)
     if not selected and len(options) == 1:
         selected = options[0]
     if not selected or selected not in options:
@@ -114,7 +193,7 @@ def discover(roots, selected=None):
         raise Blocked("A pilha mudou durante a inspeção.")
     for cid, line in zip(ids, rows):
         raw = json.loads(line)
-        key, state = checked_service(raw, selected, roots)
+        key, state = checked_service(raw, selected, roots, local)
         if key in services or cid != state["id"]:
             raise Blocked("Serviços ambíguos. Confira nomes e réplicas na pilha local.")
         services[key] = state

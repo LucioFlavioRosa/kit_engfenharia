@@ -24,7 +24,7 @@ A integração instalada em [SKILL.md](../workstation/kit_local/SKILL.md) coorde
 
 ## Validação integrada da RC2
 
-Ao encontrar um Compose existente, o assistente verifica a origem e inclui a pilha na preparação com `prepare --existing`. Se a pilha pertence ao projeto, o kit preserva os contêineres e volumes e não assume a parada. O agente extrai o plano dos contratos reais, confere as portas internas e executa as sondagens autorizadas. A [integração da RC2](../workstation/kit_local/SKILL.md) contém os detalhes e um exemplo completo.
+O Compose pode ficar na raiz de um clone ou na pasta `ambiente-local` da raiz do cadastro, que integra os clones sem alterá-los. Nessa pasta, o kit só aceita builds dos clones cadastrados. Ao encontrar um Compose existente, o assistente verifica a origem e inclui a pilha na preparação com `prepare --existing`. Se a pilha pertence ao projeto, o kit preserva os contêineres e volumes e não assume a parada. O agente extrai o plano dos contratos reais, confere as portas internas e executa as sondagens autorizadas. A [integração da RC2](../workstation/kit_local/SKILL.md) contém os detalhes e um exemplo completo.
 
 O relatório distingue serviços, disponibilidade da aplicação, testes obrigatórios, gates, consultas, navegador e dados. Em pilha externa é preciso confirmar uma rota positiva, a saúde dos serviços, as verificações solicitadas e os gates com testes por clone. Teste negativo esperado, login simulado e tabela vazia têm significado próprio. Nenhum deles comprova a integração positiva, o login real ou uma base nova. Consulte o [roadmap](roadmap-rc2.md) e os [resultados](resultado-rc2.md).
 

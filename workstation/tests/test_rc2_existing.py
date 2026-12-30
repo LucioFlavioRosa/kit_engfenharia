@@ -57,9 +57,97 @@ def test_refuses_unsafe_or_unrelated_containers(tmp_path, bad):
         existing.checked_service(row, "loja", {"api": root})
 
 
+def local_stack(tmp_path, body=None):
+    """Compose em `ambiente-local`, ao lado dos clones, com build de um deles."""
+    clone = tmp_path / "api"
+    clone.mkdir()
+    folder = tmp_path / existing.LOCAL
+    folder.mkdir()
+    row = example(folder)
+    file = folder / "compose.yaml"
+    file.write_text(
+        body or "services:\n  web:\n    build: ../api\n  db:\n    image: postgres:17\n"
+    )
+    return row, {"api": clone}, folder
+
+
+def test_accepts_registered_local_folder(tmp_path):
+    row, roots, folder = local_stack(tmp_path)
+    assert existing.local_folder({"root": str(tmp_path)}, roots) == folder
+    key, service = existing.checked_service(row, "loja", roots, folder)
+    assert key == "web" and service["ports"] == {"80": "8181"}
+    # Sem a pasta do cadastro, o mesmo contêiner continua recusado.
+    with pytest.raises(Blocked):
+        existing.checked_service(row, "loja", roots)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "services:\n  web:\n    image: app:demo\n",
+        "services:\n  web:\n    build: ../outro\n",
+        "services:\n  web:\n    build: ..\n",
+        "services:\n  web:\n    build: https://git.example.invalid/app.git\n",
+        "services:\n  web:\n    build: ${ORIGEM}\n",
+        "services:\n  web:\n    build: {context: ../api, dockerfile: ../outro/Dockerfile}\n",
+        "services:\n  web:\n    build: {context: ../api, additional_contexts: {x: ../outro}}\n",
+        "services:\n  web:\n    build: {dockerfile_inline: FROM scratch}\n",
+        "services:\n  web:\n    build: ../api\n  x:\n    build: ../outro\n",
+        "services:\n  web:\n    build: ../api\n    extends: {file: ../outro/a.yml, service: a}\n",
+        "include: [../outro/a.yml]\nservices:\n  web:\n    build: ../api\n",
+        "services:\n  outro:\n    build: ../api\n",
+        "services: []\n",
+        "services: {web: [\n",
+    ],
+)
+def test_local_folder_requires_builds_from_registered_clones(tmp_path, body):
+    row, roots, folder = local_stack(tmp_path, body)
+    (tmp_path / "outro").mkdir()
+    with pytest.raises(Blocked):
+        existing.checked_service(row, "loja", roots, folder)
+
+
+@pytest.mark.parametrize("bad", ["port", "host", "privileged", "socket", "file"])
+def test_local_folder_keeps_isolation_rules(tmp_path, bad):
+    row, roots, folder = local_stack(tmp_path)
+    if bad == "port":
+        row["NetworkSettings"]["Ports"]["80/tcp"][0]["HostIp"] = "0.0.0.0"
+    elif bad == "host":
+        row["HostConfig"]["NetworkMode"] = "host"
+    elif bad == "privileged":
+        row["HostConfig"]["Privileged"] = True
+    elif bad == "socket":
+        row["Mounts"] = [{"Source": "/var/run/docker.sock"}]
+    elif bad == "file":
+        row["Config"]["Labels"][existing.FILES] = str(tmp_path / "compose.yaml")
+    with pytest.raises(Blocked):
+        existing.checked_service(row, "loja", roots, folder)
+
+
+def test_only_the_reserved_folder_is_considered(tmp_path):
+    env = {"root": str(tmp_path)}
+    assert existing.local_folder(env, {}) is None
+    (tmp_path / "outra-pasta").mkdir()
+    assert existing.local_folder(env, {}) is None
+    folder = tmp_path / existing.LOCAL
+    folder.mkdir()
+    assert existing.local_folder(env, {"api": folder}) is None
+    (folder / ".git").mkdir()
+    assert existing.local_folder(env, {}) is None
+
+
+def test_candidates_include_the_local_folder(tmp_path, monkeypatch):
+    _, roots, folder = local_stack(tmp_path)
+    rows = f"loja|{folder}\nalheia|{tmp_path / 'outro'}\n"
+    monkeypatch.setattr(existing, "docker", lambda *a: SimpleNamespace(stdout=rows))
+    assert existing.candidates(roots) == []
+    assert existing.candidates(roots, folder) == ["loja"]
+    assert preparation.active_stacks(roots, local=folder) == ["loja"]
+
+
 def test_ambiguous_stack_no_selection(monkeypatch):
     monkeypatch.setattr(existing, "engine", lambda: None)
-    monkeypatch.setattr(existing, "candidates", lambda roots: ["loja", "outra"])
+    monkeypatch.setattr(existing, "candidates", lambda *a: ["loja", "outra"])
     with pytest.raises(Blocked):
         existing.discover({})
     with pytest.raises(Blocked):
@@ -69,7 +157,7 @@ def test_ambiguous_stack_no_selection(monkeypatch):
 def test_detect_inspect_and_summary(env, monkeypatch, capsys, tmp_path):
     root = Path(env["root"]) / "api"
     key, service = existing.checked_service(example(root), "loja", {"api": root})
-    monkeypatch.setattr(preparation, "candidates", lambda roots: ["loja"])
+    monkeypatch.setattr(preparation, "candidates", lambda *a: ["loja"])
     monkeypatch.setattr(preparation, "discover", lambda *a: ("loja", {key: service}))
     monkeypatch.setattr(
         cli.runtime, "execute", lambda *a, **k: pytest.fail("não alterar pilha")
@@ -191,7 +279,7 @@ def test_disabled_optional_gates_are_visible_but_skipping_is_not_accepted(
 def test_apply_cannot_assume_empty_docker(tmp_path, monkeypatch):
     (tmp_path / "compose.yml").touch()
 
-    def offline(roots):
+    def offline(*a):
         raise Blocked("indisponível")
 
     monkeypatch.setattr(preparation, "candidates", offline)

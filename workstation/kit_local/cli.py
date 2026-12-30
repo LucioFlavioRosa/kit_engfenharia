@@ -722,7 +722,11 @@ def operate(args, env):
         if args.existing:
             return preparation.existing(args, env, roots, plan, diagnostic)
         if env["mode"] == "docker":
-            external = preparation.active_stacks(roots, applying=args.apply)
+            external = preparation.active_stacks(
+                roots,
+                applying=args.apply,
+                local=preparation.local_folder(env, roots),
+            )
             if external:
                 for root in roots.values():
                     manager.compatible(root, env, "prepare")

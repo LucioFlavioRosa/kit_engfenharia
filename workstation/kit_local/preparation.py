@@ -6,16 +6,17 @@ from quality_gates import VERSION
 
 from . import maintenance, probes, validation
 from .core import Blocked, load
-from .existing import candidates, discover
+from .existing import candidates, discover, local_folder
 from .platform_check import docker
 
 
-def active_stacks(roots, *, applying=False):
+def active_stacks(roots, *, applying=False, local=None):
     # Até uma pilha parada pode conter volumes que precisam ser preservados.
-    if not any(any(p.glob("*compose*.y*ml")) for p in roots.values()):
+    folders = [*roots.values(), *([local] if local else [])]
+    if not any(any(p.glob("*compose*.y*ml")) for p in folders):
         return []
     try:
-        return candidates(roots)
+        return candidates(roots, local)
     except Blocked:
         if applying:
             raise
@@ -256,7 +257,9 @@ def existing(args, env, roots, plan, diagnostic):
         )
     for root in roots.values():
         maintenance.compatible(root, env, "prepare")
-    selected, services = discover(roots, plan.get("compose_project"))
+    selected, services = discover(
+        roots, plan.get("compose_project"), local_folder(env, roots)
+    )
     public = {
         k: {n: row[n] for n in ("state", "ports", "addresses")}
         for k, row in services.items()
