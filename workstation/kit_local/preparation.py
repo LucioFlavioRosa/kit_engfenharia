@@ -12,8 +12,11 @@ from .platform_check import docker
 
 def active_stacks(roots, *, applying=False, local=None):
     # Até uma pilha parada pode conter volumes que precisam ser preservados.
-    folders = [*roots.values(), *([local] if local else [])]
-    if not any(any(p.glob("*compose*.y*ml")) for p in folders):
+    if local is None and not any(
+        f.suffix.lower() in {".yml", ".yaml"}
+        for root in roots.values()
+        for f in root.iterdir()
+    ):
         return []
     try:
         return candidates(roots, local)
@@ -271,6 +274,8 @@ def existing(args, env, roots, plan, diagnostic):
         "ownership": "external",
         "checks": preview(plan, roots),
     }
+    if any(s.get("drift") for s in services.values()):
+        return changed(result, plan if args.apply else {}, roots, services)
     if not args.apply:
         result["message"] = (
             "Pilha identificada. Confira os serviços e o plano. Nenhum teste executado."
@@ -288,7 +293,42 @@ def existing(args, env, roots, plan, diagnostic):
         warnings=info["warnings"],
         projects=info.get("projects", {}),
     )
-    return summarize(result, plan, roots, services, existing=True)
+    result = summarize(result, plan, roots, services, existing=True)
+    if result["ready"]:
+        # Os testes podem demorar. Não confirmar uma pilha que mudou durante o ensaio.
+        _, now = discover(roots, selected, local_folder(env, roots))
+        if services != now:
+            return changed(result, {}, roots, now)
+    return result
+
+
+def changed(result, plan, roots, services):
+    mismatches = {k: s["drift"] for k, s in services.items() if s.get("drift")}
+    labels = {
+        "ports": "portas",
+        "image": "imagem",
+        "command": "comando",
+        "entrypoint": "entrada",
+        "newer_file": "arquivo atualizado",
+        "unconfirmed": "origem não confirmada",
+    }
+    detail = ", ".join(
+        f"{k} ({labels.get(v, 'configuração')})" for k, v in mismatches.items()
+    )
+    result.update(issues=["compose_drift"], reason="compose_drift", drift=mismatches)
+    # Somente GETs do plano autorizado. Não executar código, gates ou consultas ao banco.
+    summarize(
+        result, {"endpoints": plan.get("endpoints", [])}, roots, services, existing=True
+    )
+    result.pop("ok", None)
+    result["message"] = (
+        "Aplicação acessível. " if result["readiness"]["application_available"] else ""
+    ) + (
+        "A pilha difere do Compose atual"
+        + (" em " + detail if detail else " ou mudou durante a validação")
+        + ". Confira os serviços antes de recriar a pilha. Contêineres e volumes preservados."
+    )
+    return result
 
 
 def incomplete(existing):

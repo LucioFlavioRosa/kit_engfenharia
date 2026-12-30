@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import PurePosixPath
 
-from .core import Blocked
+from .core import Blocked, contained
 
 PATTERNS = {
     "private_key": r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----",
@@ -34,7 +34,61 @@ HOST = re.compile(
 )
 
 
-def illustrative(path, text, match):
+JS = {".js", ".jsx", ".mjs", ".ts", ".tsx", ".mts"}
+
+
+def source_lines(root, git, path, location):
+    # Cada ocorrência deve ser explicada pela mesma revisão que o git grep leu.
+    try:
+        if location == "index":
+            result = git(root, "cat-file", "blob", ":" + path, check=False)
+            if result.returncode:
+                return []
+            source = result.stdout
+        else:
+            source = contained(root, path).read_text(encoding="utf-8")
+        return source.split("\n")
+    except (OSError, UnicodeError, Blocked):
+        return []
+
+
+def in_comment(lines, number, text, start):
+    """Aceitar apenas um bloco fechado. Marcadores em strings e após // não abrem blocos."""
+    if number > len(lines) or lines[number - 1] != text:
+        return False
+    state = ""
+    for i, line in enumerate(lines[:number], 1):
+        limit = start if i == number else len(line)
+        j = 0
+        while j < limit:
+            if state == "/*":
+                end = line.find("*/", j, limit)
+                if end < 0:
+                    break
+                j = end + 2
+                state = ""
+            elif state:
+                if line[j] == "\\":
+                    j += 2
+                    continue
+                if line[j] == state:
+                    state = ""
+                j += 1
+            elif line.startswith("//", j):
+                break
+            elif line.startswith("/*", j):
+                state = "/*"
+                j += 2
+            else:
+                if line[j] in ("'", '"', "\x60"):
+                    state = line[j]
+                j += 1
+    return state == "/*" and (
+        "*/" in text[start:] or any("*/" in line for line in lines[number:])
+    )
+
+
+def illustrative(path, text, match, block=None):
     authority = match.group().split("://", 1)[1][:-1]
     if authority not in PAIRS or not HOST.match(text, match.end()):
         return False
@@ -61,11 +115,21 @@ def illustrative(path, text, match):
     ):
         return True
     line = text.lstrip()
-    if line.startswith(("#", "//", "/*")):
+    if line.startswith(("#", "//")):
         return True
-    # Linha interna de um comentário de bloco, com o exemplo entre crases.
-    if p.suffix != ".py" and line.startswith("* ") and "\x60" in text[: match.start()]:
-        return True
+    if line.startswith("/*"):
+        return "*/" not in text[: match.start()] and (
+            p.suffix not in JS or (block is not None and block(match.start()))
+        )
+    if p.suffix in JS and line.startswith("* "):
+        left = text[: match.start()]
+        return (
+            left.endswith("\x60")
+            and left.count("\x60") % 2 == 1
+            and re.match(r"[^\s\x60]*\x60", text[match.end() :]) is not None
+            and block is not None
+            and block(match.start())
+        )
     # Exemplo no início de docstring Python (inclusive o validador de URLs).
     return (
         p.suffix == ".py"
@@ -121,6 +185,7 @@ def scan(root, git):
             raise Blocked(
                 "Não foi possível conferir os arquivos rastreados. Confira o Git local."
             )
+        cache = {}
         for row in result.stdout.split("\n"):
             if not row:
                 continue
@@ -130,11 +195,24 @@ def scan(root, git):
                     "Resultado de verificação incompleto. Confira o Git local."
                 )
             path, number, content = fields
+
+            def block(
+                start,
+                path=path,
+                content=content,
+                number=int(number),
+                cache=cache,
+                location=location,
+            ):
+                if path not in cache:
+                    cache[path] = source_lines(root, git, path, location)
+                return in_comment(cache[path], number, content, start)
+
             matches = False
             for kind, pattern in CHECKS.items():
                 for match in pattern.finditer(content):
                     matches = True
-                    if kind == "url" and illustrative(path, content, match):
+                    if kind == "url" and illustrative(path, content, match, block):
                         examples.add((path, int(number), match.start()))
                     elif len(findings) < 20:
                         findings.append(

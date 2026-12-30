@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from . import compose_check
 from .core import Blocked
 from .platform_check import docker, engine
 from .runtime import inspect_service
@@ -48,10 +49,68 @@ def cloned(path, roots):
     return any(target.is_relative_to(root.resolve()) for root in roots.values())
 
 
-def local_services(files, roots):
-    """Serviços do Compose da pasta reservada. Todo build deve sair de um clone."""
+def literal_args(value):
+    if isinstance(value, dict):
+        pairs = value.items()
+    elif isinstance(value, list):
+        # Sem '=' o Compose procura o valor no ambiente.
+        if any(not isinstance(arg, str) or "=" not in arg for arg in value):
+            return False
+        pairs = (arg.split("=", 1) for arg in value)
+    else:
+        return False
+    return all(
+        isinstance(key, str)
+        and key
+        and "$" not in key
+        and isinstance(item, (str, int, float))
+        and "$" not in str(item)
+        for key, item in pairs
+    )
+
+
+def build_files(build, directory, roots, service):
     refused = Blocked(
-        f"O Compose em {LOCAL} deve construir apenas os clones cadastrados, sem include, extends ou variáveis no build."
+        f"Confira o build de {service}. Use arquivos dos clones cadastrados e somente valores literais, sem variáveis."
+    )
+    if isinstance(build, str):
+        build = {"context": build}
+    if (
+        not isinstance(build, dict)
+        or build.keys() - BUILD
+        or not literal_args(build.get("args", {}))
+    ):
+        raise refused
+    context = build.get("context", ".")
+    dockerfile = build.get("dockerfile", "Dockerfile")
+    if any(
+        not isinstance(v, str)
+        or not v.strip()
+        or "$" in v
+        or "://" in v
+        or v.startswith(("~", "//", "\\\\"))
+        for v in (context, dockerfile, build.get("target", "default"))
+    ):
+        raise refused
+    origin = directory / context
+    file = origin / dockerfile
+    try:
+        if (
+            not cloned(origin, roots)
+            or not cloned(file, roots)
+            or not origin.is_dir()
+            or not file.is_file()
+        ):
+            raise refused
+    except (OSError, RuntimeError):
+        raise refused from None
+    return origin, file
+
+
+def local_services(files, roots, *, require_build=True):
+    """Validar também os arquivos adicionais antes de invocar o Compose local."""
+    refused = Blocked(
+        "Confira os arquivos locais do Compose. Use serviços explícitos sem include ou extends."
     )
     names = set()
     built = False
@@ -60,37 +119,22 @@ def local_services(files, roots):
             raise refused
         try:
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (yaml.YAMLError, UnicodeError) as exc:
-            raise refused from exc
+        except (yaml.YAMLError, UnicodeError, RecursionError):
+            raise refused from None
         services = data.get("services") if isinstance(data, dict) else None
         if not isinstance(services, dict) or "include" in data:
             raise refused
         for key, spec in services.items():
             if not isinstance(spec, dict) or "extends" in spec:
                 raise refused
-            names.add(key)
-            if "build" not in spec:
-                continue
-            build = spec["build"]
-            if isinstance(build, str):
-                build = {"context": build}
-            if not isinstance(build, dict) or build.keys() - BUILD:
-                raise refused
-            context = build.get("context")
-            dockerfile = build.get("dockerfile", "Dockerfile")
-            if (
-                not isinstance(context, str)
-                or not isinstance(dockerfile, str)
-                or "$" in context + dockerfile
-                or "://" in context
-            ):
-                raise refused
-            origin = path.parent / context
-            if not cloned(origin, roots) or not cloned(origin / dockerfile, roots):
-                raise refused
-            built = True
-    if not built:
-        raise refused
+            names.add(identifier(key))
+            if "build" in spec:
+                build_files(spec["build"], path.parent, roots, key)
+                built = True
+    if require_build and not built:
+        raise Blocked(
+            f"O Compose em {LOCAL} precisa de um build dos clones cadastrados."
+        )
     return names
 
 
@@ -105,7 +149,7 @@ def candidates(roots, local=None):
     return sorted(found)
 
 
-def checked_service(info, project, roots, local=None):
+def checked_service(info, project, roots, local=None, *, manifest=None):
     labels = info["Config"]["Labels"]
     directory = labels.get(WORK, "")
     if (
@@ -131,7 +175,12 @@ def checked_service(info, project, roots, local=None):
                 f"O Compose precisa estar na raiz de um clone cadastrado ou em {LOCAL}."
             )
         files.append(path)
-    if base not in roots.values() and labels.get(SERVICE) not in local_services(
+    if manifest is not None:
+        if manifest and files != manifest:
+            raise Blocked("Os serviços não compartilham os mesmos arquivos do Compose.")
+        if not manifest:
+            manifest.extend(files)
+    elif base not in roots.values() and labels.get(SERVICE) not in local_services(
         files, roots
     ):
         raise Blocked("O serviço ativo não consta no Compose do cadastro.")
@@ -182,19 +231,46 @@ def discover(roots, selected=None, local=None):
         raise Blocked("Não foi possível conferir os contêineres do projeto.")
     # Consultar somente as propriedades de saúde, portas e identidade necessárias.
     fmt = (
-        '{"Id":{{json .Id}},"Config":{"Labels":{{json .Config.Labels}},"Image":{{json .Config.Image}}},'
+        '{"Id":{{json .Id}},"Created":{{json .Created}},"Config":{"Cmd":{{json .Config.Cmd}},"Entrypoint":{{json .Config.Entrypoint}},"Labels":{{json .Config.Labels}},"Image":{{json .Config.Image}}},'
         + '"State":{"Status":{{json .State.Status}},"Running":{{json .State.Running}},"Health":{"Status":"{{if (index .State "Health")}}{{.State.Health.Status}}{{else}}running{{end}}"}},"HostConfig":{'
         + '"Privileged":{{json .HostConfig.Privileged}},"NetworkMode":{{json .HostConfig.NetworkMode}},"PidMode":{{json .HostConfig.PidMode}}},'
         + '"Mounts":{{json .Mounts}},"NetworkSettings":{"Ports":{{json .NetworkSettings.Ports}}}}'
     )
     rows = docker(["container", "inspect", "--format", fmt, *ids]).stdout.splitlines()
     services = {}
+    infos = {}
+    files = []
     if len(rows) != len(ids):
         raise Blocked("A pilha mudou durante a inspeção.")
     for cid, line in zip(ids, rows):
         raw = json.loads(line)
-        key, state = checked_service(raw, selected, roots, local)
+        key, state = checked_service(raw, selected, roots, local, manifest=files)
         if key in services or cid != state["id"]:
             raise Blocked("Serviços ambíguos. Confira nomes e réplicas na pilha local.")
         services[key] = state
+        infos[key] = raw
+    directory = files[0].parent
+    local_services(files, roots, require_build=directory == local)
+    specs = compose_check.normalized(selected, files)
+    if set(specs) != set(services):
+        raise Blocked(
+            "Os serviços ativos diferem do Compose atual. Confira os serviços e perfis do projeto."
+        )
+    inputs = list(files)
+    env_file = directory / ".env"
+    if env_file.is_file():
+        inputs.append(env_file)
+    built = False
+    for key, state in services.items():
+        spec = specs[key]
+        watched = list(inputs)
+        if "build" in spec:
+            _, dockerfile = build_files(spec["build"], directory, roots, key)
+            watched.append(dockerfile)
+            built = True
+        mismatch = compose_check.divergence(spec, infos[key], state, watched)
+        if mismatch:
+            state["drift"] = mismatch
+    if directory == local and not built:
+        raise Blocked("A pilha ativa não contém um build dos clones cadastrados.")
     return selected, services

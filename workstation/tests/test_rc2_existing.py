@@ -61,6 +61,7 @@ def local_stack(tmp_path, body=None):
     """Compose em `ambiente-local`, ao lado dos clones, com build de um deles."""
     clone = tmp_path / "api"
     clone.mkdir()
+    (clone / "Dockerfile").write_text("FROM scratch\n")
     folder = tmp_path / existing.LOCAL
     folder.mkdir()
     row = example(folder)

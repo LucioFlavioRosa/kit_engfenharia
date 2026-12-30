@@ -70,7 +70,14 @@ def journey(base):
     (source / "kit.toml").write_text(
         '[kit]\nlanguage="python"\nsource="app"\nforbid="app.domain:app.ui"\n'
     )
-    (source / "compose.yaml").write_text(COMPOSE)
+    integrated = os.getenv("KIT_INTEGRATED_COMPOSE") == "1"
+    if integrated:
+        (source / "Dockerfile").write_text(
+            "FROM python:3.12-slim\nCOPY server.py /tmp/server.py\n"
+        )
+        (source / ".dockerignore").write_text("*\n!server.py\n!Dockerfile\n")
+    else:
+        (source / "compose.yaml").write_text(COMPOSE)
     (source / "server.py").write_text(SERVER)
     (source / ".gitignore").write_text("/node_modules/\n/test-results/\n")
 
@@ -93,6 +100,16 @@ def journey(base):
     )
     env = projects.select("demo")
     root = projects.verified(env)["app"]
+    local = root.parent / "ambiente-local" if integrated else None
+    file = root / "compose.yaml"
+    if local:
+        local.mkdir()
+        file = local / "pilha.yaml"
+        file.write_text(
+            COMPOSE.replace("image: python:3.12-slim", "build: ../app").replace(
+                '    volumes: ["./server.py:/tmp/server.py:ro"]', ""
+            )
+        )
     maintenance.configure(env, "app", apply=True)
     commit(root, "Configured")
     projects.git(
@@ -145,20 +162,20 @@ def journey(base):
                 "-p",
                 name,
                 "--project-directory",
-                str(root),
+                str(file.parent),
                 "-f",
-                str(root / "compose.yaml"),
+                str(file),
                 *args,
             ],
             timeout=120,
         )
 
-    def kit(*args):
+    def kit(*args, expected=0):
         stream = StringIO()
         with redirect_stdout(stream):
             code = cli.dispatch(["prepare", "--client", "demo", "--json", *args])
         value = json.loads(stream.getvalue())
-        if code:
+        if code != expected:
             raise RuntimeError(
                 value.get("message"), value.get("issues"), value.get("readiness")
             )
@@ -167,7 +184,10 @@ def journey(base):
     try:
         compose("up", "-d")
         for _ in range(40):
-            if existing.discover({"app": root})[1]["db"]["state"] == "healthy":
+            if (
+                existing.discover({"app": root}, local=local)[1]["db"]["state"]
+                == "healthy"
+            ):
                 break
             time.sleep(1)
         before = compose("ps", "-q").stdout.split()
@@ -199,20 +219,42 @@ def journey(base):
         if modules:
             assert verified["browser"]["status"] == "passed"
         query("insert into public.items values (1)")
-        state = existing.discover({"app": root})[1]
+        state = existing.discover({"app": root}, local=local)[1]
         assert preparation.probes.database(cfg["database"], state) == {
             "status": "populated",
             "offer_seed": False,
         }
+        content = file.read_text()
+        try:
+            file.write_text(content.replace("::8000", "::8001"))
+            drift = kit(*args, "--apply", "--trust", expected=2)
+            assert (
+                drift["drift"]["web"] == "ports" and not drift["readiness"]["verified"]
+            )
+            assert drift["readiness"]["application_available"]
+            if integrated:
+                file.write_text(content.replace("../app", "../app/ausente"))
+                assert not kit(*args, "--apply", "--trust", expected=2)["readiness"][
+                    "verified"
+                ]
+            file.write_text(content)
+            assert not kit(*args, expected=2)["readiness"]["verified"]
+            print(
+                "Configuração alterada bloqueada. Contêineres preservados.", flush=True
+            )
+        finally:
+            file.write_text(content)
         assert sorted(compose("ps", "-q").stdout.split()) == sorted(before)
         return verified
     finally:
         # Exclusivamente os recursos com o nome aleatório gerados pelo próprio ensaio.
-        compose("down", "-v", "--timeout", "4")
+        compose(
+            "down", "-v", "--timeout", "4", *(["--rmi", "local"] if integrated else [])
+        )
 
 
 if __name__ == "__main__":
     if os.getenv("KIT_DOCKER_TESTS") != "1" or not os.getenv("KIT_TEST_IMAGE"):
         raise SystemExit("Confirme Docker e uma imagem de gates de teste.")
-    with tempfile.TemporaryDirectory(prefix="kit-rc2-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="kit-rc3-") as tmp:
         print(json.dumps(journey(Path(tmp).resolve())))
