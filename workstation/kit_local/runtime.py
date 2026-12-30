@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import tempfile
 import time
 from contextlib import contextmanager
@@ -325,7 +326,33 @@ def start(config, invoke, keys, timeout):
     return result
 
 
+def service_tests(cmd, output):
+    # Tarefas de serviço não são gates. Recusar uma suíte reconhecida sem resumo ou com pulos.
+    text = sanitize(output)
+    vitest_summary = re.findall(r"(?m)^\s*Tests\s+(.+)$", text)
+    if vitest_summary:
+        text = vitest_summary[-1]
+    pytest_run = any(Path(part).stem in ("pytest", "py.test") for part in cmd)
+    vitest_run = any(Path(part).stem == "vitest" for part in cmd)
+    if not (
+        pytest_run
+        or vitest_run
+        or re.search(r"(?m)^.*\b\d+ (passed|skipped|failed)\b", text)
+    ):
+        return None
+    stats = {
+        key: sum(map(int, re.findall(r"\b(\d+) " + key + r"\b", text)))
+        for key in ("passed", "skipped", "failed", "deselected")
+    }
+    stats["complete"] = bool(
+        stats["passed"]
+        and not (stats["failed"] or stats["skipped"] or stats["deselected"])
+    )
+    return stats
+
+
 def task(config, invoke, key, action):
+    start = time.monotonic()
     cmd = stack.command(config.meta[key].get(action))
     if key in config.native:
         if action in {"migrate", "seed"}:
@@ -350,9 +377,16 @@ def task(config, invoke, key, action):
             ):
                 raise Blocked("Use somente a conexão local do banco.")
         proc = invoke("exec", "-T", key, *cmd, check=False, timeout=180)
+    counts = (
+        service_tests(cmd, proc.stdout + "\n" + proc.stderr)
+        if action in TESTS
+        else None
+    )
     return {
         "service": key,
-        "ok": proc.returncode == 0,
+        "seconds": round(time.monotonic() - start, 3),
+        "test_summary": counts,
+        "ok": proc.returncode == 0 and (counts is None or counts["complete"]),
         "code": proc.returncode,
         "coverage": [
             line.strip()[:100]

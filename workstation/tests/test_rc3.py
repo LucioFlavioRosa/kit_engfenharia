@@ -153,6 +153,7 @@ def test_config_changed_prevents_green_but_retains_availability(
             [
                 "prepare",
                 "--existing",
+                "--no-index",
                 "--input",
                 str(file),
                 "--apply",
@@ -268,6 +269,7 @@ def test_drift_while_tests_run(env, monkeypatch, capsys, tmp_path):
             [
                 "prepare",
                 "--existing",
+                "--no-index",
                 "--input",
                 str(file),
                 "--apply",

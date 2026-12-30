@@ -20,8 +20,8 @@ from quality_gates.common import SetupError
 from quality_gates.redaction import sanitize
 
 from . import experience as ex
+from . import indexing, pilot, platform_check, preparation, projects, runtime, stack
 from . import maintenance as manager
-from . import pilot, platform_check, preparation, projects, runtime, stack
 from . import validation as gate_run
 from .core import Blocked, contained, exclusive, home, load, run
 from .credentials import CredentialBlock
@@ -132,7 +132,13 @@ def parse(argv):
         action="store_true",
         help="consultar o inventário de PRs no provedor cadastrado",
     )
-    parser.add_argument("--index", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--index", action="store_true")
+    group.add_argument(
+        "--no-index",
+        action="store_true",
+        help="Dispensar índice opcional com autorização do cliente",
+    )
     parser.add_argument(
         "--provision",
         action="store_true",
@@ -264,9 +270,11 @@ def diagnostic(env, mode=None, auth=False):
         for alias, root in projects.verified(env).items():
             try:
                 report = (
-                    manager.diagnose(root, auth=info["authentication"])
+                    manager.diagnose(
+                        root, auth=info["authentication"], docker_mode=mode == "docker"
+                    )
                     if auth
-                    else manager.diagnose(root)
+                    else manager.diagnose(root, docker_mode=mode == "docker")
                 )
                 if not report["ready"]:
                     if "reason" in report:
@@ -317,7 +325,7 @@ def required_indexes(env):
 def configure(args, env, action):
     results = {}
     keys = choice(args, env)
-    indexed = required_indexes(env) if args.action == "prepare" else []
+    indexed = indexing.selected(args, env) if args.action == "prepare" else []
     if action == "uninstall" and args.apply and args.confirm != env["client"]:
         raise Blocked("Confirme a desinstalação local com --confirm CLIENTE.")
     # Validar todos os projetos antes da primeira gravação.
@@ -717,6 +725,8 @@ def operate(args, env):
             "A validação exige o ambiente inteiro. Use up para selecionar serviços."
         )
     if args.action == "prepare":
+        if args.apply:
+            indexing.progress("Conferindo projetos, políticas e plano")
         roots = projects.verified(env)
         plan = preparation.checks(args, roots, env["mode"])
         if args.existing:
@@ -745,9 +755,7 @@ def operate(args, env):
     if preview(args):
         result = planned.summary()
         if args.action == "prepare":
-            result["indexes"] = (
-                choice(args, env) if args.index else required_indexes(env)
-            )
+            result["indexes"] = indexing.selected(args, env)
             result["install"] = configure(args, env, "install")
             result["checks"] = preparation.preview(plan, roots)
         if validate:
@@ -760,7 +768,9 @@ def operate(args, env):
         planned.authorize(False)
         stack.plan(env, testing=True).authorize(False)
     if args.action == "prepare":
+        indexing.prepare(args, env, roots, tools_only=True)
         configs = configure(args, env, "install")
+        indexing.progress("Preparando serviços")
         if any(not c["verification"]["ready"] for c in configs.values()):
             error = next(
                 (
@@ -825,6 +835,7 @@ def operate(args, env):
                 result["message"] += " Confira os recursos opcionais."
     if args.action == "prepare":
         result["required"] = required
+        result["indexes"] = {key: "verified" for key in indexing.selected(args, env)}
         services = result.get("services", {})
         if "database" in plan:
             services = preparation.managed_database(planned, services, plan["database"])
@@ -866,11 +877,7 @@ def idle(env, minutes):
 
 def perform(args):
     if args.existing and (
-        args.action != "prepare"
-        or args.workspace
-        or args.root
-        or args.repos
-        or args.provision
+        args.action != "prepare" or args.workspace or args.root or args.repos
     ):
         raise Blocked(
             "Use --existing somente com prepare de um cadastro já verificado."
@@ -960,6 +967,8 @@ def perform(args):
         raise Blocked("Use --remote apenas com kit pilot sync.")
     if args.values and args.action not in ("use", "dependencies", "pilot", "metrics"):
         raise Blocked("Argumentos inesperados. Confira kit --help.")
+    if args.no_index and args.action != "prepare":
+        raise Blocked("A dispensa de índice só se aplica à preparação.")
     if args.provision:
         if args.action != "prepare":
             raise Blocked("Use --provision apenas com prepare.")
@@ -977,8 +986,11 @@ def perform(args):
         if args.mode and args.mode != mode:
             raise Blocked("Modo diferente do cadastro. Nenhuma troca automática.")
         index = args.index or (
-            not (args.root or args.repos) and bool(required_indexes(known))
+            not (args.root or args.repos) and bool(indexing.selected(args, known))
         )
+        if index and not (args.root or args.repos):
+            for root in projects.verified(known).values():
+                manager.compatible(root, known, "prepare")
         missing = platform_check.missing(mode, index=index)
         if missing:
             changes = platform_check.dependencies(missing, apply=args.apply)
@@ -1077,6 +1089,21 @@ def present(args, result):
         if isinstance(result.get(key), list) and result[key]:
             print("  " + ", ".join(result[key]))
     if args.level != "direct":
+        for key, summary in result.get("readiness", {}).get("gates", {}).items():
+            if isinstance(summary, dict):
+                print(f"  {key} · {summary.get('seconds', 0)} s")
+                counts = summary.get("counts")
+                if counts:
+                    print(
+                        "    Executados",
+                        counts.get("executed"),
+                        "· falhas",
+                        counts.get("failed"),
+                        "· pulados",
+                        counts.get("skipped"),
+                    )
+                if summary.get("report"):
+                    print("    Relatório local", summary["report"])
         for key, outcome in result.get("validations", {}).items():
             print(f"  {key} · " + ("aprovado" if outcome.get("ok") else "falhou"))
         if "context" in result and args.action == "start":
@@ -1139,6 +1166,7 @@ def present(args, result):
 
 def dispatch(argv):
     args = parse(argv)
+    os.environ["CODEGRAPH_TELEMETRY"] = "0"
     start = time.monotonic()
     readonly = (args.action == "pilot" and args.values not in (["add"], ["sync"])) or (
         args.action == "metrics" and not args.input and args.values in ([], ["draft"])

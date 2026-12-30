@@ -115,9 +115,13 @@ def test_browser_zero_is_not_success(tmp_path, monkeypatch):
     target = {"project": "front", "service": "web", "port": 80}
     services = {"web": {"ports": {"80": "8101"}, "state": "running"}}
     assert probes.browser_state(tmp_path) == "available"
-    for n, expected in [(0, "no_tests"), (1, "passed")]:
+    for n, skipped, expected in [
+        (0, 2, "no_tests"),
+        (1, 2, "skipped"),
+        (1, 0, "passed"),
+    ]:
 
-        def run(cmd, count=n, **opts):
+        def run(cmd, count=n, skipped=skipped, **opts):
             assert opts["env"]["PLAYWRIGHT_BASE_URL"] == "http://127.0.0.1:8101"
             assert not any("npx" in w for w in cmd)
             return SimpleNamespace(
@@ -127,7 +131,7 @@ def test_browser_zero_is_not_success(tmp_path, monkeypatch):
                         "stats": {
                             "expected": count,
                             "unexpected": 0,
-                            "skipped": 2,
+                            "skipped": skipped,
                             "flaky": 0,
                         }
                     }

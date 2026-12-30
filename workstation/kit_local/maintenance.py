@@ -77,6 +77,7 @@ def parse_policy(raw):
         "tools",
         "validation",
         "validate_on_start",
+        "index",
         "ci",
         "ref",
         "review",
@@ -98,6 +99,7 @@ def parse_policy(raw):
             key not in ("git", "npm", "npx", "node", "codegraph", "claude", "codex")
             for key in tools
         )
+        or type(settings.get("index", True)) is not bool
         or type(settings.get("validate_on_start", False)) is not bool
         or not isinstance(settings.get("library", False), bool)
         or not isinstance(settings.get("review", False), bool)
@@ -113,6 +115,7 @@ def parse_policy(raw):
                 "tools",
                 "validation",
                 "validate_on_start",
+                "index",
                 "library",
                 "hashes",
                 "review",
@@ -248,12 +251,34 @@ def configure(env, alias, *, action="init", apply=False, index=False, auth=False
                 raise Blocked(
                     "Use kit install --index para criar o índice e as regras de exclusão antes da sincronização."
                 )
-            synchronize(root)
-        summary["verification"] = diagnose(root, auth=True) if auth else diagnose(root)
+            if (
+                not (root / ".codegraph").is_dir()
+                or index_check(root, True)["status"] != "ok"
+            ):
+                synchronize(root)
+            if index_check(root, True)["status"] != "ok":
+                raise Blocked("Índice não verificado. Repita a preparação.")
+        summary["verification"] = diagnose(
+            root, auth=auth, docker_mode=env["mode"] == "docker"
+        )
         return summary
 
 
-def diagnose(root, *, auth=False):
+def container_runtime(report):
+    for check in report["checks"]:
+        if check["id"] == "node" and check["status"] == "error":
+            check.update(
+                status="warning",
+                message="Node local não será usado pelos gates Docker. Validar o runtime da imagem.",
+            )
+    status = report.setdefault("readiness", {})
+    status["gates"] = all(c["status"] != "error" for c in report["checks"])
+    report["ready"] = status["environment"] = status["gates"] and (
+        not status.get("review_required") or status.get("review", False)
+    )
+
+
+def diagnose(root, *, auth=False, docker_mode=False):
     with inside(root):
         settings = policy(root).get("kit", {})
         result = doctor.diagnose(
@@ -261,6 +286,8 @@ def diagnose(root, *, auth=False):
             settings.get("base", "origin/main"),
             **({"auth": auth} if auth else {}),
         )
+        if docker_mode:
+            container_runtime(result)
         drift = audit(root, settings)
         try:
             result["credential_check"] = check_credentials(root)

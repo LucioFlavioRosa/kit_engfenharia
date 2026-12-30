@@ -190,7 +190,7 @@ def test_prepare_cannot_claim_success_without_tests(env, monkeypatch):
 
     from kit_local import cli, stack
 
-    args = cli.parse(["prepare", "--apply", "--trust"])
+    args = cli.parse(["prepare", "--apply", "--trust", "--no-index"])
     monkeypatch.setattr(
         cli, "configure", lambda *a: {"api": {"verification": {"ready": True}}}
     )

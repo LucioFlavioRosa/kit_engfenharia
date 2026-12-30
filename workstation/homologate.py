@@ -196,7 +196,7 @@ def main():
                 "--only-binary=:all:",
                 "--find-links",
                 wheels,
-                "kit-consultoria==0.1.0rc3",
+                "kit-consultoria==0.1.0rc4",
                 "quality-gates==2.1.0",
             )
             save("compatibility")
@@ -228,7 +228,11 @@ def main():
 
                 docker("build", "-t", tag, context)
                 try:
-                    env.update(KIT_DOCKER_TESTS="1", KIT_TEST_IMAGE=tag)
+                    env.update(
+                        KIT_DOCKER_TESTS="1",
+                        KIT_TEST_IMAGE=tag,
+                        KIT_OFFLINE_TEST="0" if args.index else "1",
+                    )
                     xml = out / "docker.xml"
                     run(
                         "-m",

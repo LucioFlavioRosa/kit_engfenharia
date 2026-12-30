@@ -135,10 +135,13 @@ def example(kit, root):
         previous = service
     mapped = run("connect", *label, "--apply")
     assert mapped["next"] == "prepare" and len(mapped["reused"]) == 3
-    preview = run("prepare", *label)
+    flags = ["--no-index"] if os.getenv("KIT_OFFLINE_TEST") == "1" else []
+    preview = run("prepare", *label, *flags)
     assert len(preview["services"]) == 3
     try:
-        first = run("prepare", *label, "--apply", "--trust")
+        first = run("prepare", *label, "--apply", "--trust", *flags)
+        if not flags:
+            assert len(first["indexes"]) == 3
         assert first["ready"] and first["validations"]["test"]["ok"]
         second = run("start", *label, "--validate", "--apply")
         assert second["ready"] and second["validations"]["test"]["ok"]

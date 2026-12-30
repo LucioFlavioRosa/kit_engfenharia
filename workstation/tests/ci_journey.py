@@ -140,6 +140,7 @@ def journey(root, *, index=False):
         ready = call(
             "prepare",
             "--trust",
+            *([] if index else ["--no-index"]),
             "--apply",
         )
         if index:

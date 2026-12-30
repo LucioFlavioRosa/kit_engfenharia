@@ -8,7 +8,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
     apt-get update && apt-get install -y --no-install-recommends git && \
     apt-get clean
 COPY quality_gates-*.whl /tmp/
-RUN python -m pip install --disable-pip-version-check --no-cache-dir /tmp/quality_gates-*.whl && \
+RUN python -m pip install --disable-pip-version-check --no-cache-dir /tmp/quality_gates-*.whl pytest-xdist==3.8.0 && \
     python -m pip check && npx --yes -p jscpd@5.4.3 jscpd --version
 ENV npm_config_offline=true PYTHONDONTWRITEBYTECODE=1
 WORKDIR /work

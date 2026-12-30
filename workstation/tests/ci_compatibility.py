@@ -26,6 +26,7 @@ GATES = (
 )
 DOCKER = {
     "test_container_gates",
+    "test_disposable_integration",
     "test_real_two_clients_and_regression",
     "test_real_hybrid_generated_image_and_host_to_container",
 }

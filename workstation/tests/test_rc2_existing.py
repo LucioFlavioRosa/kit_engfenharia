@@ -184,7 +184,7 @@ def test_detect_inspect_and_summary(env, monkeypatch, capsys, tmp_path):
     route = {"service": "web", "port": 80, "path": "/"}
     plan = {"endpoints": [route]}
     req.write_text(json.dumps(plan))
-    args = ("--existing", "--input", str(req), "--apply", "--trust")
+    args = ("--existing", "--no-index", "--input", str(req), "--apply", "--trust")
     half = call(*args, code=2)["readiness"]
     assert half["application_available"] and not half["verified"]
     assert "gates" in half["pending"]
@@ -270,7 +270,16 @@ def test_disabled_optional_gates_are_visible_but_skipping_is_not_accepted(
             {"gate": "docstring", "status": state},
         ],
         "reproduce": ["--skip"] if skipped else [],
+        "tests": {
+            "complete": True,
+            "executed": 1,
+            "passed": 1,
+            "failed": 0,
+            "skipped": 0,
+            "skips": [],
+        },
     }
+    monkeypatch.setenv("KIT_HOME", str(tmp_path / "private"))
     monkeypatch.setattr(preparation.validation, "isolated", lambda *a: report)
     check = preparation.gates({"api": tmp_path}, "gates:test")["api"]
     assert check["status"] == outcome

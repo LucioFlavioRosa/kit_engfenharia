@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import threading
+import time
+from contextlib import contextmanager
+from uuid import uuid4
+
 from quality_gates import VERSION
 
-from . import maintenance, probes, validation
-from .core import Blocked, load
+from . import indexing, integration, maintenance, probes, validation
+from .core import Blocked, contained, home, load, write
 from .existing import candidates, discover, local_folder
 from .platform_check import docker
 
@@ -64,6 +69,8 @@ def checks(args, roots, mode):
     if "database" in plan and not args.existing and mode == "native":
         raise Blocked("A verificação do PostgreSQL requer um contêiner local.")
     if args.image:
+        if not integration.valid_image(args.image):
+            raise Blocked("Use uma imagem local com versão explícita.")
         if not plan.get("gates"):
             raise Blocked("Informe a imagem somente em um plano com gates.")
         plan["image"] = args.image
@@ -76,17 +83,38 @@ def preview(plan, roots):
         "playwright": {k: probes.browser_state(p) for k, p in roots.items()},
         "database": "database" in plan,
         "gates": plan.get("gates", False),
+        "projects": plan.get("projects", {}),
     }
 
 
-def gates(roots, image):
+def gates(roots, image, policies=None):
     out = {}
     for alias, root in roots.items():
         base = maintenance.policy(root).get("kit", {}).get("base", "origin/main")
+        options = (policies or {}).get(alias, {})
+        selected = options.get("image", image)
+        indexing.progress(f"Validando {alias} · preparando cópia e serviços de teste")
+        start = time.monotonic()
         try:
-            report = validation.isolated(root, base, image)
-        except (Blocked, OSError, ValueError):
-            out[alias] = {"status": "unavailable", "tests": "not_run"}
+            with heartbeat(alias):
+                report = (
+                    validation.isolated(root, base, selected, options)
+                    if options
+                    else validation.isolated(root, base, selected)
+                )
+        except (Blocked, OSError, ValueError) as exc:
+            message = (
+                str(exc)
+                if isinstance(exc, Blocked)
+                else "Relatório indisponível. Confira as dependências e a imagem."
+            )
+            out[alias] = {
+                "status": "unavailable",
+                "tests": "not_run",
+                "message": message,
+                "seconds": round(time.monotonic() - start, 2),
+            }
+            indexing.progress(f"{alias} · verificação indisponível")
             continue
         items = report.get("gates", [])
         if not isinstance(items, list) or any(
@@ -98,27 +126,100 @@ def gates(roots, image):
             out[alias] = {"status": "invalid_report", "tests": "not_run"}
             continue
         tests = next((r["status"] for r in items if r["gate"] == "testes"), None)
+        counts = report.get("tests")
+        complete = confirmed(counts, options)
         passed = (
-            bool(items)
-            and not report["exit_code"]
+            complete
+            and tests in ("OK", "PASSOU")
+            and report.get("exit_code") == 0
             and not report.get("error")
             and all(
                 r["status"] in ("PASSOU", "OK", "AVISO", "DESLIGADO") for r in items
             )
-            and any(r["status"] in ("PASSOU", "OK", "AVISO") for r in items)
             and "--skip" not in (report.get("reproduce") or [])
             and len({r["gate"] for r in items}) == len(items)
         )
-        out[alias] = {
+        check = {
             "status": "passed" if passed else "failed",
             "checks": {r["gate"]: r["status"] for r in items},
             "tests": "passed"
-            if tests in ("PASSOU", "OK")
+            if complete and tests in ("PASSOU", "OK")
             else "failed"
             if tests in ("ERRO", "FALHOU")
-            else "not_run",
+            else "incomplete",
+            "image": selected,
+            "counts": counts,
+            "seconds": round(time.monotonic() - start, 2),
+            "durations": {r["gate"]: r.get("seconds") for r in items},
         }
+        location = contained(home(), "reports", "validation", uuid4().hex + ".json")
+        write(
+            location,
+            {
+                "summary": check,
+                "head": report.get("head_sha"),
+                "base": report.get("base_sha"),
+                "image_id": report.get("image_id"),
+                "services": report.get("services", []),
+                "gates": [
+                    {
+                        key: r[key]
+                        for key in ("gate", "status", "seconds", "hint")
+                        if key in r
+                    }
+                    for r in items
+                ],
+            },
+        )
+        out[alias] = {**check, "report": str(location)}
+        indexing.progress(
+            f"{alias} · "
+            + ("aprovado" if passed else "verificação incompleta ou com falha")
+            + f" · {check['seconds']} s"
+        )
     return out
+
+
+def confirmed(counts, options):
+    if not isinstance(counts, dict) or counts.get("complete") is not True:
+        return False
+    fields = ("executed", "passed", "failed", "skipped")
+    if any(type(counts.get(k)) is not int or counts[k] < 0 for k in fields):
+        return False
+    skips = counts.get("skips")
+    return (
+        counts["executed"] == counts["passed"] >= options.get("min_tests", 1)
+        and not counts["failed"]
+        and not counts.get("missing_suites")
+        and not counts.get("reason")
+        and isinstance(skips, list)
+        and len(skips) == counts["skipped"]
+        and all(
+            isinstance(s, dict)
+            and s.get("approved") is True
+            and s.get("name") in options.get("allowed_skips", [])
+            for s in skips
+        )
+    )
+
+
+@contextmanager
+def heartbeat(alias):
+    done = threading.Event()
+
+    def notify():
+        elapsed = 0
+        while not done.wait(30):
+            elapsed += 30
+            indexing.progress(f"{alias} · validação em andamento há {elapsed} s")
+
+    thread = threading.Thread(target=notify, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join()
 
 
 def summarize(result, plan, roots, services, *, existing=False):
@@ -128,7 +229,8 @@ def summarize(result, plan, roots, services, *, existing=False):
         s["state"] in ("running", "healthy") for s in services.values()
     )
     routes = []
-    if active:
+    if active and plan:
+        indexing.progress("Conferindo serviços e rotas")
         for index, row in enumerate(plan.get("endpoints", []), 1):
             routes.append({"index": index, **probes.endpoint(row, services)})
     responding = {r["service"] for r in routes if r["available"]}
@@ -149,6 +251,7 @@ def summarize(result, plan, roots, services, *, existing=False):
         failed = True
     db = {"status": "not_requested", "offer_seed": False}
     if "database" in plan:
+        indexing.progress("Conferindo banco local")
         db = (
             probes.database(plan["database"], services)
             if active
@@ -158,6 +261,7 @@ def summarize(result, plan, roots, services, *, existing=False):
             pending.append("database")
     browser = {"status": "not_requested"}
     if "browser" in plan:
+        indexing.progress("Executando Playwright local")
         browser = (
             probes.browser(plan["browser"], services, roots)
             if active
@@ -172,7 +276,7 @@ def summarize(result, plan, roots, services, *, existing=False):
                 "invalid_report",
             }
     checks = (
-        gates(roots, plan.get("image", "kit-gates:" + VERSION))
+        gates(roots, plan.get("image", "kit-gates:" + VERSION), plan.get("projects"))
         if plan.get("gates") and configured
         else {}
     )
@@ -254,7 +358,7 @@ def summarize(result, plan, roots, services, *, existing=False):
 
 
 def existing(args, env, roots, plan, diagnostic):
-    if env["mode"] != "docker" or args.services or args.project or args.index:
+    if env["mode"] != "docker" or args.services or args.project:
         raise Blocked(
             "Use --existing com o cadastro Docker completo, sem alterar os projetos."
         )
@@ -272,6 +376,7 @@ def existing(args, env, roots, plan, diagnostic):
         "services": public,
         "mode": "existing",
         "ownership": "external",
+        "indexes": indexing.selected(args, env),
         "checks": preview(plan, roots),
     }
     if any(s.get("drift") for s in services.values()):
@@ -281,6 +386,7 @@ def existing(args, env, roots, plan, diagnostic):
             "Pilha identificada. Confira os serviços e o plano. Nenhum teste executado."
         )
         return result
+    result["indexes"] = indexing.prepare(args, env, roots)
     info = diagnostic(env, auth=True) if args.auth else diagnostic(env)
     if info.get("reason") == "credentials" or any(
         detail.get("findings") for detail in info.get("projects", {}).values()

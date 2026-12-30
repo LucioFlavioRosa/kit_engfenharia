@@ -210,6 +210,8 @@ def dependency_command(key):
             "--no-fund",
             "--prefix",
             str(home() / "tools"),
+            "--ignore-scripts",
+            "--save-exact",
             "@colbymchenry/codegraph@" + MATRIX["codegraph"],
         ]
     if key not in TOOLS:
@@ -259,6 +261,7 @@ def dependencies(keys, *, apply=False):
                 )
             run(
                 cmd,
+                cwd=home().parent if cmd[0] == "npm" else None,
                 timeout=1200,
                 reason="O gerenciador não concluiu a instalação. Confira permissões e o canal aprovado antes de repetir.",
             )
@@ -305,7 +308,9 @@ def missing(mode, *, index=False):
     tools = []
     if not compatible("git", software("git")):
         tools.append("git")
-    if not all(compatible(key, software(key)) for key in ("node", "npm", "npx")):
+    if (mode != "docker" or (index and not usable("codegraph"))) and not all(
+        compatible(key, software(key)) for key in ("node", "npm", "npx")
+    ):
         tools.append("node")
     if mode != "native" and not compatible("docker", software("docker")):
         tools.append("docker")

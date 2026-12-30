@@ -6,10 +6,13 @@ import http.client
 import json
 import re
 import shutil
+import tomllib
 from urllib.parse import urlencode
 
+from quality_gates.executables import front_compatible, probe
 from quality_gates.redaction import SECRET_NAME, TOKEN
 
+from . import integration
 from .core import Blocked, contained, load, run
 from .native import native_env
 from .platform_check import docker
@@ -50,11 +53,16 @@ def validate(plan, roots):
     require(
         isinstance(plan, dict)
         and not plan.keys()
-        - {"endpoints", "browser", "database", "gates", "compose_project"}
+        - {"endpoints", "browser", "database", "gates", "compose_project", "projects"}
     )
     if "compose_project" in plan:
         identifier(plan["compose_project"])
     require(type(plan.get("gates", False)) is bool)
+    if "projects" in plan:
+        require(plan.get("gates") is True and isinstance(plan["projects"], dict))
+        for alias, options in plan["projects"].items():
+            require(alias in roots)
+            integration.policy(options)
     routes = plan.get("endpoints", [])
     require(isinstance(routes, list) and len(routes) <= 100)
     for row in routes:
@@ -175,8 +183,21 @@ def endpoint(row, services):
     return {**result, "http": code, "status": status, "available": status == "passed"}
 
 
+def browser_root(root):
+    config = contained(root, "quality-gates.toml")
+    if not config.exists():
+        return root
+    folder = tomllib.loads(config.read_text(encoding="utf-8-sig")).get(
+        "project_dir", ""
+    )
+    if not isinstance(folder, str):
+        raise Blocked("Confira a subpasta do projeto.")
+    return contained(root, folder) if folder else root
+
+
 def browser_state(root):
     try:
+        root = browser_root(root)
         package = load(contained(root, "package.json"), {})
         deps = set(package.get("devDependencies") or {}) | set(
             package.get("dependencies") or {}
@@ -194,7 +215,7 @@ def browser_state(root):
         if not any(contained(root, c).is_file() for c in RUNNERS):
             return "missing_runner"
         return "available"
-    except (Blocked, OSError, TypeError, AttributeError):
+    except (ValueError, OSError, TypeError, AttributeError):
         return "needs_review"
 
 
@@ -203,6 +224,7 @@ def browser(row, services, roots):
     state = browser_state(root)
     if state != "available":
         return {"status": state}
+    root = browser_root(root)
     port = host_port(row, services)
     if not port:
         return {"status": "unpublished"}
@@ -210,6 +232,8 @@ def browser(row, services, roots):
     node = shutil.which("node")
     if not node:
         return {"status": "missing_node"}
+    if not front_compatible(probe(node, "--version")):
+        return {"status": "incompatible_node"}
     runner = next(contained(root, c) for c in RUNNERS if contained(root, c).is_file())
     url = f"http://127.0.0.1:{port}"
     env = {**native_env(root), "PLAYWRIGHT_BASE_URL": url, "BASE_URL": url, "CI": "1"}
@@ -236,6 +260,8 @@ def browser(row, services, roots):
         status = "flaky"
     elif counts["expected"] == 0:
         status = "no_tests"
+    elif counts["skipped"]:
+        status = "skipped"
     else:
         status = "passed"
     return {"status": status, **counts}

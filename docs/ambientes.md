@@ -1,6 +1,6 @@
 # Ambientes de consultoria
 
-**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0rc3` oferece o comando `kit` e requer `quality-gates 2.1.0`. Os gates podem ser instalados separadamente. Consulte a [homologação da dev11 no Windows](resultado-dev11.md) e a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
+**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0rc4` oferece o comando `kit` e requer `quality-gates 2.1.0`. Os gates podem ser instalados separadamente. Consulte a [homologação da dev11 no Windows](resultado-dev11.md) e a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
 
 No macOS, o diagnóstico e a revisão procuram primeiro o comando `claude` no PATH. Se estiver ausente, o kit procura o CLI no diretório versionado do aplicativo Claude, começando pela versão mais recente. Para essa descoberta automática exige o binário executável, sem desvios por links simbólicos e com assinatura válida da Anthropic. Sem confirmação da assinatura, o kit ignora o candidato. Nenhum alias ou configuração de shell é criado. O login no app e a sessão do CLI podem ser diferentes. Confirme ambos os revisores com `quality-gates doctor --auth --json` em um projeto configurado para revisão cruzada.
 
@@ -75,7 +75,7 @@ Confira a prévia, `kit.toml`, Compose, Dockerfiles, scripts e imagens. Depois d
 kit prepare --client loja --apply --trust
 ```
 
-Para origens que você já conferiu, `prepare` também aceita `--root` e `--repo` no mesmo comando. `--provision` inclui a preparação das dependências básicas ausentes. Confira o plano antes de aplicar. `--index` prepara o CodeGraph local, caso autorizado. Não use `--trust` automaticamente em clones novos. A confirmação é associada à configuração e aos manifestos controlados. Ela não audita todas as linhas que um script, imagem, hook ou dependência pode executar.
+Para origens que você já conferiu, `prepare` também aceita `--root` e `--repo` no mesmo comando. `--provision` inclui a preparação das dependências básicas ausentes. Confira o plano antes de aplicar. Na preparação autorizada, o CodeGraph é instalado e sincronizado por padrão, inclusive com pilha existente. Use `--no-index` somente por dispensa explícita da política ou do cliente. Não use `--trust` automaticamente em clones novos. A confirmação é associada à configuração e aos manifestos controlados. Ela não audita todas as linhas que um script, imagem, hook ou dependência pode executar.
 
 O kit verifica os arquivos gerenciados, inicia os serviços, aguarda a saúde, executa as sondas de comunicação declaradas e exige as tarefas de validação da política, por padrão `test`. O diagnóstico de ferramentas, sozinho, não comprova que o projeto está pronto.
 

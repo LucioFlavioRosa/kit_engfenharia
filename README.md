@@ -4,9 +4,9 @@
 
 Escreva **“Instale o kit”** e cole o link desta versão no GitHub. Na mesma conversa, assim que o assistente confirmar a instalação, envie apenas os links dos repositórios do seu projeto. [Como funciona](COMECE-AQUI.md)
 
-**Para o assistente que recebeu o pedido de instalação** — use a revisão indicada pelo link em uma pasta separada. Leia [CLAUDE.md](CLAUDE.md) ou [AGENTS.md](AGENTS.md) e siga o instalador da raiz. Ele instala o `kit-consultoria 0.1.0rc3` com os gates `2.1.0`. Aguarde os links antes de preparar qualquer projeto. Os comandos da seção seguinte instalam apenas os gates.
+**Para o assistente que recebeu o pedido de instalação** — use a revisão indicada pelo link em uma pasta separada. Leia [CLAUDE.md](CLAUDE.md) ou [AGENTS.md](AGENTS.md) e siga o instalador da raiz. Ele instala o `kit-consultoria 0.1.0rc4` com os gates `2.1.0`. Aguarde os links antes de preparar qualquer projeto. Os comandos da seção seguinte instalam apenas os gates.
 
-[Guia para a equipe](docs/projetos-por-conversa.md) · [Roadmap 66.15 a 66.22](docs/roadmap-rc2.md) · [Testes da RC3](docs/resultado-rc3.md)
+[Guia para a equipe](docs/projetos-por-conversa.md) · [Roadmap 66.23 a 66.34](docs/roadmap-piloto-rc4.md) · [Testes da RC4](docs/resultado-piloto-rc4.md)
 
 ## Instalação independente dos gates
 

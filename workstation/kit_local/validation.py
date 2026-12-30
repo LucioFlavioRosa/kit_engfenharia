@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -12,20 +11,10 @@ from uuid import uuid4
 
 from quality_gates import VERSION
 
-from .core import Blocked, contained, load, run
+from . import integration
+from .core import Blocked, contained, run
 from .platform_check import docker
 from .projects import describe, git
-
-SCRIPT = """
-import os,pathlib,shutil,subprocess,sys
-shutil.copytree('/source','/work/project',symlinks=True)
-os.chdir('/work/project')
-report = pathlib.Path('/tmp/kit-gates.json')
-proc = subprocess.run([sys.executable,'-I','-m','quality_gates.cli','--base',sys.argv[1],'--report-json',str(report)],stdout=subprocess.DEVNULL)
-if report.is_file():
-    print(report.read_text(encoding='utf-8'))
-raise SystemExit(proc.returncode)
-"""
 
 
 def linux_text(info, automatic):
@@ -110,87 +99,97 @@ def checked(report, head, base, code):
     return report
 
 
-def isolated(root, base, image):
-    if not isinstance(image, str) or not re.fullmatch(
-        r"[a-z0-9][a-z0-9./_-]*(?::[\w.-]+|@sha256:[a-f0-9]{64})", image
-    ):
-        raise Blocked(
-            "Indique uma imagem de gates local com versão explícita em --image."
-        )
-    image_id = docker(
-        ["image", "inspect", image, "--format", "{{.Id}}"],
-        reason="Construa ou instale a imagem de gates aprovada antes de continuar.",
-    ).stdout.strip()
-    if not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id):
-        raise Blocked("Não foi possível fixar a imagem local.")
+def isolated(root, base, image, options=None):
+    options = dict(integration.policy(options or {}))
+    image_id = integration.resolve(image)
     before = describe(root)
     base = git(root, "merge-base", "HEAD", base).stdout.strip()
+    cap = integration.capacity(options)
+    options["capacity"] = cap
+    groups = cap if options.get("parallel") else 1
     with tempfile.TemporaryDirectory(prefix="kit-gates-") as tmp:
         folder = Path(tmp).resolve() / "project"
         snapshot(root, folder)
+        adapter = folder.parent / "driver"
+        adapter.mkdir()
+        for name in ("gate_driver.py", "kit_worker.py"):
+            shutil.copyfile(Path(__file__).with_name(name), adapter / name)
         key = "kit-check-" + uuid4().hex
-        try:
-            proc = docker(
-                [
-                    "run",
-                    "--rm",
-                    "--name",
-                    key,
-                    "--label",
-                    "io.kit.local=" + key,
-                    "--network",
-                    "none",
-                    "--cap-drop",
-                    "ALL",
-                    "--security-opt",
-                    "no-new-privileges",
-                    "--mount",
-                    "type=bind,src=" + str(folder) + ",dst=/source,readonly",
-                    "--entrypoint",
-                    "python",
-                    image_id,
-                    "-I",
-                    "-c",
-                    SCRIPT,
-                    base,
-                ],
-                timeout=3600,
-                check=False,
-            )
-        finally:
-            owned = docker(
-                ["ps", "-aq", "--filter", "label=io.kit.local=" + key]
-            ).stdout.split()
-            if owned:
-                docker(["container", "rm", "--force", *owned])
+        with integration.isolated_services(options, groups) as (network, services):
+            try:
+                proc = docker(
+                    [
+                        "run",
+                        "--rm",
+                        "--name",
+                        key,
+                        "--label",
+                        "io.kit.local=" + key,
+                        "--network",
+                        network,
+                        "--cpus",
+                        str(cap),
+                        "--cap-drop",
+                        "ALL",
+                        "--security-opt",
+                        "no-new-privileges",
+                        "--mount",
+                        "type=bind,src=" + str(folder) + ",dst=/source,readonly",
+                        "--mount",
+                        "type=bind,src=" + str(adapter) + ",dst=/kit-driver,readonly",
+                        "-e",
+                        "KIT_TEST_SERVICES="
+                        + json.dumps(services, separators=(",", ":")),
+                        "--entrypoint",
+                        "python",
+                        image_id,
+                        "-I",
+                        "/kit-driver/gate_driver.py",
+                        "docker",
+                        base,
+                        json.dumps(options, separators=(",", ":")),
+                    ],
+                    timeout=3600,
+                    check=False,
+                )
+            finally:
+                owned = docker(
+                    ["ps", "-aq", "--filter", "label=io.kit.local=" + key]
+                ).stdout.split()
+                if owned:
+                    docker(["container", "rm", "--force", "-v", *owned])
         if not proc.stdout.strip():
             raise Blocked(
-                "O container não entregou o relatório. Confira a imagem, as dependências e as permissões do Docker."
+                "O contêiner não entregou o relatório. Confira a imagem, as dependências e as permissões do Docker."
             )
-        return checked(json.loads(proc.stdout), before["commit"], base, proc.returncode)
+        report = checked(
+            json.loads(proc.stdout), before["commit"], base, proc.returncode
+        )
+        report.update(
+            image_id=image_id, capacity=cap, services=options.get("services", [])
+        )
+        return report
 
 
 def host(root, base):
     before = describe(root)
     base = git(root, "merge-base", "HEAD", base).stdout.strip()
-    with tempfile.TemporaryDirectory(prefix="kit-report-") as tmp:
-        path = Path(tmp) / "gates.json"
-        proc = run(
-            [
-                sys.executable,
-                "-I",
-                "-m",
-                "quality_gates.cli",
-                "--base",
-                base,
-                "--report-json",
-                str(path),
-            ],
-            cwd=root,
-            check=False,
-            timeout=3600,
-        )
-        return checked(load(path), before["commit"], base, proc.returncode)
+    proc = run(
+        [
+            sys.executable,
+            "-I",
+            str(Path(__file__).with_name("gate_driver.py")),
+            "host",
+            base,
+            "{}",
+        ],
+        cwd=root,
+        check=False,
+        timeout=3600,
+    )
+    if not proc.stdout.strip():
+        raise Blocked("A execução local não entregou evidências.")
+    return checked(json.loads(proc.stdout), before["commit"], base, proc.returncode)
 
 
 def compare(local, ci):

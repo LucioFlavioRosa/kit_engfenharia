@@ -45,6 +45,28 @@ test('local',async({page})=>{
 """
 
 
+INTEGRATION = """import os
+import pytest
+
+if not os.getenv("EXIGIR_BANCO_NOS_TESTES"):
+    pytest.skip("Dependências de integração indisponíveis", allow_module_level=True)
+
+
+def test_storage():
+    import psycopg
+    from azure.storage.blob import BlobServiceClient
+
+    with psycopg.connect(os.environ["DATABASE_URL"],connect_timeout=10) as db:
+        db.execute("create table sample (n integer)")
+        db.execute("insert into sample values (42)")
+        assert db.execute("select n from sample").fetchone() == (42,)
+    with BlobServiceClient.from_connection_string(os.environ["BLOB_URL_TESTE"],retry_total=0) as client:
+        bucket=client.create_container("synthetic")
+        blob=bucket.upload_blob("proof",b"kit")
+        assert blob.download_blob().readall()==b"kit"
+"""
+
+
 def journey(base):
     from contextlib import redirect_stdout
     from io import StringIO
@@ -110,6 +132,9 @@ def journey(base):
                 '    volumes: ["./server.py:/tmp/server.py:ro"]', ""
             )
         )
+    services_image = os.getenv("KIT_RC4_CLIENT_IMAGE")
+    if services_image:
+        (root / "tests/test_storage.py").write_text(INTEGRATION, encoding="utf-8")
     maintenance.configure(env, "app", apply=True)
     commit(root, "Configured")
     projects.git(
@@ -208,7 +233,29 @@ def journey(base):
             os.environ["KIT_TEST_IMAGE"],
         ]
         assert kit(*args)["ownership"] == "external"
-        verified = kit(*args, "--apply", "--trust")["readiness"]
+        if services_image:
+            partial = kit(*args, "--apply", "--trust", expected=1)
+            assert not partial["ready"] and partial["indexes"] == {"app": "created"}
+            missing = partial["readiness"]["gates"]["app"]["counts"]
+            assert missing["reason"] == "unapproved_skips" and missing["executed"] == 1
+            cfg["projects"] = {
+                "app": {
+                    "image": services_image,
+                    "services": ["postgres", "azurite"],
+                    "workers": 2,
+                    "parallel": True,
+                    "min_tests": 2,
+                    "required_suites": ["tests.test_storage"],
+                }
+            }
+            spec.write_text(json.dumps(cfg))
+            assert kit(*args)["checks"]["projects"] == cfg["projects"]
+        run = kit(*args, "--apply", "--trust")
+        assert run["indexes"] == {"app": "current" if services_image else "created"}
+        verified = run["readiness"]
+        assert verified["gates"]["app"]["counts"]["executed"] == (
+            2 if services_image else 1
+        )
         assert verified["verified"] and verified["database"]["offer_seed"]
         assert query("select count(*) from public.items") == "0"
         assert [r["status"] for r in verified["endpoints"]] == [

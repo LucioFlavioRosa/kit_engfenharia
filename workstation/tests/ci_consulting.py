@@ -85,7 +85,7 @@ def journey(folder):
     price = target / "app/value.txt"
     original = price.read_bytes()
     try:
-        start = kit("prepare", "--apply", "--trust")
+        start = kit("prepare", "--apply", "--trust", "--no-index")
         assert start["ready"] and start["validations"]["test"]["ok"]
         assert sorted(start["services"]) == ["backend", "db", "frontend", "worker"]
         assert kit("seed", "--service", "db", "--apply", "--confirm", "loja")["ok"]
