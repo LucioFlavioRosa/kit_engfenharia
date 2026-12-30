@@ -16,7 +16,15 @@ from bootstrap import SOURCE, hash_bytes, manifest
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--components",
+        nargs=2,
+        type=Path,
+        metavar=("GATES", "KIT"),
+        help="Reutilize as mesmas duas wheels portáveis em todos os destinos.",
+    )
     args = parser.parse_args()
+    inputs = args.components or [SOURCE / "gates", SOURCE / "workstation"]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         subprocess.run(
@@ -25,8 +33,7 @@ def main():
                 "-m",
                 "pip",
                 "wheel",
-                str(SOURCE / "gates"),
-                str(SOURCE / "workstation"),
+                *map(str, inputs),
                 "-w",
                 str(root),
             ],
@@ -38,6 +45,9 @@ def main():
                 f"{sys.version_info.major}.{sys.version_info.minor}\n",
             )
             for source in (
+                "COMECE-AQUI.md",
+                "AGENTS.md",
+                "CLAUDE.md",
                 "install.ps1",
                 "install.sh",
                 "workstation/bootstrap.py",

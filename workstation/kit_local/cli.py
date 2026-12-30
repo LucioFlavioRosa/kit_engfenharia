@@ -29,6 +29,8 @@ COMMANDS = (
     "doctor",
     "dependencies",
     "init",
+    "connect",
+    "profile",
     "prepare",
     "env",
     "environments",
@@ -824,6 +826,14 @@ def idle(env, minutes):
 
 
 def perform(args):
+    if args.action == "connect":
+        from .connect import connect
+
+        return connect(args)
+    if args.action == "profile":
+        from .connect import profile
+
+        return profile(args)
     if args.trust and (not args.apply or args.action in READ):
         raise Blocked("A confiança exige uma operação explícita com --apply.")
     if args.allow_ai and args.action != "review":

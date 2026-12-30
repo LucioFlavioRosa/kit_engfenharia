@@ -1,5 +1,7 @@
 # Kit de engenharia — gates de qualidade e revisão assistida
 
+**Piloto por conversa** · [Instale o kit e envie os links do projeto ao Codex ou Claude Code](COMECE-AQUI.md). Consulte [o guia de preparação para a equipe](docs/projetos-por-conversa.md) e a [homologação da dev11 no Windows](docs/resultado-dev11.md).
+
 **Kit de engenharia 2.1.0** · [Notas da versão](docs/versao-2.1.0.md) · [Primeiro uso](docs/inicio-rapido.md) · [Homologação da rc7](docs/resultado-rc7.md)
 
 Os gates funcionam sem chamadas de IA. A revisão cruzada com Claude Code e Codex

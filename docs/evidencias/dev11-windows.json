@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-29",
+  "commit": "0023020e6c8177c3c6c3fc9e91b698b562534be3",
+  "pr": 65,
+  "platform": "Windows 11 Pro x64",
+  "decision": "passed",
+  "outer_sha256": "27932b88443b0b2c643f54a71d75069be31109f67d2f8a0427102c88af70d956",
+  "installer_sha256": "d839a511afe815d0ed4d6d9a79f487a3852e5adeedc37ffa08f1ce1f3afed440",
+  "results_sha256": "576d7ee3061dcc004e03d6b44f2438975a66194840ce7e0c3f65d6eb9c4059db",
+  "source_sha256": {
+    "instaladores-windows.json": "ae54be97bb9fbeda2027c6c4ee280e31e57f6ffa9dc8ec095c616eacaf5a02aa",
+    "resumo-dev11-py311-completo.json": "2f89ca0111e94f7dfee915d84f2b5bc32b9c4e3cac7bbc707ce636b0d9348a61",
+    "resumo-dev11-py312-completo.json": "050587768512132762104a60ec6f5372c3929129983efe74e1b3e3ca4bd7bee7",
+    "RESUMO-WINDOWS-DEV11.md": "676b032c76777422bd684e4bb7c9323c063eb5fd9cdd2ab5e9eed70a46e525d0"
+  },
+  "tracked_files_verified": 364,
+  "manifest_files_verified": 366,
+  "reported_observations": {
+    "source": "RESUMO-WINDOWS-DEV11.md",
+    "dev10_control": "timeout",
+    "dev11_preview_seconds": 1.3,
+    "first_install_seconds": 50.8,
+    "repeat_install_seconds": 3.2,
+    "extra_interventions": 0,
+    "assistant": "claude-code",
+    "codex_app_session": false,
+    "winget_install": false,
+    "real_customer_data": false
+  },
+  "installer_matrix": {
+    "target": "windows-x64",
+    "sha256": "d839a511afe815d0ed4d6d9a79f487a3852e5adeedc37ffa08f1ce1f3afed440",
+    "installations": {
+      "3.11": {
+        "stage": "complete",
+        "installed_python": "3.11.4",
+        "integrations": 2
+      },
+      "3.12": {
+        "stage": "complete",
+        "installed_python": "3.12.10",
+        "integrations": 2
+      }
+    }
+  },
+  "complete_runs": {
+    "resumo-dev11-py311-completo.json": {
+      "result": "passed",
+      "system": "Windows",
+      "machine": "AMD64",
+      "python": "3.11.4",
+      "docker": {
+        "status": "passed",
+        "passed": 17,
+        "scenarios": [
+          "test_container_gates",
+          "test_real_hybrid_generated_image_and_host_to_container",
+          "test_real_two_clients_and_regression"
+        ],
+        "journey": {
+          "result": "passed",
+          "commands": 11,
+          "services": 4,
+          "regression_detected": true,
+          "persistence": true
+        },
+        "links": {
+          "result": "passed",
+          "repos": 3,
+          "services": 3,
+          "links": 2,
+          "commands": 13,
+          "agent_calls": 0
+        }
+      },
+      "calls": 0,
+      "phase": "complete",
+      "seconds": 1216.0,
+      "sha256": "d839a511afe815d0ed4d6d9a79f487a3852e5adeedc37ffa08f1ce1f3afed440",
+      "compatibility": {
+        "system": "Windows",
+        "python": "3.11.4",
+        "quality-gates": "2.1.0",
+        "kit-consultoria": "0.1.0.dev11",
+        "index": "passed",
+        "calls": 0,
+        "bundle": "passed",
+        "step": "complete",
+        "protocol": 3,
+        "tests": {
+          "passed": 406,
+          "skipped": [
+            "test_container_gates",
+            "test_real_two_clients_and_regression",
+            "test_real_hybrid_generated_image_and_host_to_container"
+          ]
+        },
+        "plan_only": {
+          "cases": 25,
+          "defects": 29,
+          "controls": 7,
+          "rounds": 2,
+          "protocol": 4,
+          "scoring": 2
+        },
+        "journey": {
+          "commands": 22,
+          "expected_blocks": 5,
+          "repos": 2,
+          "result": "passed"
+        },
+        "installer": {
+          "stage": "complete",
+          "installed_python": "3.11.4",
+          "integrations": 2
+        }
+      }
+    },
+    "resumo-dev11-py312-completo.json": {
+      "result": "passed",
+      "system": "Windows",
+      "machine": "AMD64",
+      "python": "3.12.10",
+      "docker": {
+        "status": "passed",
+        "passed": 17,
+        "scenarios": [
+          "test_container_gates",
+          "test_real_hybrid_generated_image_and_host_to_container",
+          "test_real_two_clients_and_regression"
+        ],
+        "journey": {
+          "result": "passed",
+          "commands": 11,
+          "services": 4,
+          "regression_detected": true,
+          "persistence": true
+        },
+        "links": {
+          "result": "passed",
+          "repos": 3,
+          "services": 3,
+          "links": 2,
+          "commands": 13,
+          "agent_calls": 0
+        }
+      },
+      "calls": 0,
+      "phase": "complete",
+      "seconds": 1086.8,
+      "sha256": "d839a511afe815d0ed4d6d9a79f487a3852e5adeedc37ffa08f1ce1f3afed440",
+      "compatibility": {
+        "system": "Windows",
+        "python": "3.12.10",
+        "quality-gates": "2.1.0",
+        "kit-consultoria": "0.1.0.dev11",
+        "index": "passed",
+        "calls": 0,
+        "bundle": "passed",
+        "step": "complete",
+        "protocol": 3,
+        "tests": {
+          "passed": 406,
+          "skipped": [
+            "test_container_gates",
+            "test_real_two_clients_and_regression",
+            "test_real_hybrid_generated_image_and_host_to_container"
+          ]
+        },
+        "plan_only": {
+          "cases": 25,
+          "defects": 29,
+          "controls": 7,
+          "rounds": 2,
+          "protocol": 4,
+          "scoring": 2
+        },
+        "journey": {
+          "commands": 22,
+          "expected_blocks": 5,
+          "repos": 2,
+          "result": "passed"
+        },
+        "installer": {
+          "stage": "complete",
+          "installed_python": "3.12.10",
+          "integrations": 2
+        }
+      }
+    }
+  }
+}

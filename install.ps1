@@ -21,29 +21,94 @@ if (Test-Path -LiteralPath $Marker -PathType Leaf) {
     }
     $Preferred = $Required
 }
-$Options = @("-I", "-X", "utf8", (Join-Path $PSScriptRoot 'workstation/bootstrap.py'), "--action", $Action)
+$Bootstrap = Join-Path $PSScriptRoot 'workstation/bootstrap.py'
+$Options = @("-I", "-X", "utf8", $Bootstrap, "--action", $Action)
 if ($DryRun) { $Options += "--dry-run" }
 if ($Prefix) { $Options += @("--prefix", $Prefix) }
 if ($Wheelhouse) { $Options += @("--wheelhouse", $Wheelhouse) }
 
-function Find-KitPython {
-    foreach ($Candidate in @("python","py","python3")) {
-        if (Get-Command $Candidate -CommandType Application -ErrorAction SilentlyContinue) {
-            $PythonOptions = @()
-            if ($Candidate -eq "py") {
-                $PythonOptions = if ($Required -eq "any") { "-3" } else { "-$Required" }
-            }
-            & $Candidate @PythonOptions -I -c "import sys,venv; v=sys.version_info; sys.exit(not (v >= (3,11) and sys.argv[1] in ('any', f'{v.major}.{v.minor}')))" $Required 2>$null
-            if ($LASTEXITCODE -eq 0) {
-                & $Candidate @PythonOptions @Options
-                exit $LASTEXITCODE
-            }
+$Multi = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'plataformas.json') -PathType Leaf
+
+# Uma sondagem não pode aguardar o teclado, abrir uma janela ou expor a saída
+# de um executável de terceiros. Cada argumento é passado separadamente.
+function Test-KitInterpreter {
+    param([string]$File, [string[]]$Selector, [string]$Version)
+    $Start = [System.Diagnostics.ProcessStartInfo]::new()
+    $Start.FileName = $File
+    $Start.UseShellExecute = $false
+    $Start.CreateNoWindow = $true
+    [void]$Start.Environment.Remove("PYLAUNCHER_ALLOW_INSTALL")
+    [void]$Start.Environment.Remove("PYLAUNCHER_ALWAYS_INSTALL")
+    $Start.Environment["PYTHON_MANAGER_AUTOMATIC_INSTALL"] = "false"
+    $Start.RedirectStandardInput = $true
+    $Start.RedirectStandardOutput = $true
+    $Start.RedirectStandardError = $true
+    foreach ($Item in $Selector) { $Start.ArgumentList.Add($Item) }
+    foreach ($Item in @("-I","-X","utf8",$Bootstrap,"--check-runtime",$Version)) {
+        $Start.ArgumentList.Add($Item)
+    }
+    $Process = [System.Diagnostics.Process]::new()
+    $Process.StartInfo = $Start
+    try {
+        if (!$Process.Start()) { return "skip" }
+        $Process.StandardInput.Close()
+        $OutputTask = $Process.StandardOutput.ReadToEndAsync()
+        $ErrorsTask = $Process.StandardError.BaseStream.CopyToAsync([System.IO.Stream]::Null)
+        if (!$Process.WaitForExit(5000)) {
+            try { $Process.Kill($true) } catch [System.InvalidOperationException] {}
+            [void]$Process.WaitForExit(1000)
+            return "timeout"
         }
+        if ($Process.ExitCode -eq 11) { return "corrupt" }
+        if ($Process.ExitCode -eq 0 -and $OutputTask.Wait(1000) -and
+            $OutputTask.Result.Trim() -eq "kit-runtime-ok") { return "ok" }
+        return "skip"
+    } catch {
+        return "skip"
+    } finally {
+        $Process.Dispose()
+    }
+}
+
+function Find-KitPython {
+    $Versions = if ($Multi) { @("3.12","3.11") } else { @($Required) }
+    $TimedOut = @{}
+    foreach ($Wanted in $Versions) {
+        $Candidates = @("python","py","python3")
+        if ($Wanted -ne "any") { $Candidates = @("python$Wanted") + $Candidates }
+        foreach ($Candidate in $Candidates) {
+            $Exe = Get-Command $Candidate -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $Exe) { continue }
+            if ($Candidate -ne "py" -and $Exe.Source -like "*\Microsoft\WindowsApps\python*.exe") { continue }
+            [string[]]$PythonOptions = @()
+            if ($Candidate -eq "py") {
+                if ($Wanted -eq "any") { $PythonOptions = @("-3") }
+                else { $PythonOptions = @("-$Wanted") }
+            }
+            $Key = "$($Exe.Source)|$PythonOptions"
+            if ($TimedOut.ContainsKey($Key)) { continue }
+            $Probe = Test-KitInterpreter -File $Exe.Source -Selector $PythonOptions -Version $Wanted
+            if ($Probe -eq "corrupt") {
+                [Console]::Error.WriteLine("KIT_PACKAGE_INVALID Pacote incompleto ou alterado. Confira o hash e obtenha a versão aprovada.")
+                exit 2
+            }
+            if ($Probe -eq "timeout") {
+                $TimedOut[$Key] = $true
+                [Console]::Error.WriteLine("KIT_RUNTIME_TIMEOUT O candidato $Candidate para Python $Wanted não respondeu em 5 s. Verificando alternativas locais.")
+            }
+            if ($Probe -ne "ok") { continue }
+            & $Exe.Source @PythonOptions @Options
+            exit $LASTEXITCODE
+        }
+    }
+    if ($TimedOut.Count) {
+        [Console]::Error.WriteLine("KIT_RUNTIME_TIMEOUT Não foi possível confirmar o Python. Verifique a execução local antes de instalar dependências.")
+        exit 2
     }
 }
 
 Find-KitPython
-if ($Dependencies -and -not $DryRun) {
+if ($Dependencies -and -not $DryRun -and $Action -eq "install") {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         & winget install --id "Python.Python.$Preferred" --exact --scope user
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -51,7 +116,6 @@ if ($Dependencies -and -not $DryRun) {
         Find-KitPython
     }
 }
-if ($Required -ne "any") {
-    throw "O pacote requer Python $Required com venv. Selecione essa versao ou use um ZIP compativel."
-}
-throw "Python 3.11+ com venv ausente. Autorize -Dependencies para usar WinGet ou reabra o terminal e repita."
+$Needed = if ($Multi) { "3.12 ou 3.11 x64" } elseif ($Required -eq "any") { "3.11+" } else { $Required }
+[Console]::Error.WriteLine("KIT_RUNTIME_MISSING Nenhum Python $Needed com venv foi confirmado. Procure uma instalação aprovada ou peça autorização para instalar a dependência.")
+exit 2
