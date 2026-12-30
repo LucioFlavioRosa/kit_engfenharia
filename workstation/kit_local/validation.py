@@ -28,14 +28,33 @@ raise SystemExit(proc.returncode)
 """
 
 
+def linux_text(info, automatic):
+    """Indica se o Git gravaria o arquivo com LF. `info` vem de ls-files --eol."""
+    index, _, rest = info.partition(" ")
+    work, _, attributes = rest.strip().partition(" ")
+    attributes = attributes.strip().removeprefix("attr/").split()
+    if work not in ("w/crlf", "w/mixed") or {"-text", "eol=crlf"} & set(attributes):
+        return False
+    if "text" in attributes:
+        return True
+    # Na detecção automática o Git preserva o CRLF que já está no índice.
+    return (automatic or "text=auto" in attributes) and index not in (
+        "i/crlf",
+        "i/mixed",
+    )
+
+
 def snapshot(root, folder):
     files = git(
-        root, "ls-files", "--cached", "--others", "--exclude-standard", "-z"
+        root, "ls-files", "--cached", "--others", "--exclude-standard", "--eol", "-z"
     ).stdout.split("\0")
+    setting = git(root, "config", "--get", "core.autocrlf", check=False).stdout
+    automatic = setting.strip().lower() in ("true", "yes", "on", "1", "input")
     paths = []
-    for key in files:
-        if not key:
+    for row in files:
+        if not row:
             continue
+        info, _, key = row.partition("\t")
         path = contained(root, key)
         if (
             path.name in (".env", ".npmrc", ".netrc", ".pypirc")
@@ -52,7 +71,7 @@ def snapshot(root, folder):
             raise Blocked(
                 "Use checkout sem submódulos nem atalhos para os gates descartáveis."
             )
-        paths.append((path, contained(folder, key)))
+        paths.append((path, contained(folder, key), linux_text(info, automatic)))
     git(
         root,
         "clone",
@@ -66,9 +85,14 @@ def snapshot(root, folder):
     )
     git(folder, "config", "remote.origin.url", ".")
     git(folder, "read-tree", "HEAD")
-    for path, target in paths:
+    for path, target, text in paths:
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, target)
+        if text:
+            # O contêiner não herda core.autocrlf e veria o arquivo inteiro alterado.
+            target.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+            shutil.copystat(path, target)
+        else:
+            shutil.copy2(path, target)
 
 
 def checked(report, head, base, code):
