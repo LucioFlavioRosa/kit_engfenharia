@@ -1,6 +1,6 @@
 # Ambientes de consultoria
 
-**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0.dev11` oferece o comando `kit` e requer `quality-gates 2.1.0`. Os gates podem ser instalados separadamente. Consulte a [homologação da dev11 no Windows](resultado-dev11.md) e a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
+**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0rc1` oferece o comando `kit` e requer `quality-gates 2.1.0`. Os gates podem ser instalados separadamente. Consulte a [homologação da dev11 no Windows](resultado-dev11.md) e a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
 
 No macOS, o diagnóstico e a revisão procuram primeiro o comando `claude` no PATH. Se estiver ausente, o kit procura o CLI no diretório versionado do aplicativo Claude, começando pela versão mais recente. Para essa descoberta automática exige o binário executável, sem desvios por links simbólicos e com assinatura válida da Anthropic. Sem confirmação da assinatura, o kit ignora o candidato. Nenhum alias ou configuração de shell é criado. O login no app e a sessão do CLI podem ser diferentes. Confirme ambos os revisores com `quality-gates doctor --auth --json` em um projeto configurado para revisão cruzada.
 

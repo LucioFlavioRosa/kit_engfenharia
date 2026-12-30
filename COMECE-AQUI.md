@@ -4,7 +4,7 @@ Abra o **Codex** ou o **Claude Code** com acesso aos arquivos do computador. Use
 
 ## 1. Uma vez por computador
 
-> Instale o kit de engenharia do arquivo Kit-Engenharia-dev11.zip para o Codex e o Claude Code. Faça a instalação e a verificação por mim. Só me chame para autorizar algo ou fazer login. Não me peça comandos de terminal.
+> Instale o kit de engenharia do arquivo Kit-Engenharia-rc1.zip para o Codex e o Claude Code. Faça a instalação e a verificação por mim. Só me chame para autorizar algo ou fazer login. Não me peça comandos de terminal.
 
 Quando a equipe fornecer um link de uma versão aprovada, use o link no lugar do arquivo.
 
