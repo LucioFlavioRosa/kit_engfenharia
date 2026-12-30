@@ -1,6 +1,14 @@
 # Kit de engenharia — gates de qualidade e revisão assistida
 
-**[Piloto de 30 dias com o kit-consultoria 0.1.0rc1](docs/piloto-painel-rc1.md)** · [Instale o kit e envie os links do projeto ao Codex ou Claude Code](COMECE-AQUI.md). Consulte [o guia de preparação para a equipe](docs/projetos-por-conversa.md) e a [homologação da dev11 no Windows](docs/resultado-dev11.md).
+## Instalar com Claude Code ou Codex
+
+Escreva **“Instale o kit”** e cole o link desta versão no GitHub. Na mesma conversa, assim que o assistente confirmar a instalação, envie apenas os links dos repositórios do seu projeto. [Como funciona](COMECE-AQUI.md)
+
+**Para o assistente que recebeu o pedido de instalação** — use a revisão indicada pelo link em uma pasta separada. Leia [CLAUDE.md](CLAUDE.md) ou [AGENTS.md](AGENTS.md) e siga o instalador da raiz. Ele instala o `kit-consultoria 0.1.0rc1` com os gates `2.1.0`. Aguarde os links antes de preparar qualquer projeto. Os comandos da seção seguinte instalam apenas os gates.
+
+[Guia para a equipe](docs/projetos-por-conversa.md) · [Homologação da dev11 no Windows](docs/resultado-dev11.md)
+
+## Instalação independente dos gates
 
 **Kit de engenharia 2.1.0** · [Notas da versão](docs/versao-2.1.0.md) · [Primeiro uso](docs/inicio-rapido.md) · [Homologação da rc7](docs/resultado-rc7.md)
 

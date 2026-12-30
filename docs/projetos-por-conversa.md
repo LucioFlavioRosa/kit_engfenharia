@@ -1,12 +1,12 @@
 # Projetos por conversa no Claude Code e no Codex
 
-O analista recebe o [guia de duas mensagens](../COMECE-AQUI.md) e um ZIP aprovado pela equipe. Um link do GitHub também serve quando aponta para uma revisão com este fluxo. Não é preciso clonar o kit, cadastrar repositórios um a um ou editar um arquivo de configuração manualmente.
+A equipe envia o link de uma versão aprovada no GitHub. O [guia de duas mensagens](../COMECE-AQUI.md) explica como instalar e informar os repositórios. O assistente também pode usar o ZIP aprovado. Não é preciso clonar o kit, cadastrar repositórios um a um ou editar um arquivo de configuração manualmente.
 
 ## Entrega ao analista
 
 - O aplicativo deve poder trabalhar na máquina local. Uma conversa em ambiente remoto prepara apenas o computador remoto. O analista pode precisar escolher uma pasta e autorizar acesso, execução ou login na interface oficial.
 - A primeira mensagem pede a instalação. O agente lê `AGENTS.md` ou `CLAUDE.md` do pacote, seleciona o Python compatível e confere o resultado do instalador e a integração dos dois assistentes. A pessoa pode usar apenas um dos assistentes. Se o outro ainda não estiver instalado, a integração fica disponível no perfil do usuário.
-- A segunda mensagem informa o nome do projeto e todos os links de uma vez. Para o CAPEX, por exemplo, envie os links do front, do back e do otimizador. A ordem não define a ordem de partida. O agente identifica as dependências nos arquivos do projeto. Não é preciso repetir os links no dia seguinte na mesma estação.
+- A segunda mensagem pode conter apenas os links dos repositórios. O kit sugere o nome a partir das origens e verifica cadastros existentes. O agente identifica as dependências nos arquivos dos projetos, independentemente da ordem dos links. Se houver ambiguidade, confirme qual cadastro usar. Não é preciso repetir os links no dia seguinte na mesma estação.
 - A resposta deve dizer quais componentes foram validados, onde abrir a aplicação e o que ainda depende de uma decisão. Se o teste de integração falhar, a resposta deve identificar a ligação afetada. Nunca trate o sucesso do clone ou de uma porta aberta como validação funcional.
 
 ## O que o kit e o assistente fazem
