@@ -263,8 +263,13 @@ def diagnose(root, *, auth=False):
         )
         drift = audit(root, settings)
         try:
-            check_credentials(root)
+            result["credential_check"] = check_credentials(root)
         except Blocked as exc:
+            result.update(
+                reason="credentials",
+                message=str(exc),
+                findings=getattr(exc, "findings", []),
+            )
             drift.append("credentials")
             result["checks"].append(doctor.check("credentials", False, str(exc)))
         if (root / ".codegraph").is_dir():

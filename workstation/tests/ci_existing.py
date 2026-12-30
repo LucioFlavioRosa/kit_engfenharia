@@ -1,0 +1,218 @@
+"""Ensaio opt-in. Compose e PostgreSQL descartáveis, projeto fictício e gates reais."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+import time
+from pathlib import Path
+from uuid import uuid4
+
+from kit_local import existing, maintenance, preparation, projects
+from kit_local.platform_check import docker
+
+SERVER = """from http.server import HTTPServer, BaseHTTPRequestHandler
+class Server(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(422 if self.path == '/query' else 200)
+        self.send_header('Content-Type', 'text/html' if self.path=='/' else 'application/json')
+        self.end_headers()
+        self.wfile.write(b'<h1>Kit local</h1>' if self.path=='/' else b'{}')
+HTTPServer(('0.0.0.0',8000), Server).serve_forever()
+"""
+COMPOSE = """services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD", "pg_isready","-h","127.0.0.1","-U","postgres"]
+      interval: 1s
+      retries: 40
+  web:
+    image: python:3.12-slim
+    command: ["python","-B","/tmp/server.py"]
+    volumes: ["./server.py:/tmp/server.py:ro"]
+    ports: ["127.0.0.1::8000"]
+"""
+SPEC = """const {test,expect}=require('@playwright/test');
+test('local',async({page})=>{
+  await page.goto('/');
+  await expect(page.locator('h1')).toHaveText('Kit local');
+});
+"""
+
+
+def journey(base):
+    from contextlib import redirect_stdout
+    from io import StringIO
+
+    from kit_local import cli
+
+    source = base / "source"
+    source.mkdir()
+    os.environ["KIT_HOME"] = str(base / "state")
+    os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+    os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+    projects.git(source, "init", "-qb", "main")
+    (source / "tests").mkdir()
+    (source / "app").mkdir()
+    (source / "app/__init__.py").touch()
+    (source / "app/domain.py").write_text("def total(n):\n    return n * 2\n")
+    (source / "app/ui.py").write_text(
+        "from .domain import total\n\ndef label(n):\n    return str(total(n))\n"
+    )
+    (source / "tests/test_x.py").write_text(
+        "from app.ui import label\n\ndef test_total():\n    assert label(7) == '14'\n"
+    )
+    (source / "kit.toml").write_text(
+        '[kit]\nlanguage="python"\nsource="app"\nforbid="app.domain:app.ui"\n'
+    )
+    (source / "compose.yaml").write_text(COMPOSE)
+    (source / "server.py").write_text(SERVER)
+    (source / ".gitignore").write_text("/node_modules/\n/test-results/\n")
+
+    def commit(folder, title):
+        projects.git(folder, "add", ".")
+        projects.git(
+            folder,
+            "-c",
+            "user.email=qa@example.invalid",
+            "-c",
+            "user.name=Kit",
+            "commit",
+            "-qm",
+            title,
+        )
+
+    commit(source, "Initial")
+    projects.register(
+        "demo", base / "Área local", ["app=" + str(source)], apply=True, local=True
+    )
+    env = projects.select("demo")
+    root = projects.verified(env)["app"]
+    maintenance.configure(env, "app", apply=True)
+    commit(root, "Configured")
+    projects.git(
+        root,
+        "update-ref",
+        "refs/remotes/origin/main",
+        projects.describe(root)["commit"],
+    )
+    (root / "app/domain.py").write_text("def total(n):\n    return 2 * n\n")
+    commit(root, "Change")
+    cfg = {
+        "endpoints": [
+            {"service": "web", "port": 8000, "path": "/"},
+            {
+                "service": "web",
+                "port": 8000,
+                "path": "/query",
+                "expect": 422,
+                "json": True,
+            },
+            {
+                "service": "web",
+                "port": 8000,
+                "path": "/query",
+                "required_query": ["page"],
+                "query": {"page": 1},
+                "json": True,
+            },
+        ],
+        "database": {"service": "db", "database": "postgres", "table": "public.items"},
+        "gates": True,
+    }
+    modules = os.getenv("KIT_PLAYWRIGHT_MODULES")
+    if modules:
+        for name in ("@playwright/test", "playwright", "playwright-core"):
+            shutil.copytree(Path(modules) / name, root / "node_modules" / name)
+        (root / "playwright.config.js").write_text(
+            "module.exports={use:{baseURL:process.env.PLAYWRIGHT_BASE_URL, channel:'chrome'}};"
+        )
+        (root / "demo.spec.js").write_text(SPEC)
+        cfg["browser"] = {"service": "web", "port": 8000, "project": "app"}
+    spec = base / "checks.json"
+    spec.write_text(json.dumps(cfg))
+    name = "lab-" + uuid4().hex[:14]
+
+    def compose(*args):
+        return docker(
+            [
+                "compose",
+                "-p",
+                name,
+                "--project-directory",
+                str(root),
+                "-f",
+                str(root / "compose.yaml"),
+                *args,
+            ],
+            timeout=120,
+        )
+
+    def kit(*args):
+        stream = StringIO()
+        with redirect_stdout(stream):
+            code = cli.dispatch(["prepare", "--client", "demo", "--json", *args])
+        value = json.loads(stream.getvalue())
+        if code:
+            raise RuntimeError(
+                value.get("message"), value.get("issues"), value.get("readiness")
+            )
+        return value
+
+    try:
+        compose("up", "-d")
+        for _ in range(40):
+            if existing.discover({"app": root})[1]["db"]["state"] == "healthy":
+                break
+            time.sleep(1)
+        before = compose("ps", "-q").stdout.split()
+        assert len(before) == 2
+
+        def query(sql):
+            return compose(
+                "exec", "-T", "db", "psql", "-U", "postgres", "-qAt", "-c", sql
+            ).stdout.strip()
+
+        query("create table public.items (id int)")
+        assert kit()["existing_projects"] == [name]
+        args = [
+            "--existing",
+            "--input",
+            str(spec),
+            "--image",
+            os.environ["KIT_TEST_IMAGE"],
+        ]
+        assert kit(*args)["ownership"] == "external"
+        verified = kit(*args, "--apply", "--trust")["readiness"]
+        assert verified["verified"] and verified["database"]["offer_seed"]
+        assert query("select count(*) from public.items") == "0"
+        assert [r["status"] for r in verified["endpoints"]] == [
+            "passed",
+            "expected_negative",
+            "passed",
+        ]
+        if modules:
+            assert verified["browser"]["status"] == "passed"
+        query("insert into public.items values (1)")
+        state = existing.discover({"app": root})[1]
+        assert preparation.probes.database(cfg["database"], state) == {
+            "status": "populated",
+            "offer_seed": False,
+        }
+        assert sorted(compose("ps", "-q").stdout.split()) == sorted(before)
+        return verified
+    finally:
+        # Exclusivamente os recursos com o nome aleatório gerados pelo próprio ensaio.
+        compose("down", "-v", "--timeout", "4")
+
+
+if __name__ == "__main__":
+    if os.getenv("KIT_DOCKER_TESTS") != "1" or not os.getenv("KIT_TEST_IMAGE"):
+        raise SystemExit("Confirme Docker e uma imagem de gates de teste.")
+    with tempfile.TemporaryDirectory(prefix="kit-rc2-") as tmp:
+        print(json.dumps(journey(Path(tmp).resolve())))

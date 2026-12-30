@@ -7,7 +7,7 @@ import unicodedata
 from hashlib import sha256
 from pathlib import Path
 
-from . import maintenance, projects, stack
+from . import maintenance, probes, projects, stack
 from .core import Blocked, name, write
 
 _GENERIC = {
@@ -113,6 +113,7 @@ def inspect(root):
         else ("local" if maintenance.profile_path(root).is_file() else "absent"),
         "gates": "quality-gates.toml" in files,
         "dockerfile": "Dockerfile" in files,
+        "browser": probes.browser_state(root),
         "compose": sorted(
             f
             for f in files

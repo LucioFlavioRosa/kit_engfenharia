@@ -1,0 +1,292 @@
+"""Verificações opcionais da preparação. Alvos pertencem à pilha inspecionada."""
+
+from __future__ import annotations
+
+import http.client
+import json
+import re
+import shutil
+from urllib.parse import urlencode
+
+from quality_gates.redaction import SECRET_NAME, TOKEN
+
+from .core import Blocked, contained, load, run
+from .native import native_env
+from .platform_check import docker
+from .stack import identifier
+
+CONFIGS = tuple(
+    "playwright.config." + ext for ext in ("ts", "js", "mts", "mjs", "cts", "cjs")
+)
+RUNNERS = ("node_modules/@playwright/test/cli.js", "node_modules/playwright/cli.js")
+NEGATIVE = {400, 401, 403, 404, 405, 409, 415, 422}
+SQL_NAME = r"[a-z_][a-z0-9_]{0,62}"
+
+
+def require(condition):
+    if not condition:
+        raise Blocked(
+            "Confira o plano local de validação, as portas internas e os parâmetros sintéticos. Não inclua credenciais ou URLs."
+        )
+
+
+def target(row, allowed):
+    require(isinstance(row, dict) and not row.keys() - allowed - {"service", "port"})
+    identifier(row.get("service"))
+    require(type(row.get("port")) is int and 1 <= row["port"] <= 65535)
+
+
+def query_key(key):
+    return (
+        isinstance(key, str)
+        and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,49}", key)
+        and not SECRET_NAME.search(key.replace("-", "_"))
+        and key.lower()
+        not in {"key", "authorization", "cookie", "session", "jwt", "signature"}
+    )
+
+
+def validate(plan, roots):
+    require(
+        isinstance(plan, dict)
+        and not plan.keys()
+        - {"endpoints", "browser", "database", "gates", "compose_project"}
+    )
+    if "compose_project" in plan:
+        identifier(plan["compose_project"])
+    require(type(plan.get("gates", False)) is bool)
+    routes = plan.get("endpoints", [])
+    require(isinstance(routes, list) and len(routes) <= 100)
+    for row in routes:
+        target(row, {"path", "query", "required_query", "expect", "json"})
+        path = row.get("path")
+        require(
+            isinstance(path, str)
+            and re.fullmatch(r"/[a-zA-Z0-9_./~-]{0,511}", path)
+            and "//" not in path
+            and not set(path.split("/")) & {".", ".."}
+            and not TOKEN.search(path)
+        )
+        status = row.get("expect", 200)
+        require(type(status) is int and (200 <= status < 300 or status in NEGATIVE))
+        require(type(row.get("json", False)) is bool)
+        params = row.get("query", {})
+        required = row.get("required_query", [])
+        require(
+            isinstance(params, dict)
+            and len(params) <= 32
+            and isinstance(required, list)
+            and len(required) <= 32
+        )
+        require(all(query_key(k) for k in [*params, *required]))
+        require(
+            all(
+                type(v) in (str, int)
+                and re.fullmatch(r"[a-zA-Z0-9_. -]{1,80}", str(v))
+                and not TOKEN.search(str(v))
+                for v in params.values()
+            )
+        )
+    if "browser" in plan:
+        row = plan["browser"]
+        target(row, {"project"})
+        require(isinstance(row.get("project"), str) and row["project"] in roots)
+    if "database" in plan:
+        row = plan["database"]
+        require(
+            isinstance(row, dict)
+            and not row.keys() - {"service", "database", "table", "user"}
+        )
+        identifier(row.get("service"))
+        for value in (row.get("database"), row.get("user", "postgres")):
+            require(isinstance(value, str) and re.fullmatch(SQL_NAME, value))
+        require(
+            isinstance(row.get("table"), str)
+            and re.fullmatch(SQL_NAME + r"\." + SQL_NAME, row["table"])
+        )
+    return plan
+
+
+def host_port(row, services):
+    info = services.get(row["service"], {})
+    port = info.get("ports", {}).get(str(row["port"]))
+    if (
+        info.get("state") in ("healthy", "running")
+        and str(port).isdigit()
+        and 0 < int(port) < 65536
+    ):
+        return int(port)
+    return None
+
+
+def request(port, path):
+    # Não seguir redirecionamentos, carregar cookies ou herdar proxy da estação.
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        conn.request("GET", path)
+        response = conn.getresponse()
+        content = response.getheader("Content-Type", "").split(";")[0].strip().lower()
+        if content == "application/json" or content.endswith("+json"):
+            # Validar sem gravar o conteúdo ou retornar trechos do cliente.
+            data = response.read(1024 * 1024 + 1)
+            if len(data) > 1024 * 1024:
+                return response.status, "oversized_json"
+            try:
+                json.loads(data)
+            except (ValueError, RecursionError):
+                return response.status, "invalid_json"
+        return response.status, content
+    finally:
+        conn.close()
+
+
+def endpoint(row, services):
+    port = host_port(row, services)
+    params = row.get("query", {})
+    missing = [
+        k for k in row.get("required_query", []) if not str(params.get(k, "")).strip()
+    ]
+    expected = row.get("expect", 200)
+    result = {"service": row["service"], "expected": expected, "available": False}
+    if missing:
+        return {**result, "status": "missing_parameters", "count": len(missing)}
+    if not port:
+        return {**result, "status": "unpublished"}
+    try:
+        code, content = request(
+            port, row["path"] + ("?" + urlencode(params) if params else "")
+        )
+    except (OSError, http.client.HTTPException):
+        return {**result, "status": "unreachable"}
+    if code != expected:
+        status = "unexpected_status"
+    elif row.get("json") and content in ("oversized_json", "invalid_json"):
+        status = content
+    elif (
+        row.get("json")
+        and content != "application/json"
+        and not content.endswith("+json")
+    ):
+        status = "unexpected_content_type"
+    elif code >= 400:
+        status = "expected_negative"
+    else:
+        status = "passed"
+    return {**result, "http": code, "status": status, "available": status == "passed"}
+
+
+def browser_state(root):
+    try:
+        package = load(contained(root, "package.json"), {})
+        deps = set(package.get("devDependencies") or {}) | set(
+            package.get("dependencies") or {}
+        )
+        scripts = package.get("scripts") or {}
+        configured = any(contained(root, c).is_file() for c in CONFIGS)
+        if not (
+            configured
+            or deps & {"@playwright/test", "playwright"}
+            or any("playwright test" in str(s) for s in scripts.values())
+        ):
+            return "not_detected"
+        if not configured:
+            return "missing_config"
+        if not any(contained(root, c).is_file() for c in RUNNERS):
+            return "missing_runner"
+        return "available"
+    except (Blocked, OSError, TypeError, AttributeError):
+        return "needs_review"
+
+
+def browser(row, services, roots):
+    root = roots[row["project"]]
+    state = browser_state(root)
+    if state != "available":
+        return {"status": state}
+    port = host_port(row, services)
+    if not port:
+        return {"status": "unpublished"}
+    # Usar instalação local, sem npx, downloads ou comandos npm arbitrários.
+    node = shutil.which("node")
+    if not node:
+        return {"status": "missing_node"}
+    runner = next(contained(root, c) for c in RUNNERS if contained(root, c).is_file())
+    url = f"http://127.0.0.1:{port}"
+    env = {**native_env(root), "PLAYWRIGHT_BASE_URL": url, "BASE_URL": url, "CI": "1"}
+    try:
+        proc = run(
+            [node, str(runner), "test", "--reporter=json", "--forbid-only"],
+            cwd=root,
+            env=env,
+            timeout=900,
+            check=False,
+        )
+        report = json.loads(proc.stdout)
+        stats = report["stats"]
+        counts = {k: stats[k] for k in ("expected", "unexpected", "skipped", "flaky")}
+        if not all(type(n) is int and n >= 0 for n in counts.values()):
+            return {"status": "invalid_report"}
+    except Blocked:
+        return {"status": "runner_unavailable"}
+    except (KeyError, ValueError, TypeError, OSError):
+        return {"status": "invalid_report"}
+    if proc.returncode or counts["unexpected"] or report.get("errors"):
+        status = "failed"
+    elif counts["flaky"]:
+        status = "flaky"
+    elif counts["expected"] == 0:
+        status = "no_tests"
+    else:
+        status = "passed"
+    return {"status": status, **counts}
+
+
+def database(row, services):
+    """Somente leitura. Nunca executar semeadores, iniciar transações de escrita ou retornar dados."""
+    unknown = {"status": "unknown", "offer_seed": False}
+    validate({"database": row}, {})
+    db = services.get(row["service"], {})
+    if (
+        db.get("state") != "healthy"
+        or not re.fullmatch(r"[a-f0-9]{64}", db.get("id", ""))
+        or not re.fullmatch(
+            r"(?:docker\.io/library/)?postgres:[\w.-]+", db.get("image", "")
+        )
+    ):
+        return unknown
+    table = ".".join('"' + n + '"' for n in row["table"].split("."))
+    sql = f"BEGIN READ ONLY; SET LOCAL statement_timeout='3s'; SELECT NOT EXISTS (SELECT 1 FROM {table} LIMIT 1); ROLLBACK;"
+    try:
+        p = docker(
+            [
+                "exec",
+                "--user",
+                "postgres",
+                db["id"],
+                "psql",
+                "-X",
+                "-w",
+                "-qAt",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-h",
+                "/var/run/postgresql",
+                "-U",
+                row.get("user", "postgres"),
+                "-d",
+                row["database"],
+                "-c",
+                sql,
+            ],
+            check=False,
+            timeout=10,
+        )
+    except Blocked:
+        return unknown
+    flag = p.stdout.strip()
+    if p.returncode or flag not in ("t", "f"):
+        return unknown
+    return {
+        "status": "empty_reference" if flag == "t" else "populated",
+        "offer_seed": flag == "t",
+    }

@@ -11,6 +11,7 @@ import sys
 import time
 from contextlib import nullcontext
 from datetime import date, timedelta
+from importlib import metadata
 from pathlib import Path
 
 import psutil
@@ -20,9 +21,15 @@ from quality_gates.redaction import sanitize
 
 from . import experience as ex
 from . import maintenance as manager
-from . import pilot, platform_check, projects, runtime, stack
+from . import pilot, platform_check, preparation, projects, runtime, stack
 from . import validation as gate_run
 from .core import Blocked, contained, exclusive, home, load, run
+from .credentials import CredentialBlock
+
+try:
+    WORKSTATION_VERSION = metadata.version("kit-consultoria")
+except metadata.PackageNotFoundError:
+    WORKSTATION_VERSION = "local"
 
 CONFIGURE = ("install", "repair", "update", "rollback", "uninstall")
 COMMANDS = (
@@ -158,6 +165,11 @@ def parse(argv):
     parser.add_argument("--session", help="código anônimo do ensaio")
     parser.add_argument("--input", type=Path)
     parser.add_argument(
+        "--existing",
+        action="store_true",
+        help="conferir o Compose ativo sem assumir o controle da pilha",
+    )
+    parser.add_argument(
         "--against", type=Path, help="relatório JSON do CI para compare"
     )
     parser.add_argument(
@@ -184,7 +196,7 @@ def parse(argv):
     parser.add_argument(
         "--version",
         action="version",
-        version=f"kit-consultoria · quality-gates {VERSION}",
+        version=f"kit-consultoria {WORKSTATION_VERSION} · quality-gates {VERSION}",
     )
     pos = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_intermixed_args(argv[:pos])
@@ -704,6 +716,22 @@ def operate(args, env):
         raise Blocked(
             "A validação exige o ambiente inteiro. Use up para selecionar serviços."
         )
+    if args.action == "prepare":
+        roots = projects.verified(env)
+        plan = preparation.checks(args, roots, env["mode"])
+        if args.existing:
+            return preparation.existing(args, env, roots, plan, diagnostic)
+        if env["mode"] == "docker":
+            external = preparation.active_stacks(roots, applying=args.apply)
+            if external:
+                for root in roots.values():
+                    manager.compatible(root, env, "prepare")
+                return {
+                    "existing_projects": external,
+                    "next": "inspect_existing",
+                    "state": "bloqueado" if args.apply else "prévia",
+                    "message": "Compose do projeto já identificado. Confira a pilha com kit prepare --existing antes de iniciar serviços duplicados.",
+                }
     planned = stack.plan(
         env,
         testing=action in runtime.TESTS,
@@ -717,6 +745,7 @@ def operate(args, env):
                 choice(args, env) if args.index else required_indexes(env)
             )
             result["install"] = configure(args, env, "install")
+            result["checks"] = preparation.preview(plan, roots)
         if validate:
             result["required"] = required
         result["action"] = action
@@ -790,6 +819,12 @@ def operate(args, env):
             )
             if info["warnings"]:
                 result["message"] += " Confira os recursos opcionais."
+    if args.action == "prepare":
+        result["required"] = required
+        services = result.get("services", {})
+        if "database" in plan:
+            services = preparation.managed_database(planned, services, plan["database"])
+        preparation.summarize(result, plan, roots, services)
     if action in ("up", "test", "check", "quick", "down"):
         tests = (
             ("passed" if result["ok"] else "failed")
@@ -826,6 +861,16 @@ def idle(env, minutes):
 
 
 def perform(args):
+    if args.existing and (
+        args.action != "prepare"
+        or args.workspace
+        or args.root
+        or args.repos
+        or args.provision
+    ):
+        raise Blocked(
+            "Use --existing somente com prepare de um cadastro já verificado."
+        )
     if args.action == "connect":
         from .connect import connect
 
@@ -895,8 +940,10 @@ def perform(args):
         and args.action not in ("init", "prepare")
         or args.client
         and args.action in ("use", "environments", "dependencies", "compare")
-        or (args.image or args.host or args.output)
+        or (args.host or args.output)
         and args.action != "gates"
+        or args.image
+        and args.action not in ("gates", "prepare")
     ):
         raise Blocked(
             "O destino solicitado é incompatível com esta operação. Confira kit --help."
@@ -1145,6 +1192,10 @@ def dispatch(argv):
             else "Confira os arquivos do projeto, as ferramentas e as permissões. Use kit doctor."
         )
         result = {"state": "bloqueado", "message": sanitize(message)}
+        if isinstance(err, CredentialBlock):
+            result.update(reason="credentials", findings=err.findings)
+    if args.action == "prepare" and result.get("state") == "bloqueado":
+        result.setdefault("readiness", preparation.incomplete(args.existing))
     if args.client:
         result["client"] = args.client
         if args.apply:

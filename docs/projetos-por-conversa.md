@@ -22,6 +22,12 @@ A equipe envia o link de uma versão aprovada no GitHub. O [guia de duas mensage
 
 A integração instalada em [SKILL.md](../workstation/kit_local/SKILL.md) coordena as operações. O assistente interpreta as instruções de cada projeto. O kit executa e verifica as operações suportadas. Projetos sem testes, sem referências de ambiente ou com serviços externos obrigatórios podem exigir informação da equipe. Quando a aplicação usa um Compose integrado que o adaptador não representa, o agente deve conferir a documentação, o isolamento e a autorização antes de usar a pilha existente. Deve distinguir as verificações feitas diretamente na aplicação das concluídas pelo kit.
 
+## Validação integrada da RC2
+
+Ao encontrar um Compose existente, o assistente verifica a origem e inclui a pilha na preparação com `prepare --existing`. Se a pilha pertence ao projeto, o kit preserva os contêineres e volumes e não assume a parada. O agente extrai o plano dos contratos reais, confere as portas internas e executa as sondagens autorizadas. A [integração da RC2](../workstation/kit_local/SKILL.md) contém os detalhes e um exemplo completo.
+
+O relatório distingue serviços, disponibilidade da aplicação, testes obrigatórios, gates, consultas, navegador e dados. Em pilha externa é preciso confirmar uma rota positiva, a saúde dos serviços, as verificações solicitadas e os gates com testes por clone. Teste negativo esperado, login simulado e tabela vazia têm significado próprio. Nenhum deles comprova a integração positiva, o login real ou uma base nova. Consulte o [roadmap](roadmap-rc2.md) e os [resultados](resultado-rc2.md).
+
 ## Operação da equipe
 
 Veja o [roadmap e os critérios de homologação da dev11](roadmap-dev11.md) para o ensaio de seleção do Python e recuperação automática.

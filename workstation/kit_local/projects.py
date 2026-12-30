@@ -337,22 +337,6 @@ def describe(root):
 
 
 def check_credentials(root):
-    """Busca local limitada aos arquivos rastreados. O Git retorna apenas o código de saída."""
-    signature = (
-        r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|"
-        r"(gh[pousr]_|github_pat_|npm_)[A-Za-z0-9_]{20,}|"
-        r"(AKIA|ASIA)[A-Z0-9]{16}|"
-        r"https?://[^/ @:]+:[^/ @]+@"
-    )
-    for mode in (["--cached"], []):
-        found = git(
-            root, "grep", "-q", "-I", "-E", *mode, "-e", signature, "--", check=False
-        )
-        if found.returncode == 0:
-            raise Blocked(
-                "Possível credencial em arquivo rastreado. Confira o índice e o projeto antes de executar. Conteúdo omitido e arquivos preservados."
-            )
-        if found.returncode != 1:
-            raise Blocked(
-                "Não foi possível conferir os arquivos rastreados. Confira o Git local."
-            )
+    from .credentials import scan
+
+    return scan(root, git)
