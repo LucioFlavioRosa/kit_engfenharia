@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import shlex
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -94,6 +95,8 @@ def evidence(path, options):
     except (ET.ParseError, ValueError, LookupError, OSError):
         return {**result, "reason": "invalid_report"}
     suites = set()
+    incidents = []
+
     for case in root.iter("testcase"):
         module = case.get("classname", "")
         name = case.get("name", "")
@@ -103,13 +106,36 @@ def evidence(path, options):
         # Parâmetros podem conter valores da aplicação.
         label = sanitize(identifier.partition("[")[0])[:240]
         skipped = case.find("skipped")
+        error = case.find("error")
+        if (
+            error is not None
+            and not module
+            and re.fullmatch(r"gw[0-9]+", name)
+            and case.find("failure") is None
+            and skipped is None
+        ):
+            message = (error.get("message", "") + " " + (error.text or "")).strip()
+            incidents.append(
+                "parallel_collection"
+                if re.search(
+                    r"^(?:collection failure\s+)?Different tests were collected between gw\d+ and gw\d+\b",
+                    message,
+                )
+                else "worker_interrupted"
+            )
+            continue
         if skipped is not None:
+            reason = skipped.get("message", "")
+            if reason.strip().lower() in ("collection skipped", "skipped", ""):
+                reason = (skipped.text or "").strip().splitlines()
+                reason = reason[-1] if reason else "Motivo não fornecido na coleta."
+                if "Skipped: " in reason:
+                    reason = reason.partition("Skipped: ")[2].removesuffix("')")
+
             result["skips"].append(
                 {
                     "name": label,
-                    "reason": sanitize(skipped.get("message", "Sem motivo informado"))[
-                        :220
-                    ],
+                    "reason": sanitize(reason)[:220],
                     "approved": identifier in options.get("allowed_skips", []),
                 }
             )
@@ -120,6 +146,8 @@ def evidence(path, options):
         else:
             suites.add(module)
             result["passed"] += 1
+    if incidents:
+        result["worker_errors"] = len(incidents)
     result["executed"] = result["passed"] + result["failed"]
     result["minimum"] = options.get("min_tests", 1)
     result["missing_suites"] = [
@@ -132,6 +160,8 @@ def evidence(path, options):
             key
             for key, bad in [
                 ("test_failures", result["failed"]),
+                ("worker_interrupted", "worker_interrupted" in incidents),
+                ("parallel_collection", incidents),
                 ("unapproved_skips", any(not s["approved"] for s in result["skips"])),
                 ("below_minimum", result["executed"] < result["minimum"]),
                 ("missing_suites", result["missing_suites"]),
@@ -144,27 +174,96 @@ def evidence(path, options):
     return result
 
 
+def runner(command, config):
+    """Só encaminhar flags a um comando simples com destino conhecido."""
+    if re.search(r"[;&|\n\r<>]", command):
+        return None
+    try:
+        args = shlex.split(command)
+    except ValueError:
+        return None
+    if not args:
+        return None
+    tool = args.pop(0).removesuffix(".cmd")
+    if tool in ("vitest", "npx", "pnpx", "bunx"):
+        return "vitest" if tool == "vitest" or "vitest" in args else None
+    if tool not in ("npm", "pnpm", "yarn", "bun"):
+        return None
+    folder = None
+    switches = {
+        "npm": {"--prefix"},
+        "pnpm": {"--dir", "-C"},
+        "yarn": {"--cwd"},
+        "bun": {"--cwd"},
+    }[tool]
+    ran = False
+    while args:
+        first = args.pop(0)
+        flag, eq, value = first.partition("=")
+        if first in ("run", "run-script") and not ran:
+            ran = True
+        elif flag in switches and folder is None:
+            folder = value if eq else args.pop(0) if args else ""
+            if not folder:
+                return None
+        else:
+            break
+    else:
+        return None
+    if not re.fullmatch(r"[\w:.-]+", first):
+        return None
+    folder = Path(folder or config.get("project_dir") or ".")
+    path = folder / "package.json"
+    if (
+        folder.anchor
+        or ".." in folder.parts
+        or not path.resolve().is_relative_to(Path.cwd().resolve())
+    ):
+        return None
+    try:
+        if not path.is_file() or path.stat().st_size > 2_000_000:
+            return None
+        task = json.loads(path.read_bytes()).get("scripts", {}).get(first)
+    except (OSError, ValueError, AttributeError):
+        return None
+    if (
+        isinstance(task, str)
+        and re.search(r"(?:^|\s|/)vitest(?:\s|$)", task)
+        and not re.search(r"[;&|\n\r<>]", task)
+    ):
+        return tool
+    return None
+
+
 def vitest(command, config):
-    if re.search(r"\bvitest\b", command):
-        return True
-    script = re.search(
-        r"\bnpm\s+(?:--prefix(?:=|\s+)\S+\s+)?(?:run\s+)?([\w:.-]+)", command
-    )
-    if not script:
-        return False
-    folder = Path(config.get("project_dir") or ".")
-    for file in (folder / "package.json", Path("package.json")):
-        if file.is_file():
-            task = json.loads(file.read_bytes()).get("scripts", {}).get(script[1], "")
-            if re.search(r"\bvitest\b", task):
-                return True
-    return False
+    return runner(command, config) is not None
 
 
 def run_suite(ctx, gate, options, observations):
     cmd = ctx.config.get("test_command", "")
     cap = options.get("capacity", 1)
     pytest_run = bool(re.search(r"\bpytest\b", cmd))
+    manager = runner(cmd, ctx.config) if not pytest_run else None
+    if (
+        not pytest_run
+        and "{kit_junit}" not in cmd
+        and not manager
+        and "KIT_JUNIT_FILE" not in cmd
+        and "test_evidence" not in ctx.config
+    ):
+        observations["tests"] = {
+            "complete": False,
+            "reason": "unsupported_runner",
+            "executed": 0,
+            "failed": 0,
+            "passed": 0,
+            "skipped": 0,
+        }
+        return "FALHOU", [
+            "Sem adaptador de contagem. Configure a saída JUnit com {kit_junit} ou declare [test_evidence] para KIT_JUNIT_FILE."
+        ]
+    if not pytest_run:
+        cap = max(1, cap - 1)
     groups = cap if pytest_run and options.get("parallel") else 1
     env = os.environ.copy()
     original = ctx.config
@@ -175,7 +274,11 @@ def run_suite(ctx, gate, options, observations):
         file = folder / "results.xml"
         if pytest_run:
             # Uma sessão de pytest externa pode ter invocado o kit em um worker.
-            for key in ("PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID"):
+            for key in (
+                "PYTEST_XDIST_WORKER",
+                "PYTEST_XDIST_WORKER_COUNT",
+                "PYTEST_XDIST_TESTRUNUID",
+            ):
                 os.environ.pop(key, None)
             # Um único relatório por sessão, inclusive com xdist.
             shutil.copyfile(
@@ -192,8 +295,8 @@ def run_suite(ctx, gate, options, observations):
             if groups > 1:
                 args += f" -n {groups} --dist loadfile --max-worker-restart 0"
             os.environ["PYTEST_ADDOPTS"] = env.get("PYTEST_ADDOPTS", "") + args
-        elif vitest(cmd, ctx.config) and "{kit_junit}" not in cmd:
-            extra = " --" if re.search(r"\bnpm\b", cmd) and " -- " not in cmd else ""
+        elif manager and "{kit_junit}" not in cmd:
+            extra = " --" if manager == "npm" and "--" not in shlex.split(cmd) else ""
             ctx.config["test_command"] = (
                 cmd
                 + extra

@@ -5,4 +5,4 @@ profiles/    um modulo por linguagem, com os gates especificos dela
 cli.py       junta os dois e roda no GitHub Actions, no Azure Pipelines e localmente
 """
 
-VERSION = "2.1.1rc1"
+VERSION = "2.1.1rc2"
