@@ -15,7 +15,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        self.wfile.write(b"<h1>RC6</h1>")
+        self.wfile.write(b"<h1>RC7</h1>")
 
 
 def journey(repo):
@@ -33,13 +33,23 @@ def journey(repo):
         web / "local.spec.js"
     ).write_text("""const {test,expect}=require('@playwright/test');
 test('home',async ({page})=>{
-await page.goto(process.env.E2E_URL);\nexpect(process.env.API_BASE_URL).toBe(process.env.E2E_URL);
-await expect(page.locator('h1')).toHaveText('RC6');});
+await page.goto(process.env.E2E_URL);\nexpect(process.env.E2E_URL_SEGUNDO).toBe(process.env.E2E_URL);
+await expect(page.locator('h1')).toHaveText('RC7');});
 """)
     from kit_local.core import run
 
+    pnpm = os.getenv("KIT_TEST_PNPM") == "1"
     run(
         [
+            "npx",
+            "--yes",
+            "pnpm@10.34.11",
+            "install",
+            "--lockfile-only",
+            "--ignore-scripts",
+        ]
+        if pnpm
+        else [
             "npm",
             "install",
             "--package-lock-only",
@@ -51,7 +61,7 @@ await expect(page.locator('h1')).toHaveText('RC6');});
         timeout=90,
     )
     # Simular o checkout de um lockfile com o padrão de fim de linha do Windows.
-    lock = web / "package-lock.json"
+    lock = web / ("pnpm-lock.yaml" if pnpm else "package-lock.json")
     lock.write_bytes(lock.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     for cmd in (
         ["init", "-q", "-b", "main"],
@@ -78,7 +88,7 @@ await expect(page.locator('h1')).toHaveText('RC6');});
                 "port": 80,
                 "url_env": "E2E_URL",
                 "dependencies": [
-                    {"service": "web", "port": 80, "url_env": "API_BASE_URL"}
+                    {"service": "web", "port": 80, "url_env": "E2E_URL_SEGUNDO"}
                 ],
                 "provision": True,
                 "engine": "system" if system else "chromium",

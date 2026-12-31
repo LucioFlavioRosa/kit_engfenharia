@@ -7,7 +7,6 @@ import shutil
 import sys
 from pathlib import Path
 
-
 from quality_gates import VERSION
 
 from . import integration, resources
@@ -256,8 +255,20 @@ def host(root, base, options=None):
 
 def compare(local, ci):
     def checks(report):
+        if not all(
+            isinstance(row, dict)
+            and isinstance(row.get("gate"), str)
+            and isinstance(row.get("status"), str)
+            for row in report["gates"]
+        ):
+            raise Blocked("Formato de evidência inválido.")
         return {row["gate"]: row["status"] for row in report["gates"]}
 
+    if any(
+        not isinstance(r, dict) or not isinstance(r.get("gates"), list)
+        for r in (local, ci)
+    ):
+        raise Blocked("Relatório de CI inválido.")
     left, right = checks(local), checks(ci)
     fields = ("schema_version", "head_sha", "base_sha", "profile", "kit_version")
     differences = [k for k in fields if not local.get(k) or local[k] != ci.get(k)]
@@ -279,6 +290,36 @@ def compare(local, ci):
             or "--skip" in (rep.get("reproduce") or [])
         ):
             differences.append("incomplete")
+    if (
+        "testes" in left
+        or "testes" in right
+        or any(r.get("tests") is not None for r in (local, ci))
+    ):
+        tests = [r.get("tests") or {} for r in (local, ci)]
+        if any(
+            not isinstance(t, dict)
+            or t.get("complete") is not True
+            or t.get("reason")
+            or t.get("missing_suites")
+            or t.get("failed") != 0
+            or type(t.get("executed")) is not int
+            or t["executed"] <= 0
+            or t.get("passed") != t["executed"]
+            for t in tests
+        ):
+            differences.append("test_evidence")
+        elif any(
+            tests[0].get(k) != tests[1].get(k)
+            for k in (
+                "executed",
+                "passed",
+                "skipped",
+                "minimum",
+                "skips",
+                "required_suites",
+            )
+        ):
+            differences.append("test_scope")
     changes = sorted(
         k for k in left.keys() | right.keys() if left.get(k) != right.get(k)
     )

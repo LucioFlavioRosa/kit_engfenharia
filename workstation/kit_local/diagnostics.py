@@ -68,6 +68,16 @@ ISSUES = {
         "Validação de navegador incompleta.",
         "Confira o endereço local, o executor e os serviços de apoio.",
     ),
+    "ci_scope": (
+        "CI do projeto",
+        "Os relatórios local e remoto divergem.",
+        "Confira versão, revisão, base, testes e regras do mesmo escopo.",
+    ),
+    "missing_browser": (
+        "ambiente",
+        "O navegador solicitado não está instalado ou não foi localizado.",
+        "Confira o canal configurado e as pastas de instalação.",
+    ),
     "different": (
         "CI do projeto",
         "O CI referencia outra versão dos gates.",
@@ -112,9 +122,20 @@ def summary(checks, ci, browser):
     for alias, info in checks.items():
         rows = info.get("diagnostics", explain(info.get("counts"), info.get("status")))
         version = ci.get(alias, {}).get("version_status")
-        if version in ("different", "floating"):
+        if ci.get(alias, {}).get("parity") == "different":
+            rows = [*rows, note("ci_scope")]
+        elif (
+            version in ("different", "floating")
+            and ci.get(alias, {}).get("parity") != "matched"
+        ):
             rows = [*rows, note(version)]
         items.extend({"project": alias, **row} for row in rows)
-    if browser["status"] not in ("passed", "not_requested"):
-        items.append(note("browser"))
+    if browser["status"] not in ("passed", "not_requested") or browser.get("omitted"):
+        items.append(
+            note(
+                "missing_browser"
+                if browser.get("reason") == "missing_browser"
+                else "browser"
+            )
+        )
     return items

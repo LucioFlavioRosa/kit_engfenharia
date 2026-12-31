@@ -329,6 +329,7 @@ def describe(root):
             for filename, label in (
                 ("pyproject.toml", "Python"),
                 ("requirements.txt", "Python/pip"),
+                ("requirements-prod.txt", "Python/pip (produção)"),
                 ("package.json", "Node"),
             )
             if (root / filename).is_file()

@@ -85,7 +85,12 @@ def policy(options):
             or len(values) > 200
             or not all(
                 isinstance(v, str)
-                and re.fullmatch(r"[\w./: -]{1,200}", v)
+                and re.fullmatch(
+                    r"[\w./:, \u0300-\u036f-]{1,200}"
+                    if field == "allowed_skips"
+                    else r"[\w./: -]{1,200}",
+                    v,
+                )
                 and v.strip()
                 for v in values
             )

@@ -230,6 +230,11 @@ def test_reports_require_matching_proof(tmp_path, monkeypatch):
         }
 
     monkeypatch.setattr(validation, "isolated", stub)
+    # As imagens também são verificadas na prévia de toda a rodada.
+    resolved = []
+    monkeypatch.setattr(
+        preparation.integration, "resolve", lambda tag: resolved.append(tag)
+    )
     options = {
         "api": {"image": "kit-back:v1", "min_tests": 10},
         "web": {"image": "kit-web:v1"},
@@ -240,7 +245,7 @@ def test_reports_require_matching_proof(tmp_path, monkeypatch):
     out = preparation.gates(
         {"api": tmp_path, "web": tmp_path}, "common:v1", req["projects"]
     )
-    assert calls == ["kit-back:v1", "kit-web:v1"]
+    assert resolved == calls == ["kit-back:v1", "kit-web:v1"]
     assert out["api"]["status"] == "failed" and out["web"]["status"] == "passed"
     for v in out.values():
         report = Path(v["report"])

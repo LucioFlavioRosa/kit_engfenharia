@@ -44,7 +44,9 @@ function Test-KitInterpreter {
     $ProbeArgs = @($Selector) + @("-I","-X","utf8",$Bootstrap,"--check-runtime",$Version)
     if ($Legacy) {
         # Argumentos fixos e arquivo .py local. Caminhos Win32 nao incluem aspas.
-        $Start.Arguments = (($ProbeArgs | ForEach-Object { '"' + $_ + '"' }) -join ' ')
+        $Start.Arguments = (($ProbeArgs | ForEach-Object {
+            if ($_ -match '^-3(\.\d+)?$') { $_ } else { '"' + $_ + '"' }
+        }) -join ' ')
     } else {
         foreach ($Item in $ProbeArgs) { $Start.ArgumentList.Add($Item) }
     }

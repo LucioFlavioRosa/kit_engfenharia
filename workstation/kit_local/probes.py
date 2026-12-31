@@ -118,7 +118,7 @@ def validate(plan, roots):
             require(
                 isinstance(key, str)
                 and re.fullmatch(
-                    r"(?:E2E|E2E_[A-Z][A-Z0-9_]{0,36}|[A-Z][A-Z0-9_]{0,36}_(?:BASE|E2E))_URL",
+                    r"(?:E2E_URL_[A-Z][A-Z0-9_]{0,35}|(?:E2E|E2E_[A-Z][A-Z0-9_]{0,36}|[A-Z][A-Z0-9_]{0,36}_(?:BASE|E2E))_URL)",
                     key,
                 )
                 and not SECRET_NAME.search(key)
@@ -346,7 +346,27 @@ def browser(row, services, roots):
         status = "passed" if accepted else "skipped"
     else:
         status = "passed"
-    return {"status": status, **counts}
+    result = {"status": status, **counts}
+    if status == "failed":
+        # Classificação fechada. Nunca propagar logs, URLs, cookies ou títulos livres.
+        raw = proc.stdout.lower()
+        result["reason"] = next(
+            (
+                reason
+                for marker, reason in (
+                    ("executable doesn't exist", "missing_browser"),
+                    ("distribution 'chrome'", "missing_browser"),
+                    ("distribution 'msedge'", "missing_browser"),
+                    ("browser was not found", "missing_browser"),
+                    ("err_connection_refused", "unreachable"),
+                    ("timeout", "timeout"),
+                    ("expect(", "assertion"),
+                )
+                if marker in raw
+            ),
+            "test_failure",
+        )
+    return result
 
 
 def database(row, services):

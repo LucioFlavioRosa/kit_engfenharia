@@ -5,12 +5,22 @@ from __future__ import annotations
 import threading
 import time
 from contextlib import contextmanager
-from uuid import uuid4
 from pathlib import Path
+from uuid import uuid4
 
 from quality_gates import VERSION
 
-from . import diagnostics, indexing, integration, maintenance, probes, validation, plans
+from . import (
+    checkpoints,
+    contracts,
+    diagnostics,
+    indexing,
+    integration,
+    maintenance,
+    plans,
+    probes,
+    validation,
+)
 from .core import Blocked, contained, home, write
 from .existing import candidates, discover, local_folder
 from .platform_check import docker
@@ -79,12 +89,115 @@ def checks(args, roots, mode):
             if "build" not in options:
                 options.setdefault("image", args.image)
         plan["image"] = args.image
+    preflight(roots, plan.get("projects", {}))
+    if getattr(args, "ci_evidence", None):
+        args.reviewed_ci = read_ci(args.ci_evidence, roots)
     return plan
+
+
+def read_ci(items, roots):
+    from .core import load
+
+    evidence = {}
+    for item in items:
+        alias, sep, filename = item.partition("=")
+        if not sep or alias not in roots or alias in evidence:
+            raise Blocked("Use um relatório por projeto, no formato apelido=arquivo.")
+        data = load(Path(filename))
+        if not isinstance(data, dict) or not isinstance(data.get("gates"), list):
+            raise Blocked("O CI não forneceu um relatório de gates válido.")
+        evidence[alias] = data
+    return evidence
+
+
+def provision(args, roots, plan):
+    if args.apply and args.trust and plan.get("projects"):
+        for root in roots.values():
+            from .projects import check_credentials
+
+            check_credentials(root)
+        for key in sorted(
+            {
+                service
+                for options in plan["projects"].values()
+                for service in options.get("services", [])
+            }
+        ):
+            image = integration.CATALOG[key]
+            if (
+                args.provision
+                and docker(["image", "inspect", image], check=False).returncode
+            ):
+                docker(["pull", image], timeout=600)
+            integration.resolve(image)
+        args.prebuilt = preflight(roots, plan["projects"], build=True)
+
+    if (
+        args.provision
+        and args.apply
+        and args.trust
+        and (
+            "browser" in plan
+            or any(
+                probes.browser_root(root).joinpath("package.json").is_file()
+                for root in roots.values()
+            )
+        )
+    ):
+        from .platform_check import ensure_node
+
+        ensure_node()
+
+
+def preflight(roots, policies, *, build=False):
+    from . import images
+
+    prepared = {}
+    for alias, root in sorted(roots.items()):
+        options = policies.get(alias, {})
+        integration.policy(options)
+        mode = options.get("build")
+        if mode:
+            try:
+                images.inputs(
+                    probes.browser_root(root) if mode in ("npm", "pnpm") else root, mode
+                )
+            except (Blocked, ValueError) as exc:
+                cause = (
+                    str(exc)
+                    if isinstance(exc, Blocked)
+                    else "Manifesto de dependências inválido."
+                )
+                raise Blocked(f"{alias} · {cause}") from exc
+    if build:
+        for alias, root in sorted(roots.items()):
+            options = policies.get(alias, {})
+            if "build" in options:
+                prepared[alias] = images.prepare(root, options["build"])
+            elif "image" in options:
+                integration.resolve(options["image"])
+    return prepared
 
 
 def preview(plan, roots):
     return {
-        "ci": {k: plans.inspect_ci(root) for k, root in roots.items()},
+        "ci": {k: plans.inspect_ci(root) for k, root in sorted(roots.items())},
+        "plan_id": plans.plan_id(roots, plan),
+        "disposable_browser": any(
+            "browser" in contracts.policy(r) for r in roots.values()
+        ),
+        "node_required": any(
+            contained(probes.browser_root(r), "package.json").is_file()
+            for r in roots.values()
+        ),
+        "test_images": sorted(
+            {
+                integration.CATALOG[key]
+                for p in plan.get("projects", {}).values()
+                for key in p.get("services", [])
+            }
+        ),
+        "pending_contracts": plans.pending(roots, plan),
         "plan": {k: v for k, v in plan.items() if k != "image"},
         "endpoints": len(plan.get("endpoints", [])),
         "playwright": {k: probes.browser_state(p) for k, p in roots.items()},
@@ -95,12 +208,25 @@ def preview(plan, roots):
     }
 
 
-def gates(roots, image, policies=None):
+def gates(roots, image, policies=None, *, recovery=None, prebuilt=None):
     out = {}
+    prepared = (
+        prebuilt
+        if prebuilt is not None
+        else preflight(roots, policies or {}, build=True)
+    )
     for alias, root in roots.items():
         base = maintenance.policy(root).get("kit", {}).get("base", "origin/main")
         options = (policies or {}).get(alias, {})
         selected = options.get("image", image)
+        if alias in prepared:
+            selected, _ = prepared[alias]
+            options = {k: v for k, v in options.items() if k != "build"}
+        if recovery:
+            stamp, reused = recovery.start(alias, options, selected)
+            if reused and confirmed(reused.get("counts"), options):
+                out[alias] = reused
+                continue
         indexing.progress(f"Validando {alias} · preparando cópia e serviços de teste")
         start = time.monotonic()
         try:
@@ -124,6 +250,8 @@ def gates(roots, image, policies=None):
             }
             indexing.progress(f"{alias} · verificação indisponível")
             continue
+        if alias in prepared:
+            report["image_state"] = prepared[alias][1]
         items = report.get("gates", [])
         if not isinstance(items, list) or any(
             not isinstance(item, dict)
@@ -186,12 +314,32 @@ def gates(roots, image, policies=None):
                 ],
             },
         )
-        out[alias] = {**check, "report": str(location)}
+        out[alias] = {
+            **check,
+            "report": str(location),
+            "evidence": {
+                k: report.get(k)
+                for k in (
+                    "kit_version",
+                    "schema_version",
+                    "base_sha",
+                    "head_sha",
+                    "worktree_dirty",
+                    "profile",
+                    "exit_code",
+                    "error",
+                )
+            },
+        }
+        if recovery:
+            recovery.save(alias, stamp, options, selected, report, out[alias])
         indexing.progress(
             f"{alias} · "
             + ("aprovado" if passed else "verificação incompleta ou com falha")
             + f" · {check['seconds']} s"
         )
+    if recovery and all(item["status"] == "passed" for item in out.values()):
+        recovery.finish()
     return out
 
 
@@ -237,7 +385,41 @@ def heartbeat(alias):
         thread.join()
 
 
-def summarize(result, plan, roots, services, *, existing=False):
+def isolated_browser(env, row, roots):
+    from . import runtime, stack
+
+    try:
+        config = stack.plan(env, testing=True)
+        if config.native:
+            return {"status": "requires_isolation"}
+        keys = runtime.execution_order(config, [])
+        for target in [row, *row.get("dependencies", [])]:
+            spec = config.compose["services"][target["service"]]
+            ports = spec.setdefault("ports", [])
+            port = "127.0.0.1::" + str(target["port"])
+            if port not in ports:
+                ports.append(port)
+        with runtime.compose(config) as invoke:
+            ready = runtime.start(config, invoke, keys, 120)
+            return {
+                **probes.browser(row, ready["services"], roots),
+                "target": "disposable",
+            }
+    except (Blocked, OSError, KeyError):
+        return {"status": "isolation_unavailable"}
+
+
+def summarize(result, plan, roots, services, *, existing=False, execution=None):
+    args, env = execution or (None, None)
+    recovery = None
+    if (
+        execution
+        and plan.get("gates")
+        and env["mode"] == "docker"
+        and plan.get("projects")
+        and not result.get("issues")
+    ):
+        recovery = checkpoints.Round(env["client"], roots, plan, args.retry_pending)
     configured = not result.get("issues")
     failed = result.get("ok") is False or result.get("ready") is False
     active = bool(services) and all(
@@ -275,10 +457,21 @@ def summarize(result, plan, roots, services, *, existing=False):
         if db["status"] == "unknown":
             pending.append("database")
     browser = {"status": "not_requested"}
+    detected = {
+        k: state
+        for k, root in roots.items()
+        if isinstance(root, Path)
+        and (state := probes.browser_state(root)) != "not_detected"
+    }
     if "browser" in plan:
         indexing.progress("Executando Playwright local")
         browser = (
-            probes.browser(plan["browser"], services, roots)
+            (
+                isolated_browser(env, plan["browser"], roots)
+                if execution
+                and contracts.policy(roots[plan["browser"]["project"]]).get("browser")
+                else probes.browser(plan["browser"], services, roots)
+            )
             if active
             else {"status": "not_run"}
         )
@@ -290,19 +483,52 @@ def summarize(result, plan, roots, services, *, existing=False):
                 "no_tests",
                 "invalid_report",
             }
+    omitted = {
+        k: v for k, v in detected.items() if k != plan.get("browser", {}).get("project")
+    }
+    if omitted:
+        browser = {**browser, "omitted": omitted}
+        if browser["status"] == "not_requested":
+            browser["status"] = "not_run"
+        if "browser" not in pending:
+            pending.append("browser")
+    gaps = (
+        plans.pending(roots, plan)
+        if all(isinstance(r, Path) for r in roots.values())
+        else []
+    )
+    if gaps:
+        pending.append("contracts")
     checks = (
-        gates(roots, plan.get("image", "kit-gates:" + VERSION), plan.get("projects"))
+        gates(
+            roots,
+            plan.get("image", "kit-gates:" + VERSION),
+            plan.get("projects"),
+            **(
+                {"recovery": recovery, "prebuilt": getattr(args, "prebuilt", None)}
+                if recovery
+                else {}
+            ),
+        )
         if plan.get("gates") and configured
         else {}
     )
-    full = bool(checks) and all(c["status"] == "passed" for c in checks.values())
+    full = (
+        bool(checks)
+        and set(checks) == set(roots)
+        and all(c["status"] == "passed" for c in checks.values())
+    )
     if plan.get("gates") and not full:
         pending.append("gates")
         failed = failed or any(c["status"] == "failed" for c in checks.values())
     if existing:
         if not full and "gates" not in pending:
             pending.append("gates")
-        tested = bool(checks) and all(c["tests"] == "passed" for c in checks.values())
+        tested = (
+            bool(checks)
+            and set(checks) == set(roots)
+            and all(c["tests"] == "passed" for c in checks.values())
+        )
         failed = failed or any(c["tests"] == "failed" for c in checks.values())
     else:
         required = result.get("required", [])
@@ -313,6 +539,31 @@ def summarize(result, plan, roots, services, *, existing=False):
         pending.append("required_checks")
     if failed and not pending:
         pending.append("validation")
+    ci = {
+        k: plans.inspect_ci(root) for k, root in roots.items() if isinstance(root, Path)
+    }
+    evidence = getattr(args, "reviewed_ci", {})
+    for alias, info in ci.items():
+        info["parity"] = "unproven"
+        if alias in evidence:
+            info["executed_version"] = evidence[alias].get("kit_version")
+        if alias in evidence and checks.get(alias, {}).get("evidence"):
+            check = checks[alias]
+            local = {
+                **check["evidence"],
+                "tests": check["counts"],
+                "gates": [{"gate": k, "status": v} for k, v in check["checks"].items()],
+            }
+            comparison = validation.compare(local, evidence[alias])
+            info["comparison"] = comparison
+            info["parity"] = "matched" if comparison["ok"] else "different"
+
+        if (
+            info["parity"] == "different"
+            or info["parity"] != "matched"
+            and contracts.policy(roots[alias]).get("ci_required")
+        ) and "ci" not in pending:
+            pending.append("ci")
     verified = not pending and not failed
     result["readiness"] = {
         "mode": "existing" if existing else "managed",
@@ -330,9 +581,14 @@ def summarize(result, plan, roots, services, *, existing=False):
         "database": db,
         "pending": pending,
         "verified": verified,
-    }
-    ci = {
-        k: plans.inspect_ci(root) for k, root in roots.items() if isinstance(root, Path)
+        "pending_contracts": gaps,
+        "decision": "approved" if verified else "failed" if failed else "incomplete",
+        "scope": "local",
+        "ci_equivalence": "different"
+        if any(c["parity"] == "different" for c in ci.values())
+        else "matched"
+        if ci and all(c["parity"] == "matched" for c in ci.values())
+        else "unproven",
     }
     result["diagnostics"] = diagnostics.summary(checks, ci, browser)
     result["readiness"]["ci"] = ci
@@ -351,6 +607,8 @@ def summarize(result, plan, roots, services, *, existing=False):
         )
         labels = {
             "validation": "validação do ambiente",
+            "contracts": "contratos de API incompletos",
+            "ci": "equivalência com o CI",
             "application": "aplicação",
             "service_health": "saúde dos serviços",
             "required_checks": "testes obrigatórios",
@@ -429,6 +687,7 @@ def existing(args, env, roots, plan, diagnostic):
             "Pilha identificada. Confira os serviços e o plano. Nenhum teste executado."
         )
         return result
+    provision(args, roots, plan)
     result["indexes"] = indexing.prepare(args, env, roots)
     info = diagnostic(env, auth=True) if args.auth else diagnostic(env)
     if info.get("reason") == "credentials" or any(
@@ -443,7 +702,9 @@ def existing(args, env, roots, plan, diagnostic):
         projects=info.get("projects", {}),
     )
     remember_plan(args, env, roots, plan, result)
-    result = summarize(result, plan, roots, services, existing=True)
+    result = summarize(
+        result, plan, roots, services, existing=True, execution=(args, env)
+    )
     if result["ready"]:
         # Os testes podem demorar. Não confirmar uma pilha que mudou durante o ensaio.
         _, now = discover(roots, selected, local_folder(env, roots))
@@ -493,4 +754,5 @@ def incomplete(existing):
         "database": {"status": "unknown", "offer_seed": False},
         "endpoints": [],
         "pending": ["preparation"],
+        "decision": "incomplete",
     }

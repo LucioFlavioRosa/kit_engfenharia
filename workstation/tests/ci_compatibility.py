@@ -6,6 +6,7 @@ import os
 import platform
 import subprocess
 import sys
+import tomllib
 from importlib.metadata import version
 from pathlib import Path
 from xml.etree import ElementTree
@@ -128,13 +129,22 @@ def main():
         )
 
     checkpoint("preflight")
+    expected = tomllib.loads(
+        (ROOT / "workstation/pyproject.toml").read_text(encoding="utf-8")
+    )["project"]["version"]
+    if summary["kit-consultoria"] != expected:
+        raise ValueError(
+            "Versão instalada diferente da revisão de teste. Recrie o ambiente de homologação."
+        )
+
     policy = Policy()
     if policy.protocol != 3 or policy.progressive or policy.retry_format:
         raise ValueError("A política padrão de revisão mudou.")
     summary["protocol"] = policy.protocol
     checkpoint("dependencies")
     run("-m", "pip", "check")
-    from kit_local import private_node, platform_check
+    from kit_local import platform_check, private_node
+
     private_node.activate()
     platform_check.ensure_node()
     checkpoint("pytest")

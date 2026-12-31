@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 from quality_gates import VERSION
-from quality_gates.profiles.typescript import BIOME, DEPCRUISE, TYPESCRIPT, KNIP
+from quality_gates.profiles.typescript import BIOME, DEPCRUISE, KNIP, TYPESCRIPT
 
 from . import browser_setup, integration
 from .core import Blocked, contained, workspace
@@ -68,6 +68,61 @@ def read(root, filename):
             "Dependências sem arquivo local compatível. Use uma imagem aprovada."
         )
     return p.read_bytes()
+
+
+def valid_pnpm(data):
+    # Não consultar a origem em texto de avisos. Validar também valores YAML
+    # decodificados e chaves de importadores, pacotes e snapshots.
+    try:
+        if any(
+            isinstance(
+                t,
+                (yaml.tokens.AliasToken, yaml.tokens.AnchorToken, yaml.tokens.TagToken),
+            )
+            for t in yaml.scan(data)
+        ):
+            return False
+        lock = yaml.safe_load(data)
+
+        def safe(value, depth=0):
+            if depth > 32:
+                return False
+            if isinstance(value, dict):
+                return all(
+                    isinstance(k, str) and safe(k, depth + 1) and safe(v, depth + 1)
+                    for k, v in value.items()
+                )
+            if isinstance(value, list):
+                return all(safe(v, depth + 1) for v in value)
+            return not isinstance(value, str) or not re.search(
+                r"(?i)(?:https?:|file:|link:|git[+:]|ssh:|workspace:|github:|gitlab:|bitbucket:|^//)",
+                value,
+            )
+
+        if not isinstance(lock, dict) or str(lock.get("lockfileVersion")) != "9.0":
+            return False
+        packages = lock.get("packages")
+        if not isinstance(packages, dict) or not packages:
+            return False
+        if not safe({k: v for k, v in lock.items() if k != "packages"}):
+            return False
+        for key, entry in packages.items():
+            if not isinstance(key, str) or not safe(key) or not isinstance(entry, dict):
+                return False
+            if not isinstance(entry.get("deprecated", ""), str) or not safe(
+                {k: v for k, v in entry.items() if k != "deprecated"}
+            ):
+                return False
+            resolution = entry.get("resolution")
+            if (
+                not isinstance(resolution, dict)
+                or set(resolution) != {"integrity"}
+                or not re.fullmatch(r"sha512-[\w+/=]+", str(resolution["integrity"]))
+            ):
+                return False
+        return True
+    except (yaml.YAMLError, RecursionError, ValueError, TypeError):
+        return False
 
 
 def inputs(root, mode):
@@ -139,29 +194,26 @@ RUN python -m pip install --no-cache-dir --require-hashes --no-deps --only-binar
         command = "npm ci --ignore-scripts --no-fund --no-audit"
     else:
         raw = read(root, "pnpm-lock.yaml")
-        try:
-            lock = yaml.safe_load(raw)
-        except (yaml.YAMLError, RecursionError) as exc:
-            raise Blocked("Lockfile pnpm inválido.") from exc
-        if (
-            not isinstance(lock, dict)
-            or str(lock.get("lockfileVersion")) != "9.0"
-            or not isinstance(lock.get("packages"), dict)
-            or not lock["packages"]
-            or re.search(
-                rb"(?:https?:|\bfile:|\blink:|git\+|workspace:|!<|[&*]\w)", raw
-            )
-            or any(
-                not isinstance(v, dict)
-                or not isinstance(v.get("resolution"), dict)
-                or set(v["resolution"]) != {"integrity"}
-                or not re.fullmatch(
-                    r"sha512-[\w+/=]+", str(v["resolution"]["integrity"])
+        if not valid_pnpm(raw):
+            raise Blocked("Confira a origem e a integridade do pnpm-lock.yaml v9.")
+        if contained(root, "pnpm-workspace.yaml").is_file():
+            workspace_data = yaml.safe_load(read(root, "pnpm-workspace.yaml"))
+            if (
+                not isinstance(workspace_data, dict)
+                or set(workspace_data)
+                - {
+                    "packages",
+                    "onlyBuiltDependencies",
+                    "ignoredBuiltDependencies",
+                    "allowBuilds",
+                }
+                or workspace_data.get("packages", []) not in ([], ["."])
+            ):
+                raise Blocked(
+                    "Workspace pnpm com múltiplos pacotes ou configuração especial exige imagem revisada."
                 )
-                for v in lock["packages"].values()
-            )
-        ):
-            raise Blocked("Confira o lockfile pnpm v9 ou utilize uma imagem aprovada.")
+            # Scripts desabilitados. A lista de builds do projeto não concede permissão.
+            files["pnpm-workspace.yaml"] = b"packages: ['.']\n"
         files["pnpm-lock.yaml"] = raw
         command = "npm install --ignore-scripts -g pnpm@10.34.11 && pnpm install --frozen-lockfile --ignore-scripts"
     return (
@@ -171,7 +223,7 @@ RUN npm_config_offline=false npx --yes -p {BIOME} biome --version && \
     npm_config_offline=false npx --yes -p {DEPCRUISE} -p {TYPESCRIPT} depcruise --version && \
     npm_config_offline=false npx --yes -p {KNIP} -p {TYPESCRIPT} knip --version
 WORKDIR /opt/kit-js
-COPY package.json *lock.* ./
+COPY package.json *lock.* {"pnpm-workspace.yaml " if "pnpm-workspace.yaml" in files else ""}./
 RUN npm_config_offline=false {command.replace("&& pnpm", "&& npm_config_offline=false pnpm")}
 WORKDIR /work
 """,

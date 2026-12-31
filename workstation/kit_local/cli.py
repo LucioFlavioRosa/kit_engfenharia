@@ -19,18 +19,18 @@ from quality_gates import VERSION, history
 from quality_gates.common import SetupError
 from quality_gates.redaction import sanitize
 
-from . import experience as ex
 from . import (
-    plans,
     diagnostics,
     indexing,
     pilot,
+    plans,
     platform_check,
     preparation,
     projects,
     runtime,
     stack,
 )
+from . import experience as ex
 from . import maintenance as manager
 from . import validation as gate_run
 from .core import Blocked, contained, exclusive, home, load, run
@@ -47,6 +47,7 @@ COMMANDS = (
     "dependencies",
     "init",
     "connect",
+    "qualify",
     "profile",
     "prepare",
     "env",
@@ -180,6 +181,17 @@ def parse(argv):
     )
     parser.add_argument("--session", help="código anônimo do ensaio")
     parser.add_argument("--input", type=Path)
+    parser.add_argument(
+        "--retry-pending",
+        action="store_true",
+        help="retomar gates aprovados da última rodada interrompida",
+    )
+    parser.add_argument(
+        "--ci-evidence",
+        action="append",
+        default=[],
+        help="apelido=relatório JSON de uma execução confiável do CI",
+    )
     parser.add_argument(
         "--repeat",
         type=int,
@@ -835,6 +847,7 @@ def operate(args, env):
         planned.authorize(False)
         stack.plan(env, testing=True).authorize(False)
     if args.action == "prepare":
+        preparation.provision(args, roots, plan)
         indexing.prepare(args, env, roots, tools_only=True)
         configs = configure(args, env, "install")
         indexing.progress("Preparando serviços")
@@ -907,7 +920,7 @@ def operate(args, env):
         if "database" in plan:
             services = preparation.managed_database(planned, services, plan["database"])
         preparation.remember_plan(args, env, roots, plan, result)
-        preparation.summarize(result, plan, roots, services)
+        preparation.summarize(result, plan, roots, services, execution=(args, env))
     if action in ("up", "test", "check", "quick", "down"):
         tests = (
             ("passed" if result["ok"] else "failed")
@@ -944,12 +957,18 @@ def idle(env, minutes):
 
 
 def perform(args):
+    if (args.retry_pending or args.ci_evidence) and args.action != "prepare":
+        raise Blocked("Use --retry-pending e --ci-evidence apenas com prepare.")
     if args.existing and (
         args.action != "prepare" or args.workspace or args.root or args.repos
     ):
         raise Blocked(
             "Use --existing somente com prepare de um cadastro já verificado."
         )
+    if args.action == "qualify":
+        from . import qualification
+
+        return qualification.run(args)
     if args.action == "connect":
         from .connect import connect
 

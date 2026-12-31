@@ -1,6 +1,6 @@
 # Ambientes de consultoria
 
-**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0rc5` oferece o comando `kit` e requer `quality-gates 2.1.1rc1`. Os gates podem ser instalados separadamente. Consulte a [homologação da dev11 no Windows](resultado-dev11.md) e a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
+**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0rc7` oferece o comando `kit` e requer `quality-gates 2.1.1rc2`. Os gates podem ser instalados separadamente. Consulte a [homologação da dev11 no Windows](resultado-dev11.md) e a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
 
 No macOS, o diagnóstico e a revisão procuram primeiro o comando `claude` no PATH. Se estiver ausente, o kit procura o CLI no diretório versionado do aplicativo Claude, começando pela versão mais recente. Para essa descoberta automática exige o binário executável, sem desvios por links simbólicos e com assinatura válida da Anthropic. Sem confirmação da assinatura, o kit ignora o candidato. Nenhum alias ou configuração de shell é criado. O login no app e a sessão do CLI podem ser diferentes. Confirme ambos os revisores com `quality-gates doctor --auth --json` em um projeto configurado para revisão cruzada.
 
@@ -25,7 +25,7 @@ sh install.sh --dry-run
 sh install.sh
 ```
 
-No Windows, abra o PowerShell 7 ou superior (`pwsh`). O instalador detecta o Windows PowerShell 5.1 antes de alterar a máquina. Uma cópia portátil aprovada funciona sem instalação global. Se usar essa opção, inclua a pasta do `pwsh` no PATH apenas desta sessão para que os subprocessos também o encontrem.
+O instalador aceita Windows PowerShell 5.1 e PowerShell 7. A seleção automática prioriza Python 3.12 e 3.11. Uma cópia portátil aprovada funciona sem instalação global. Se usar essa opção, inclua a pasta do `pwsh` no PATH apenas desta sessão para que os subprocessos também o encontrem.
 
 ```powershell
 .\install.ps1 -DryRun
@@ -113,7 +113,7 @@ Parta do [exemplo sintético de quatro serviços](../examples/consultoria/kit.to
 
 ```toml
 [kit]
-version = "2.1.1rc1"
+version = "2.1.1rc2"
 mode = "docker"
 language = "python"
 source = "app"
@@ -138,7 +138,7 @@ base = "origin/main"
 A imagem de referência contém as dependências de gates para o exemplo Python. Acrescente as dependências específicas do seu projeto durante o build aprovado. Em uma pasta de build vazia, coloque apenas o wheel verificado da candidata e o [Dockerfile](../workstation/containers/Dockerfile).
 
 ```sh
-docker build -t kit-gates:2.1.1rc1 .
+docker build -t kit-gates:2.1.1rc2 .
 kit gates --client loja --project api --apply --trust --output local.json
 kit compare --input local.json --against ci.json --json
 ```

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import tomllib
 
@@ -66,7 +67,7 @@ def inspect_ci(root):
                     match = re.fullmatch(
                         r"LucioFlavioRosa/kit_engfenharia/(?:gates|\.github/workflows/quality-gates\.yml)@(v[\d.]+(?:rc\d+)?|[a-fA-F0-9]{40}|kit-consultoria-v[\d.]+rc\d+|main)",
                         value,
-                        re.I,
+                        re.IGNORECASE,
                     )
                     if match:
                         refs.add(match[1])
@@ -144,7 +145,7 @@ def generate(roots, *, build=False):
             )
             if not isinstance(policy, dict):
                 raise Blocked("Revise a política de testes do projeto.")
-            for field in ("min_tests", "required_suites"):
+            for field in ("min_tests", "required_suites", "allowed_skips"):
                 if field in policy:
                     options[field] = policy[field]
         if build:
@@ -158,13 +159,25 @@ def generate(roots, *, build=False):
             else:
                 options["build"] = "base"
         projects[alias] = options
-    return probes.validate({"gates": True, "projects": projects}, roots)
+    from .contracts import enrich
+
+    return enrich(roots, {"gates": True, "projects": projects})[0]
 
 
-def fingerprint(roots):
+def plan_id(roots, plan):
+    payload = {
+        "schema": 1,
+        "gates": VERSION,
+        "plan": plan,
+        "inputs": fingerprint(roots, portable=True),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def fingerprint(roots, *, portable=False):
     digest = hashlib.sha256(VERSION.encode())
     for alias, root in sorted(roots.items()):
-        digest.update(f"{alias}\0{root.resolve()}\0".encode())
+        digest.update(f"{alias}\0{root.resolve() if not portable else 0}\0".encode())
         files = list(workflows(root)) + [
             contained(root, x)
             for x in (
@@ -172,6 +185,15 @@ def fingerprint(roots):
                 "quality-gates.toml",
                 "requirements-dev.txt",
                 "pyproject.toml",
+                "kit.validation.toml",
+                "openapi.json",
+                "openapi.yaml",
+                "openapi.yml",
+                "requirements.txt",
+                "requirements-prod.txt",
+                "pytest.ini",
+                "Dockerfile",
+                "pnpm-workspace.yaml",
             )
         ]
         folder = probes.browser_root(root)
@@ -183,9 +205,19 @@ def fingerprint(roots):
                 "package.json",
                 "yarn.lock",
                 "bun.lock",
+                "pnpm-workspace.yaml",
+                "Dockerfile",
+                "tsconfig.json",
                 *probes.CONFIGS,
             )
         )
+        for location in (root, folder):
+            for filename in sorted(location.iterdir()):
+                if re.fullmatch(
+                    r"(?:(?:vite|vitest|playwright)(?:[.][\w-]+)*[.]config[.][cm]?[jt]s|(?:docker-)?compose(?:[.][\w-]+)*[.]ya?ml|Dockerfile[.][\w.-]+)",
+                    filename.name,
+                ):
+                    files.append(contained(location, filename.name))
         for path in files:
             if path.is_file():
                 if path.stat().st_size > 32_000_000:
@@ -193,7 +225,11 @@ def fingerprint(roots):
                 digest.update(
                     path.relative_to(root).as_posix().encode()
                     + b"\0"
-                    + hashlib.sha256(path.read_bytes()).digest()
+                    + hashlib.sha256(
+                        path.read_bytes().replace(b"\r\n", b"\n")
+                        if portable
+                        else path.read_bytes()
+                    ).digest()
                 )
     return digest.hexdigest()
 
@@ -225,7 +261,28 @@ def restore(client, roots):
     return probes.validate(row.get("plan"), roots)
 
 
+def pending(roots, plan):
+    from .contracts import enrich
+
+    _, gaps = enrich(roots, {})
+    return gaps
+
+
 def select(args, roots, mode):
+    from .contracts import enforce
+
+    result = _select(args, roots, mode)
+    if mode == "docker" and (
+        result
+        or any(
+            contained(root, "kit.validation.toml").is_file() for root in roots.values()
+        )
+    ):
+        enforce(roots, result)
+    return result
+
+
+def _select(args, roots, mode):
     if args.input:
         return probes.validate(load(args.input), roots)
     if mode != "docker":
@@ -234,6 +291,10 @@ def select(args, roots, mode):
         saved = restore(args.client, roots)
         if saved is not None:
             return saved
+        if any(
+            contained(root, "kit.validation.toml").is_file() for root in roots.values()
+        ):
+            return generate(roots, build=True)
         if not all(
             contained(root, "quality-gates.toml").is_file() and any(workflows(root))
             for root in roots.values()

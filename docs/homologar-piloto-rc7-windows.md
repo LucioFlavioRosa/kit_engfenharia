@@ -1,0 +1,34 @@
+# Homologação independente da RC7 no Windows
+
+O assistente executa as operações técnicas. O analista só fornece a referência e os links. A aprovação depende de evidência e escopo. Registre cada fase mesmo se outra estiver bloqueada.
+
+## Instalação e preservação
+
+1. Confirme que a origem é LucioFlavioRosa/kit_engfenharia e que a tag é `kit-consultoria-v0.1.0rc7`. Resolva o SHA e anote a revisão. Leia AGENTS.md, a integração da estação e a [política](politica-validacao.md). Não use main, v2, um ZIP antigo ou scripts transferidos diretamente ao interpretador.
+2. Antes de instalar, inventarie o ambiente, instalação anterior, volumes, redes, contêineres e espaço livre. Preserve o que já existe. Use pastas temporárias curtas, teste também em caminho com espaços e acentos. Não edite os clones de trabalho. Confira o instalador em prévia no PowerShell 5.1 e, se disponível, no 7. Verifique o seletor py, o executável escolhido e a versão efetivamente instalada. Priorize Python 3.12 e depois 3.11. Não troque o Python ou o Node globais. Confirme `kit-consultoria 0.1.0rc7` e `quality-gates 2.1.1rc2`. Preserve a instalação anterior. Teste reversão e reinstalação apenas em prefixo descartável.
+3. Restrinja a autorização ao ambiente local, sem publicação, credenciais no chat, produção, cargas em bancos ativos ou envio dos projetos a outro serviço de IA. Use somente as operações autorizadas. Registre bloqueios em vez de contorná-los.
+
+## Ensaios do kit
+
+Execute em série. Separe o que exige Docker ou rede. Evite que as variáveis de um ensaio contaminem o próximo.
+
+1. Crie ambiente virtual de teste com os dois pacotes desta revisão e pytest-xdist 3.8.0. Use o Node 22 privado do kit quando necessário e instale CodeGraph 1.6.7 no ambiente privado. Execute `python workstation/tests/ci_compatibility.py PASTA_NOVA --index` antes de ativar variáveis de testes Docker. Verifique o resumo do instalador e da jornada.
+2. Execute `python workstation/tests/ci_regression.py --focused --compare --workers 2` e `python workstation/tests/ci_regression.py`. Compare por teste. Repita a regressão do Windows com 3.11.4 se disponível. Registre pulos com causa e não some conjuntos sobrepostos.
+3. Com Docker local autorizado, obtenha a imagem usando `kit_local.images.prepare(Path.cwd(), "base")` no ambiente instalado. Use a tag devolvida em KIT_TEST_IMAGE. Confira as imagens postgres:17-alpine, mcr.microsoft.com/azure-storage/azurite:3.33.0, python:3.12-slim e node:22-slim. Defina KIT_DOCKER_TESTS=1 e KIT_RC4_SERVICES=1 no processo. Execute `python -m pytest -q -rs workstation/tests` e confira a execução de test_pilot7.py.
+4. Execute `python workstation/tests/ci_browser.py` com KIT_TEST_CHROME=1. Repita com KIT_TEST_PNPM=1. Registre o canal de navegador efetivamente testado. Chrome não comprova Edge. Teste o navegador gerenciado separadamente se houver espaço e autorização. Teste também o front sintético com `python workstation/tests/ci_front6.py pnpm --trust` e npm, com pnpm 10.34.11 temporário. A mesma receita deve repetir três vezes.
+5. Em projetos sintéticos, confira aviso com link no pnpm e recusa de origem indevida, navegador detectado sem execução, ausência de serviço, JUnit vazio, falha plantada e pulo não autorizado. Exija bloqueio. Valide a segunda URL local, títulos com vírgula e acento, alteração de Dockerfile, Vitest e workspace. Confirme bloqueio antecipado de receita incompatível e recuperação com `--retry-pending` após interrupção. Mude imagem ou commit e confirme que a aprovação anterior não foi reutilizada. Confira divergência entre versões do CI e da estação. Use somente evidências sintéticas na simulação.
+
+## Projetos informados no chat
+
+1. Execute o fluxo de links documentado na integração. Use cadastro separado e raiz nova para a homologação. Confira URL, SHA, branch e limpeza de cada cópia. Registre as duas execuções do CodeGraph e o estado dos índices. Compare a prévia JSON do executável direto com a obtida pelo assistente na mesma máquina, sem modificar o plano. Um CLI ausente deve constar como não testado.
+2. Rode a prévia oficial de `kit prepare --client APELIDO --auto-plan --build-images --provision --json`. Se depender de uma ferramenta, autorize somente o previsto, refaça a prévia e preserve os bloqueios. Use `--existing` apenas se uma pilha identificada pertencer aos clones verificados. Confira política, receitas, serviços e permissões antes de acrescentar `--apply --trust`. Não crie manualmente JSON, perfis, scripts, imagens, mínimos, dispensas ou configuração de banco para transformar uma recusa em aprovação. Não execute Playwright contra uma pilha preservada.
+3. Nos projetos sem política, registre o estado oficial e prossiga com `kit qualify --client APELIDO --json`. Depois de revisar, repita com `--apply --trust`. Anote o identificador do plano, imagens, tempos, contagens, códigos de saída e categorias de pulos. O ensaio é independente do ambiente oficial. Não apresente seu resultado como liberação. Se for necessário testar a composição original, use uma pilha inteiramente descartável e apenas quando as definições dos próprios projetos bastarem. Registre à parte qualquer intervenção.
+4. No CAPEX, confira o nome da pasta do front esperada pelo Compose, o pacote e o modo de execução do otimizador, a preparação do banco, a existência de ddl_resultado_migracao_02.sql e o estado real de Service Bus. O serviço em execução não garante fila funcional. Confira /healthz, /readyz, /api/openapi.json e as rotas de leitura pelo front quando disponíveis. Não invente a migração ausente. Verifique o DOM e respostas da API somente com dados locais autorizados. Não dispare uma otimização real.
+5. Se existir uma evidência genuína de CI do mesmo commit, informe-a ao kit com `--ci-evidence apelido=ARQUIVO`. Sem evidência, deixe a paridade sem comprovação. Não altere workflows ou tags.
+6. Compare o inventário final com o inicial. Remova apenas recursos descartáveis criados para o ensaio e identificados como próprios. Preserve os relatórios. Nunca faça limpeza global. Registre espaço, imagens novas e pendências.
+
+## Entrega
+
+Grave relatorio-homologacao-rc7.md e resultados-homologacao-rc7.json em Downloads/Homologacao-kit-rc7. Separe em cada etapa o resultado automático, as intervenções do assistente, as ações da pessoa e o que ficou sem validação. Informe versões, SHA, tempos, contagens por suíte, pulos, motivo real dos bloqueios, códigos de saída, estado do CI, recursos preservados, regressões e recomendação. Exclua caminhos pessoais, segredos, conteúdo dos projetos e logs brutos.
+
+A aprovação autônoma exige o processo oficial completo, sem intervenções técnicas improvisadas, com todas as validações obrigatórias e sem falhas ocultas. Um teste de referência, uma aplicação acessível e a aprovação dos gates são evidências diferentes.
