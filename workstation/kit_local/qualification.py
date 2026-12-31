@@ -60,8 +60,22 @@ def recipe(root):
             steps.append("npm run lint")
         if scripts.get("build") in ("vite build", "tsc -b && vite build"):
             steps.append("npm run build")
+        # Vitest 4 removeu minWorkers. Conferir o lockfile, nunca interpolar a versão no shell.
+        if mode == "npm":
+            version = (
+                json.loads(files["package-lock.json"])["packages"]
+                .get("node_modules/vitest", {})
+                .get("version", "")
+            )
+            legacy = bool(re.match(r"^[123]\.", str(version)))
+        else:
+            majors = set(
+                re.findall(rb"(?m)^  ['\"]?vitest@(\d+)\.", files["pnpm-lock.yaml"])
+            )
+            legacy = bool(majors) and majors <= {b"1", b"2", b"3"}
         steps.append(
-            "./node_modules/.bin/vitest run --reporter=junit --outputFile=/out/tests.xml --maxWorkers=2 --minWorkers=1"
+            "./node_modules/.bin/vitest run --reporter=junit --outputFile=/out/tests.xml --maxWorkers=2"
+            + (" --minWorkers=1" if legacy else "")
         )
         install = (
             "npm ci --ignore-scripts --no-fund --no-audit"

@@ -72,3 +72,17 @@ def test_w02_w05(tmp_path):
         discovery.inspect({"a": api})["components"]["a"]["services"]["db"]["role"]
         == "postgres"
     )
+
+
+@pytest.mark.parametrize(("version", "legacy"), [("2.1.4", True), ("4.1.11", False)])
+def test_vitest_flags(tmp_path, version, legacy):
+    folder = front(tmp_path)
+    package = folder / "package.json"
+    data = json.loads(package.read_bytes())
+    data["devDependencies"]["vitest"] = "^" + version
+    package.write_text(json.dumps(data))
+    lock = folder / "pnpm-lock.yaml"
+    lock.write_text(lock.read_text().replace("vitest@2.0.0", "vitest@" + version))
+    command = qualification.recipe(tmp_path)[3]
+    assert ("--minWorkers" in command) == legacy
+    assert "--maxWorkers=2" in command and "--reporter=junit" in command
