@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import platform_check, validation
@@ -89,6 +91,7 @@ def provision(root, row, services, roots):
                 **native_env(tmp),
                 "PATH": os.environ["PATH"],
                 "CI": "1",
+                "PLAYWRIGHT_BROWSERS_PATH": str(tmp / "browsers"),
                 "NPM_CONFIG_USERCONFIG": os.devnull,
                 "NPM_CONFIG_GLOBALCONFIG": str(tmp / "empty.npmrc"),
             }
@@ -162,11 +165,33 @@ def provision(root, row, services, roots):
                     env=env,
                     timeout=600,
                 )
+            override = None
+            cfg = contained(work, "playwright.config.ts")
+            if (
+                engine == "system"
+                and sys.platform == "darwin"
+                and cfg.is_file()
+                and not Path("/Applications/Microsoft Edge.app").exists()
+                and Path("/Applications/Google Chrome.app").is_dir()
+                and "channel: 'msedge'" in cfg.read_text(encoding="utf-8-sig")
+            ):
+                override = contained(work, "kit-browser.config.ts")
+                with override.open("x", encoding="utf8") as stream:
+                    stream.write(
+                        "import config from './playwright.config'; export default {...config,use:{...config.use,channel:'chrome'}};"
+                    )
             result = probes.browser(
                 {k: v for k, v in row.items() if k not in ("engine", "provision")},
                 services,
                 {**roots, row["project"]: project},
+                **({"browser_cache": tmp / "browsers"} if engine != "system" else {}),
+                **({"override": override} if override else {}),
             )
-            return {**result, "prepared": "isolated", "engine": engine}
+            return {
+                **result,
+                "prepared": "isolated",
+                "engine": "chrome" if override else engine,
+                "channel_override": "msedge_to_chrome" if override else None,
+            }
     except (Blocked, OSError, ValueError, KeyError, AttributeError, TypeError):
         return {"status": "provision_failed"}

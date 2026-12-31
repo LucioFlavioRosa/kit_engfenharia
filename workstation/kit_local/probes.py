@@ -6,7 +6,6 @@ import http.client
 import json
 import re
 import shutil
-import tomllib
 from urllib.parse import urlencode
 
 from quality_gates.executables import front_compatible, probe
@@ -217,15 +216,9 @@ def endpoint(row, services):
 
 
 def browser_root(root):
-    config = contained(root, "quality-gates.toml")
-    if not config.exists():
-        return root
-    folder = tomllib.loads(config.read_text(encoding="utf-8-sig")).get(
-        "project_dir", ""
-    )
-    if not isinstance(folder, str):
-        raise Blocked("Confira a subpasta do projeto.")
-    return contained(root, folder) if folder else root
+    from .discovery import application
+
+    return application(root)
 
 
 def browser_state(root):
@@ -279,7 +272,7 @@ def approved_skips(report, allowed, total):
     )
 
 
-def browser(row, services, roots):
+def browser(row, services, roots, *, browser_cache=None, override=None):
     validate({"browser": row}, roots)
     urls = browser_urls(row, services)
     if row.get("dependencies") and not urls:
@@ -313,12 +306,21 @@ def browser(row, services, roots):
         "BASE_URL": url,
         "CI": "1",
     }
+    if browser_cache:
+        env["PLAYWRIGHT_BROWSERS_PATH"] = str(browser_cache)
     try:
         proc = run(
-            [node, str(runner), "test", "--reporter=json", "--forbid-only"],
+            [
+                node,
+                str(runner),
+                "test",
+                "--reporter=json",
+                "--forbid-only",
+                *([f"--config={override}"] if override else []),
+            ],
             cwd=root,
             env=env,
-            timeout=900,
+            timeout=1800,
             check=False,
         )
         report = json.loads(proc.stdout)

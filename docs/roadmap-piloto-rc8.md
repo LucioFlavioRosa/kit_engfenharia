@@ -1,6 +1,6 @@
 # Piloto RC8 — preparação automática de projetos existentes
 
-**Estado** — roadmap revisado após a homologação final da RC7 no Windows e o controle no Mac em 31/12/2026. Mantidas as 28 etapas, os 20 cenários e os dez critérios de publicação. A implementação da RC8 ainda não começou. A RC7 permanece indicada apenas para avaliação técnica acompanhada.
+**Estado** — roadmap revisado após a homologação final da RC7 no Windows e o controle no Mac em 31/12/2026. Mantidas as 28 etapas, os 20 cenários e os dez critérios de publicação. A implementação candidata está em homologação. Consultar [o escopo e os limites do ensaio](escopo-piloto-rc8.md). A RC7 permanece indicada apenas para avaliação técnica acompanhada.
 
 **Objetivo** — demonstrar que um analista consegue preparar projetos de arquiteturas diferentes apenas com os links, sem alterar os repositórios. As prioridades da RC8 são generalização, robustez e facilidade de adoção.
 
@@ -22,7 +22,7 @@ No Mac e no Windows, a qualificação sem serviços do mesmo backend teve 1.573 
 
 ### Achados do Windows e testes de aceitação
 
-Os códigos W01 a W11 correspondem aos IDs 1 a 11 do relatório final. A prioridade recebida fica registrada para auditoria. A sequência de trabalho abaixo antecipa os itens que explicam falhas de várias etapas. Todos os testes de aceitação desta tabela estão pendentes na RC8.
+Os códigos W01 a W11 correspondem aos IDs 1 a 11 do relatório final. A prioridade recebida fica registrada para auditoria. A sequência de trabalho abaixo antecipa os itens que explicam falhas de várias etapas. A tabela mantém os critérios originais. Cada aceite depende das evidências da revisão, independentemente do código implementado.
 
 | ID e prioridade original | Achado | Etapas | Evidência exigida para encerrar |
 |---|---|---|---|

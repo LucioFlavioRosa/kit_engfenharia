@@ -310,8 +310,12 @@ def register(
 
 
 def describe(root):
+    from .discovery import metadata
+
+    layout = metadata(root)
     branch = git(root, "branch", "--show-current").stdout.strip()
     return {
+        **layout,
         "branch": branch or "HEAD",
         "commit": git(root, "rev-parse", "HEAD").stdout.strip(),
         "dirty": bool(git(root, "status", "--porcelain").stdout),
@@ -333,6 +337,8 @@ def describe(root):
                 ("package.json", "Node"),
             )
             if (root / filename).is_file()
+            or layout["directory"]
+            and (root / layout["directory"] / filename).is_file()
         ],
     }
 

@@ -155,6 +155,11 @@ def parse(argv):
         action="store_true",
         help="autorizar dependências básicas ausentes durante prepare",
     )
+    parser.add_argument(
+        "--integrated",
+        action="store_true",
+        help="Qualificação com serviços descartáveis do CI",
+    )
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--level", choices=("guided", "summary", "direct"), default="summary"
@@ -280,6 +285,22 @@ def checked(result, *, message="Operação concluída.", state="concluído"):
     return result
 
 
+def discovery_for(env):
+    from . import discovery, journey
+
+    roots = projects.verified(env)
+    return (
+        journey.plan(roots, env)
+        if len(roots) > 1
+        and env["mode"] == "docker"
+        and not any(
+            manager.policy(r) or (r / "kit.validation.toml").exists()
+            for r in roots.values()
+        )
+        else discovery.inspect(roots)
+    )
+
+
 def diagnostic(env, mode=None, auth=False):
     if env and mode and env["mode"] != mode:
         raise Blocked("O modo diverge do cadastro do cliente.")
@@ -304,6 +325,10 @@ def diagnostic(env, mode=None, auth=False):
             else "pronto"
         )
     if env:
+        info["discovery"] = discovery_for(env)
+        info["issues"].extend(
+            f"{b['project']} · {b['action']}" for b in info["discovery"]["blockers"]
+        )
         info["client"] = env["client"]
         info["projects"] = {}
         for alias, root in projects.verified(env).items():
@@ -635,6 +660,22 @@ def local_command(args, env):
                 "Imagem diferente da aprovada. Revise a prévia do plano de preparação."
             )
         image = args.image or options.get("image") or "kit-gates:" + VERSION
+        recovery = None
+        if (
+            not native
+            and not args.image
+            and not options.get("image")
+            and not options.get("build")
+        ):
+            from . import discovery
+
+            mode = discovery.inspect({"project": root})["components"]["project"].get(
+                "build"
+            )
+            if mode:
+                recovery = {"recipe": mode, "action": "verify_or_build"}
+                options = {**options, "build": mode}
+
         base = manager.policy(root).get("kit", {}).get("base", "origin/main")
         if not args.trust or not args.apply:
             return {
@@ -642,6 +683,7 @@ def local_command(args, env):
                 "base": base,
                 "runtime": "host" if native else image,
                 "options": options,
+                "recovery": recovery,
                 "rounds": args.repeat,
                 "ci": plans.inspect_ci(root),
                 "state": "prévia" if not args.apply else "bloqueado",
@@ -807,6 +849,10 @@ def operate(args, env):
             indexing.progress("Conferindo projetos, políticas e plano")
         roots = projects.verified(env)
         args.client = env["client"]
+        from . import journey
+
+        if journey.applicable(args, env, roots):
+            return journey.execute(args, env, roots, journey.plan(roots, env))
         plan = preparation.checks(args, roots, env["mode"])
         if args.existing:
             return preparation.existing(args, env, roots, plan, diagnostic)
@@ -965,6 +1011,8 @@ def perform(args):
         raise Blocked(
             "Use --existing somente com prepare de um cadastro já verificado."
         )
+    if args.integrated and args.action != "qualify":
+        raise Blocked("Use --integrated apenas com qualify.")
     if args.action == "qualify":
         from . import qualification
 
@@ -1091,6 +1139,11 @@ def perform(args):
             changes = platform_check.dependencies(missing, apply=args.apply)
             if not args.apply or not all(item["verified"] for item in changes):
                 return {
+                    **(
+                        {"discovery": discovery_for(known)}
+                        if not (args.root or args.repos) and args.auto_plan
+                        else {}
+                    ),
                     "dependencies": changes,
                     "ok": not args.apply,
                     "message": "Confira o plano de dependências e as licenças."

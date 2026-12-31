@@ -182,6 +182,7 @@ def fingerprint(roots, *, portable=False):
             contained(root, x)
             for x in (
                 "kit.toml",
+                "kit.dependencies.toml",
                 "quality-gates.toml",
                 "requirements-dev.txt",
                 "pyproject.toml",

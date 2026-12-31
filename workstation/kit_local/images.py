@@ -197,20 +197,43 @@ RUN python -m pip install --no-cache-dir --require-hashes --no-deps --only-binar
         if not valid_pnpm(raw):
             raise Blocked("Confira a origem e a integridade do pnpm-lock.yaml v9.")
         if contained(root, "pnpm-workspace.yaml").is_file():
-            workspace_data = yaml.safe_load(read(root, "pnpm-workspace.yaml"))
+            try:
+                workspace_data = yaml.safe_load(read(root, "pnpm-workspace.yaml"))
+            except yaml.YAMLError as exc:
+                raise Blocked("pnpm-workspace.yaml · YAML inválido.") from exc
+            if isinstance(workspace_data, dict):
+                if any(
+                    not isinstance(workspace_data.get(field, []), list)
+                    or any(
+                        not isinstance(v, str) for v in workspace_data.get(field, [])
+                    )
+                    for field in ("onlyBuiltDependencies", "ignoredBuiltDependencies")
+                ) or not isinstance(workspace_data.get("allowBuilds", {}), dict):
+                    raise Blocked(
+                        "pnpm-workspace.yaml · configuração de builds inválida."
+                    )
+            if (
+                isinstance(workspace_data, dict)
+                and "strictDepBuilds" in workspace_data
+                and type(workspace_data["strictDepBuilds"]) is not bool
+            ):
+                raise Blocked(
+                    "pnpm-workspace.yaml · strictDepBuilds deve ser booleano."
+                )
             if (
                 not isinstance(workspace_data, dict)
                 or set(workspace_data)
                 - {
                     "packages",
                     "onlyBuiltDependencies",
+                    "strictDepBuilds",
                     "ignoredBuiltDependencies",
                     "allowBuilds",
                 }
                 or workspace_data.get("packages", []) not in ([], ["."])
             ):
                 raise Blocked(
-                    "Workspace pnpm com múltiplos pacotes ou configuração especial exige imagem revisada."
+                    "pnpm-workspace.yaml · Workspace pnpm com múltiplos pacotes ou configuração especial exige imagem revisada."
                 )
             # Scripts desabilitados. A lista de builds do projeto não concede permissão.
             files["pnpm-workspace.yaml"] = b"packages: ['.']\n"

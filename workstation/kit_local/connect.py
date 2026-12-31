@@ -124,7 +124,8 @@ def inspect(root):
             & {"README.md", "CONTEXT.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md"}
         ),
         "manifests": sorted(
-            files
+            set(info["manifests"])
+            | files
             & {
                 "package.json",
                 "package-lock.json",

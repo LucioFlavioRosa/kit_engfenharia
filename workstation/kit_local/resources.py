@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import re
 import os
-import stat
+import re
 import shutil
+import stat
 from contextlib import contextmanager
 from uuid import uuid4
 
@@ -104,7 +104,7 @@ def recover():
                 or active(ticket["pid"], ticket["started"])
             ):
                 continue
-            if set(x.name for x in path.iterdir()) - {
+            if {x.name for x in path.iterdir()} - {
                 "owner.json",
                 "project",
                 "driver",
@@ -131,7 +131,11 @@ def recover():
                 if re.fullmatch("[a-f0-9]{64}", ident) and (
                     alias == name
                     if prefix == "kit-check-"
-                    else re.fullmatch(name + r"-(postgres|azurite)[0-3]", alias)
+                    else re.fullmatch(
+                        name
+                        + r"(?:-(?:postgres[0-3]|azurite[0-3]|edge)|[-_](?:api|web|pace)[01][-_]1)",
+                        alias,
+                    )
                 ):
                     docker(["container", "rm", "--force", "-v", ident], timeout=90)
             if prefix == "kit-test-":
@@ -148,7 +152,9 @@ def recover():
                 )
                 for row in data.stdout.splitlines():
                     ident, _, alias = row.partition(" ")
-                    if alias == name and re.fullmatch("[a-f0-9]{64}", ident):
+                    if alias in (name, name + "-edge") and re.fullmatch(
+                        "[a-f0-9]{64}", ident
+                    ):
                         docker(["network", "rm", ident])
         cleanup(path)
         recovered += 1

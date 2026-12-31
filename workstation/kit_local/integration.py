@@ -135,13 +135,22 @@ def wait_service(container, kind):
 
 
 @contextmanager
-def isolated_services(options, groups, operation=None):
+def isolated_services(options, groups, operation=None, *, postgres=None):
     """Cada worker tem serviços próprios. Só excluir recursos com rótulo desta chamada."""
     services = options.get("services", [])
     if not services:
         yield "none", []
         return
-    images = {kind: resolve(CATALOG[kind]) for kind in services}
+    if postgres and postgres not in {
+        "postgres:17-alpine",
+        "postgres:18-alpine",
+        "postgres:16-alpine",
+    }:
+        raise Blocked("Versão do PostgreSQL sem receita aprovada.")
+    images = {
+        kind: resolve(postgres if kind == "postgres" and postgres else CATALOG[kind])
+        for kind in services
+    }
     key = "kit-test-" + (operation or uuid4().hex)
     label = "io.kit.local=" + key
     credentials = []

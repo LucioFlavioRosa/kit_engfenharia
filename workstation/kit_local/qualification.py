@@ -6,13 +6,24 @@ import hashlib
 import json
 import re
 import time
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 from uuid import uuid4
 
 from quality_gates.suite_evidence import evidence
 
-from . import contracts, images, maintenance, plans, probes, projects, validation
+from . import (
+    contracts,
+    discovery,
+    images,
+    integration,
+    maintenance,
+    plans,
+    probes,
+    projects,
+    validation,
+)
 from .core import Blocked, contained, name, workspace
 from .platform_check import docker
 
@@ -37,6 +48,7 @@ def sources(entries):
 
 
 def recipe(root):
+    root = probes.browser_root(root)
     if contained(root, "package.json").is_file():
         mode = "pnpm" if contained(root, "pnpm-lock.yaml").is_file() else "npm"
         files, _ = images.inputs(root, mode)
@@ -116,9 +128,17 @@ def inspect(roots):
         state = projects.describe(root)
         if state["dirty"]:
             raise Blocked("A homologação de referência requer cópias Git limpas.")
-        spec = contracts.policy(root)
-        routes = contracts.discover(root)
-        ci = plans.inspect_ci(root)
+        try:
+            spec = contracts.policy(root)
+            routes = contracts.discover(root)
+            ci = plans.inspect_ci(root)
+        except Blocked as e:
+            info[alias] = {
+                "commit": state["commit"],
+                "browser": "unverified",
+                "issue": str(e),
+            }
+            continue
         row = {
             "commit": state["commit"],
             "ci": ci,
@@ -129,22 +149,33 @@ def inspect(roots):
             "configured": contained(root, "quality-gates.toml").is_file(),
         }
         try:
+            row.update(discovery.metadata(root))
             recipes[alias] = recipe(root)
             row["recipe"] = recipes[alias][0]
-        except Blocked as exc:
-            row["issue"] = str(exc)
+        except (ValueError, OSError) as exc:
+            row["issue"] = (
+                str(exc) if isinstance(exc, Blocked) else "Manifesto inválido."
+            )
         info[alias] = row
     return info, recipes
 
 
-def build(recipe):
+def build(recipe, label):
     _, files, dockerfile, _ = recipe
     with workspace("baseline-") as tmp:
         for filename, data in files.items():
             (tmp / filename).write_bytes(data)
         (tmp / "Dockerfile").write_text(dockerfile, encoding="utf-8")
         result = docker(
-            ["build", "-q", str(tmp)],
+            [
+                "build",
+                "-q",
+                "--label",
+                label,
+                "--tag",
+                "kit-baseline:" + label.split("=")[1],
+                str(tmp),
+            ],
             timeout=1200,
             reason="Falha ao preparar a imagem de homologação. Confira versões e acesso ao registro.",
         )
@@ -154,7 +185,7 @@ def build(recipe):
         return image
 
 
-def execute(root, image, command, options):
+def execute(root, image, command, options, network="none", credentials=None):
     with workspace("baseline-") as tmp:
         project = tmp / "project"
         validation.snapshot(root, project)
@@ -169,7 +200,12 @@ def execute(root, image, command, options):
                     container,
                     "--rm",
                     "--network",
-                    "none",
+                    network,
+                    *[
+                        arg
+                        for k, v in (credentials or {}).items()
+                        for arg in ("-e", f"{k}={v}")
+                    ],
                     "--cap-drop",
                     "ALL",
                     "--security-opt",
@@ -183,7 +219,7 @@ def execute(root, image, command, options):
                     "-e",
                     "CI=true",
                     "-v",
-                    str(project) + ":/src:ro",
+                    str(probes.browser_root(project)) + ":/src:ro",
                     "-v",
                     str(out) + ":/out",
                     image,
@@ -197,6 +233,17 @@ def execute(root, image, command, options):
         finally:
             docker(["rm", "-f", container], check=False)
         report = evidence(out / "tests.xml", options)
+        if report["skipped"]:
+            collection = sum(
+                s.get("message") == "collection skipped"
+                for s in ET.parse(out / "tests.xml").iter("skipped")
+            )
+            report.update(
+                collection_skips=collection, case_skips=report["skipped"] - collection
+            )
+            if collection:
+                report.update(complete=False, reason="collection_skipped")
+
         return {
             "status": "passed"
             if process.returncode == 0 and report["complete"]
@@ -239,12 +286,46 @@ def run(args):
     else:
         roots = sources(args.repos)
     info, recipes = inspect(roots)
-    plan = plans.generate(roots)
+    analysis = discovery.inspect(roots)
+    plan = {"projects": {}}
+    for alias, root in roots.items():
+        try:
+            plan["projects"][alias] = plans.generate({alias: root})["projects"][alias]
+        except (ValueError, OSError) as exc:
+            recipes.pop(alias, None)
+            info[alias]["issue"] = (
+                str(exc) if isinstance(exc, Blocked) else "Política inválida."
+            )
+    for problem in analysis["blockers"]:
+        alias = problem["project"]
+        if alias in info and (
+            problem["operation"] in ("resolve", "build", "tests")
+            or args.integrated
+            and problem["operation"] in ("image", "compose", "migrate")
+        ):
+            recipes.pop(alias, None)
+            info[alias]["issue"] = problem["action"]
+    plan["integrated"] = args.integrated
+    if not analysis["order"]:
+        recipes.clear()
+    for alias in analysis["order"]:
+        if any(
+            dep not in recipes for dep in analysis["components"][alias]["dependencies"]
+        ):
+            recipes.pop(alias, None)
+            info[alias]["issue"] = "Pré-requisito sem receita habilitada."
+
     signature = hashlib.sha256(
-        json.dumps({"projects": info, "plan": plan}, sort_keys=True).encode()
+        json.dumps(
+            {"projects": info, "plan": plan, "inventory": analysis["id"]},
+            sort_keys=True,
+        ).encode()
     ).hexdigest()
     result = {
         "scope": "repository_tests",
+        "discovery": analysis,
+        "viable": len(recipes) == len(roots),
+        "mode": "integrated" if args.integrated else "offline",
         "pending": ["environment", "quality_gates", "ci_parity"]
         + (
             ["browser"]
@@ -262,22 +343,95 @@ def run(args):
         raise Blocked(
             "Confira a prévia, os scripts e dependências antes de autorizar a homologação com --apply --trust."
         )
-    if len(recipes) != len(roots):
-        return {**result, "state": "bloqueado", "decision": "incomplete"}
-    built = {alias: build(recipe) for alias, recipe in recipes.items()}
-    for alias, root in roots.items():
-        start = time.monotonic()
+    for alias in analysis["order"] or sorted(roots):
         row = info[alias]
-        row.update(
-            execute(root, built[alias], recipes[alias][3], plan["projects"][alias])
-        )
+        root = roots[alias]
+        if alias not in recipes or any(
+            info[d].get("status") != "passed"
+            for d in analysis["components"][alias]["dependencies"]
+        ):
+            row.update(status="blocked")
+            continue
+        start = time.monotonic()
+        label = "io.kit.baseline=" + uuid4().hex
+        try:
+            image = build(recipes[alias], label)
+            opts = plan["projects"][alias]
+            services = analysis["components"][alias]["services"]
+            versions = [
+                item["image"]
+                for item in services.values()
+                if item["role"] == "postgres"
+            ]
+            pg = None
+            if args.integrated:
+                requested = opts.setdefault("services", [])
+                for item in services.values():
+                    if (
+                        item["role"] in integration.CATALOG
+                        and item["role"] not in requested
+                    ):
+                        requested.append(item["role"])
+                if len(versions) > 1:
+                    raise Blocked("Escolher o banco de teste no contrato.")
+                pg = versions[0] if versions else None
+                if pg and pg not in {
+                    "postgres:16-alpine",
+                    "postgres:17-alpine",
+                    "postgres:18-alpine",
+                }:
+                    raise Blocked("PostgreSQL sem versão aprovada.")
+                for dep in requested:
+                    ref = pg if dep == "postgres" and pg else integration.CATALOG[dep]
+                    if docker(["image", "inspect", ref], check=False).returncode:
+                        docker(["pull", ref], timeout=600)
+                row["services"] = requested
+            with integration.isolated_services(
+                opts if args.integrated else {}, 1, postgres=pg
+            ) as (network, configs):
+                row.update(
+                    execute(
+                        root,
+                        image,
+                        recipes[alias][3],
+                        opts,
+                        network,
+                        configs[0] if configs else {},
+                    )
+                )
+        except (Blocked, OSError, ValueError) as e:
+            row.update(
+                status="unavailable",
+                issue=str(e)
+                if isinstance(e, Blocked)
+                else "Confira recursos de teste.",
+            )
+        finally:
+            owned = docker(
+                ["image", "ls", "--no-trunc", "-q", "--filter", "label=" + label],
+                check=False,
+            )
+            tag = "kit-baseline:" + label.split("=")[1]
+            for identity in set(owned.stdout.split()):
+                if (
+                    re.fullmatch("sha256:[0-9a-f]{64}", identity)
+                    and integration.resolve(tag) == identity
+                ):
+                    row["cleanup"] = (
+                        "removed"
+                        if not docker(["image", "rm", tag], check=False).returncode
+                        else "retained"
+                    )
         row["seconds"] = round(time.monotonic() - start, 2)
         if (
             projects.describe(root)["dirty"]
             or projects.describe(root)["commit"] != row["commit"]
         ):
             raise Blocked("A cópia mudou durante a homologação.")
-    ok = all(s["status"] == "passed" for s in info.values())
+    ok = all(
+        s["status"] == "passed" and s.get("cleanup") != "retained"
+        for s in info.values()
+    )
     return {
         **result,
         "ok": ok,

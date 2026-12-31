@@ -196,7 +196,7 @@ def main():
                 "--only-binary=:all:",
                 "--find-links",
                 wheels,
-                "kit-consultoria==0.1.0rc7",
+                "kit-consultoria==0.1.0rc8",
                 "quality-gates==2.1.1rc2",
             )
             save("compatibility")
