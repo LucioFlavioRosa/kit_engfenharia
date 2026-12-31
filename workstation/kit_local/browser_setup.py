@@ -36,7 +36,7 @@ def same_lock(original, copied):
     return copied == original or copied == original.replace(b"\r\n", b"\n")
 
 
-def provision(root, row, services, roots):
+def provision(root, row, services, roots, *, database_target=None, specs=()):
     from . import images, probes
 
     folder = probes.browser_root(root)
@@ -186,6 +186,11 @@ def provision(root, row, services, roots):
                 {**roots, row["project"]: project},
                 **({"browser_cache": tmp / "browsers"} if engine != "system" else {}),
                 **({"override": override} if override else {}),
+                **(
+                    {"database_target": database_target, "specs": specs}
+                    if database_target
+                    else {}
+                ),
             )
             return {
                 **result,

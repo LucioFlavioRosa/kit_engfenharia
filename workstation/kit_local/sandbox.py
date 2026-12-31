@@ -8,7 +8,7 @@ import re
 import secrets
 import time
 
-from . import discovery, integration, probes, resources, validation
+from . import discovery, integration, plans, probes, resources, validation
 from .core import Blocked, contained, write
 from .platform_check import docker
 
@@ -78,6 +78,36 @@ http.createServer((req,res)=>{
         "cap_drop": ["ALL"],
         "security_opt": ["no-new-privileges"],
         "command": ["node", "-e", source, f"api{i}", *map(str, limits)],
+    }
+
+
+def fixture_contract(app):
+    # Não executar nem importar os specs. Os nomes servem apenas para diagnóstico.
+    folder = contained(app, "e2e")
+    missing = set()
+    clean = []
+    if folder.is_dir():
+        for path in sorted(folder.glob("*.spec.ts")):
+            spec = discovery.text(app, path.relative_to(app).as_posix())
+            missing.update(re.findall(r"\bprocess\.env\.(E2E_[A-Z0-9_]+)\b", spec))
+            if "process.env.REPRO_BANCO" in spec:
+                if not re.fullmatch(r"[\w-]+\.spec\.ts", path.name):
+                    raise Blocked("Nome de suíte do banco não suportado.")
+                clean.append(path.name)
+    return {
+        "clean_database": clean,
+        "unresolved": sorted(missing - {"E2E_URL", "E2E_URL_SEGUNDO"}),
+    }
+
+
+def response_valid(entry, expected, code, media):
+    if code != expected:
+        return False
+    declared = entry.get("responses", {}).get(str(code), {}).get("content", {})
+    return media in (declared or {"application/json": {}}) and media in {
+        "application/json",
+        "text/csv",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }
 
 
@@ -161,6 +191,10 @@ def blueprint(roots, report):
             if k + "=" + v in guide
         },
         "fixture": "synthetic",
+        "fixture_contract": fixture_contract(app),
+        "database": plans.inspect_ci(roots[api])["suggested"].get(
+            "database", "kit_test"
+        ),
         "full_menu": "VITE_MENU_MVP=false" in guide,
     }
     if not runtime["proxy"]:
@@ -170,7 +204,7 @@ def blueprint(roots, report):
     return runtime
 
 
-def migrate(container, folder, scripts):
+def migrate(container, folder, scripts, database="kit_test"):
     # psql respeita o primeiro erro. Não confiar em contagem de arquivos como prova de banco.
     dest = folder.parent / "sql"
     dest.mkdir()
@@ -196,7 +230,7 @@ def migrate(container, folder, scripts):
             "-U",
             "postgres",
             "-d",
-            "kit_test",
+            database,
             "-c",
             sql,
         ]
@@ -250,6 +284,7 @@ def routes(port):
     finally:
         client.close()
     counts = {"positive": 0, "negative": 0, "failed": 0, "excluded": 0}
+    mismatches = []
     for path, item in sorted(doc["paths"].items()):
         entry = item.get("get")
         if not entry:
@@ -270,13 +305,20 @@ def routes(port):
             counts["excluded"] += 1
             continue
         code, media = probes.request(port, path)
-        counts[
-            ("negative" if required else "positive")
-            if code == expected and media == "application/json"
-            else "failed"
-        ] += 1
+        if response_valid(entry, expected, code, media):
+            counts["negative" if required else "positive"] += 1
+        else:
+            counts["failed"] += 1
+            mismatches.append(
+                {
+                    "expected": expected,
+                    "status": code,
+                    "cause": "status" if code != expected else "media_type",
+                }
+            )
     return {
         **counts,
+        "differences": mismatches,
         "status": "passed" if counts["positive"] and not counts["failed"] else "failed",
     }
 
@@ -300,13 +342,18 @@ def service(image, source, port, env, command, key):
     }
 
 
-def exercise(roots, analysis, plan, built):
+def exercise(roots, analysis, plan, built, *, clean=False):
     api, web = plan["api"], plan["web"]
     proof = {}
     with (
         resources.lease() as (operation, lease),
         integration.isolated_services(
-            {"services": plan["services"]}, 1, operation, postgres=plan["postgres"]
+            integration.policy(
+                {"services": plan["services"], "database": plan["database"]}
+            ),
+            1,
+            operation,
+            postgres=plan["postgres"],
         ) as (key, configs),
     ):
         tmp = lease / "project"
@@ -316,7 +363,10 @@ def exercise(roots, analysis, plan, built):
             validation.snapshot(roots[k], tmp / k)
         ui = discovery.application(tmp / web)
         proof["database"] = migrate(
-            key + "-postgres0", tmp / api, analysis["components"][api]["migrations"]
+            key + "-postgres0",
+            tmp / api,
+            analysis["components"][api]["migrations"],
+            plan["database"],
         )
         web_image = built[web][0]
         # Os scripts de lifecycle ficam desabilitados. O compilador vem da imagem verificada.
@@ -461,5 +511,11 @@ def exercise(roots, analysis, plan, built):
             browser["dependencies"] = [
                 {"service": "web1", "port": 5173, "url_env": "E2E_URL_SEGUNDO"}
             ]
-        proof["browser"] = probes.browser(browser, targets, roots)
+        isolated = {}
+        if clean:
+            tests = plan["fixture_contract"]["clean_database"]
+            if not tests:
+                raise Blocked("Nenhuma suíte de banco exclusivo declarada.")
+            isolated = {"database_target": key + "-postgres0", "specs": tests}
+        proof["browser"] = probes.browser(browser, targets, roots, **isolated)
     return proof

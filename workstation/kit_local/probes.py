@@ -272,7 +272,16 @@ def approved_skips(report, allowed, total):
     )
 
 
-def browser(row, services, roots, *, browser_cache=None, override=None):
+def browser(
+    row,
+    services,
+    roots,
+    *,
+    browser_cache=None,
+    override=None,
+    database_target=None,
+    specs=(),
+):
     validate({"browser": row}, roots)
     urls = browser_urls(row, services)
     if row.get("dependencies") and not urls:
@@ -287,7 +296,17 @@ def browser(row, services, roots, *, browser_cache=None, override=None):
     if row.get("provision"):
         from .browser_setup import provision
 
-        return provision(root, row, services, roots)
+        return provision(
+            root,
+            row,
+            services,
+            roots,
+            **(
+                {"database_target": database_target, "specs": specs}
+                if database_target
+                else {}
+            ),
+        )
     if state != "available":
         return {"status": state}
     root = browser_root(root)
@@ -306,6 +325,16 @@ def browser(row, services, roots, *, browser_cache=None, override=None):
         "BASE_URL": url,
         "CI": "1",
     }
+    if database_target:
+        if (
+            not re.fullmatch("kit-test-[0-9a-f]{32}-postgres0", database_target)
+            or not specs
+            or any(not re.fullmatch(r"[\w-]+\.spec\.ts", s) for s in specs)
+        ):
+            raise Blocked("Suíte isolada sem banco de teste próprio.")
+        env["REPRO_BANCO"] = database_target
+    elif specs:
+        raise Blocked("Seleção de testes sem autorização.")
     if browser_cache:
         env["PLAYWRIGHT_BROWSERS_PATH"] = str(browser_cache)
     try:
@@ -316,6 +345,7 @@ def browser(row, services, roots, *, browser_cache=None, override=None):
                 "test",
                 "--reporter=json",
                 "--forbid-only",
+                *[re.escape(s) + "$" for s in specs],
                 *([f"--config={override}"] if override else []),
             ],
             cwd=root,

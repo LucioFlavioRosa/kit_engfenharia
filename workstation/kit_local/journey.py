@@ -268,10 +268,18 @@ def execute(args, env, roots, report):
         indexing.progress(
             "Validando migrações, API, front e navegador em ambiente descartável"
         )
+        contract = report["runtime"]["fixture_contract"]
+        if contract["clean_database"]:
+            indexing.progress("Suíte com banco exclusivo em outra pilha temporária")
+            result["exclusive_browser"] = sandbox.exercise(
+                roots, report, report["runtime"], built, clean=True
+            )["browser"]
         run = sandbox.exercise(roots, report, report["runtime"], built)
         result["runtime"] = run
         if (
             run["routes"]["status"] != "passed"
+            or result.get("exclusive_browser", {}).get("status", "passed") != "passed"
+            or contract["unresolved"]
             or run["browser"]["status"] != "passed"
             or not report["runtime"]["proxy"]
         ):

@@ -39,3 +39,11 @@ Dados dos projetos, arquivos de ambiente e logs brutos ficam fora do Git. Os res
 ## Conferência antes de qualquer tag
 
 O responsável prepara, em pasta externa, um par `NOME.json` e `NOME.evidence` para cada chave em `workstation/trial.py` (`CHECKS`). O JSON inclui `commit` com SHA completo, `passed` booleano e `digest` com SHA-256 do arquivo de evidência sanitizado. Rodar `python workstation/check_release.py PASTA` na revisão candidata. A saída 2 impede liberação. A saída 0 habilita a revisão do conteúdo pelo responsável e a conferência de assinatura. Não há alteração de proteção remota ou criação de tag por esse verificador.
+
+## Casos adicionais surgidos no Mac
+
+O controle anterior ao aceite encontrou três comportamentos que precisam ficar visíveis em toda repetição.
+
+- A verificação de mídia deve aceitar planilhas XLSX e CSV declarados na resposta OpenAPI. Uma rota com HTTP 200 e tipo diferente do contrato continua com divergência.
+- Para API com limites declarados por usuário, o ensaio espaça as requisições no encaminhador privado. Não altera o limite no servidor e não repete escritas.
+- O inventário do navegador enumera variáveis de fixtures encontradas nos specs. A suíte que solicita `REPRO_BANCO` requer confirmação do acesso ao Docker e roda também em outra pilha com banco exclusivo. A execução geral continua íntegra. No Portal, a sugestão do cenário CA-457 requer um ativo sintético previamente cadastrado e vínculo de varredura. O kit não fabrica identificadores de negócio e não concede dispensa por falta dessa carga. Os cenários exclusivos não podem ser somados aos contadores gerais como novos casos distintos.

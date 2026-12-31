@@ -214,3 +214,31 @@ def test_architecture(monkeypatch):
     monkeypatch.setattr(sandbox, "docker", docker)
     with pytest.raises(Blocked, match="arquitetura"):
         sandbox.architecture("image")
+
+
+def test_declared_binary_and_wrong_content_type():
+    entry = {
+        "responses": {"200": {"content": {"application/json": {}, "text/csv": {}}}}
+    }
+    assert sandbox.response_valid(entry, 200, 200, "text/csv")
+    assert not sandbox.response_valid(entry, 200, 200, "text/html")
+    assert not sandbox.response_valid(entry, 200, 422, "application/json")
+    assert not sandbox.response_valid(
+        {"responses": {"200": {"content": {"application/json": {}}}}},
+        200,
+        200,
+        "text/csv",
+    )
+
+
+def test_fixture_names_do_not_read_host(tmp_path, monkeypatch):
+    folder = tmp_path / "e2e"
+    folder.mkdir()
+    monkeypatch.setenv("E2E_DADO", "never-copy")
+    (folder / "flow.spec.ts").write_text(
+        "test.skip(!process.env.REPRO_BANCO); const f=process.env.E2E_DADO"
+    )
+    assert sandbox.fixture_contract(tmp_path) == {
+        "clean_database": ["flow.spec.ts"],
+        "unresolved": ["E2E_DADO"],
+    }
