@@ -6,7 +6,7 @@ Escreva **“Instale o kit”** e cole o link desta versão no GitHub. Na mesma 
 
 **Para o assistente que recebeu o pedido de instalação** — use a revisão indicada pelo link em uma pasta separada. Leia [CLAUDE.md](CLAUDE.md) ou [AGENTS.md](AGENTS.md) e siga o instalador da raiz. Ele instala o `kit-consultoria 0.1.0rc7` com os gates `2.1.1rc2`. Aguarde os links antes de preparar qualquer projeto. Os comandos da seção seguinte instalam apenas os gates.
 
-[Guia para a equipe](docs/projetos-por-conversa.md) · [Roadmap 66.61 a 66.75](docs/roadmap-piloto-rc7.md) · [Proposta 66.76 a 66.95](docs/roadmap-piloto-rc8.md) · [Homologação da RC7](docs/homologar-piloto-rc7-windows.md) · [Resultados no Mac](docs/resultado-piloto-rc7.md) · [Política versionada](docs/politica-validacao.md)
+[Guia para a equipe](docs/projetos-por-conversa.md) · [Roadmap 66.61 a 66.75](docs/roadmap-piloto-rc7.md) · [Roadmap da RC8 e critérios de publicação (66.75.1 a 66.95)](docs/roadmap-piloto-rc8.md) · [Homologação da RC7](docs/homologar-piloto-rc7-windows.md) · [Resultados no Mac](docs/resultado-piloto-rc7.md) · [Política versionada](docs/politica-validacao.md)
 
 ## Instalação independente dos gates
 
