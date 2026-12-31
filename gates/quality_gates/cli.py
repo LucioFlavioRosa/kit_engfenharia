@@ -17,6 +17,11 @@ import logging
 import os
 import sys
 import tempfile
+import time
+import shutil
+
+from . import suite_evidence
+from .executables import front_compatible, probe
 import tomllib
 import traceback
 from pathlib import Path
@@ -116,7 +121,7 @@ def publish(report: Report) -> None:
                 print(f"##vso[task.logissue type=error]Gate {name}: {hint}")
 
 
-def run_checks(base: str | None, report: Report, skip: list[str] | None = None) -> int:
+def run_checks(base: str | None, report: Report, skip: list[str] | None = None, *, station=None) -> int:
     show_real_paths_in_git()
     root = Path(git("rev-parse", "--show-toplevel").strip())
     os.chdir(root)
@@ -131,6 +136,9 @@ def run_checks(base: str | None, report: Report, skip: list[str] | None = None) 
     gates = assemble_gates(config, profile)
     skip = skip or []
     check_skip_names(skip, gates)
+    proof = suite_evidence.policy(config, station)
+    if proof is not None and "testes" in skip:
+        raise ConfigurationError("A política de evidências não permite --skip testes.")
     report.skipped = skip
     hints = {**core.HINTS, **(profile.HINTS if profile else {})}
     module = report.profile or "nenhum (so o nucleo)"
@@ -150,9 +158,22 @@ def run_checks(base: str | None, report: Report, skip: list[str] | None = None) 
 
         for name, gate in gates:
             report.active_gate = name
-            status, detail = ("PULADO", ["ignorado por --skip"]) if name in skip else gate(ctx)
+            start = time.monotonic()
+            if name == "testes" and proof is not None:
+                observed = {}
+                if station is not None and report.profile == "typescript" and not (
+                    (node := shutil.which("node")) and front_compatible(probe(node, "--version"))
+                ):
+                    status, detail = "FALHOU", ["Node incompatível no ambiente que executa o front."]
+                else:
+                    status, detail = suite_evidence.run_suite(ctx, gate, proof, observed)
+                report.tests = observed.get("tests")
+            else:
+                status, detail = ("PULADO", ["ignorado por --skip"]) if name in skip else gate(ctx)
             hint = hints.get(name) if status == "FALHOU" else None
             result = report.record(name, status, detail, hint)
+            if station is not None:
+                result["seconds"] = round(time.monotonic() - start, 3)
             report.active_gate = None
             print(f"[{status}] {name}")
             for line in result["evidence"]:
@@ -189,18 +210,13 @@ def manage_hook(args: argparse.Namespace) -> int:
 
 
 def tolerate_console() -> None:
-    """Escreve '?' no lugar do caractere que o console nao suporta (cp1252, acento, saida do terminal).
-
-    O console do Windows escreve em cp1252, que nao tem, por exemplo, o caractere de
-    substituicao da saida de teste lida com `errors="replace"`: sem isto o print quebra e
-    esconde o resultado dos gates.
-    """
+    """Use UTF-8 inclusive com saída redirecionada em contas com acentos."""
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
 
-def main() -> int:
+def main(*, station=None) -> int:
     tolerate_console()
     from .adoption.commands import ACTIONS, dispatch
     if sys.argv[1:2] and sys.argv[1] in ACTIONS:
@@ -223,7 +239,7 @@ def main() -> int:
 
     report = Report()
     try:
-        code = run_checks(args.base, report, parse_skip(args.skip))
+        code = run_checks(args.base, report, parse_skip(args.skip), station=station)
     except (SetupError, OSError) as exc:
         kind = "configuracao" if isinstance(exc, ConfigurationError) else "ambiente"
         message = report.record_error(kind, str(exc))

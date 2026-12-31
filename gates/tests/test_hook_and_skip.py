@@ -232,7 +232,12 @@ def test_push_is_blocked_with_a_clear_message_when_the_tool_is_not_in_the_path(h
     repo, _ = hooked
     only_git = tmp_path / "so-git"
     only_git.mkdir()
-    (only_git / "git").symlink_to(shutil.which("git"))
+    try:
+        (only_git / "git").symlink_to(shutil.which("git"))
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        pytest.skip("Esta conta Windows não pode criar links simbólicos.")
     if shutil.which("quality-gates", path=str(only_git)):
         pytest.skip("quality-gates esta no mesmo diretorio do git")
     append(repo, "README.md", "mais uma linha\n")

@@ -151,7 +151,12 @@ def test_typescript(tmp_path):
 
 
 def test_symlink_outside_is_rejected(project, tmp_path):
-    (project / ".agents").symlink_to(tmp_path, target_is_directory=True)
+    try:
+        (project / ".agents").symlink_to(tmp_path, target_is_directory=True)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        pytest.skip("Esta conta Windows não pode criar links simbólicos.")
     invoke(project, "init", code=2)
     assert (
         not (tmp_path / "skills").exists()

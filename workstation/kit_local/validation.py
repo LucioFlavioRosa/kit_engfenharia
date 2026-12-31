@@ -112,8 +112,7 @@ def isolated(root, base, image, options=None):
         snapshot(root, folder)
         adapter = folder.parent / "driver"
         adapter.mkdir()
-        for name in ("gate_driver.py", "kit_worker.py"):
-            shutil.copyfile(Path(__file__).with_name(name), adapter / name)
+        shutil.copyfile(Path(__file__).with_name("gate_driver.py"), adapter / "gate_driver.py")
         key = "kit-check-" + uuid4().hex
         with integration.isolated_services(options, groups) as (network, services):
             try:

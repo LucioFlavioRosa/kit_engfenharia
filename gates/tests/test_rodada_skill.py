@@ -431,7 +431,7 @@ def test_cli_does_not_crash_when_the_console_cannot_print_an_accent_from_the_fil
     arquivo = gravar(tmp_path, TOML_VALIDO.replace('estado = "parada"', 'estado = "concluída"'))
     feito = rodar(str(arquivo), env={**NOT_UTF8, "PYTHONIOENCODING": "ascii"})
     assert feito.returncode == 1, feito.stdout + feito.stderr
-    assert "Traceback" not in feito.stderr and "estado 'conclu?da' invalido" in feito.stdout
+    assert "Traceback" not in feito.stderr and "estado 'concluída' invalido" in feito.stdout
 
 
 def test_cli_final_without_the_report_file_cannot_read_it(tmp_path):

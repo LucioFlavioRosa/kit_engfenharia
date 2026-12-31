@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
+import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -12,17 +14,37 @@ from .redaction import sanitize
 CHECK_NAMES = ("project_lint", "build", "typecheck", "migrations", "api_contract", "secrets", "dependency_audit")
 
 
+def validate_shell(command: str) -> None:
+    """O cmd trata aspas simples fora de aspas duplas como texto literal."""
+    if sys.platform == "win32":
+        quoted = False
+        for char in command:
+            if char == '"':
+                quoted = not quoted
+            elif char == "'" and not quoted:
+                raise ConfigurationError("Windows: aspas simples ambíguas. Use aspas duplas ou uma lista de argumentos no check.")
+
+
 @dataclass(frozen=True)
 class CommandCheck:
     name: str
-    command: str
+    command: str | list[str]
     mode: str
     timeout: int
     finding_exit_code: int | None
 
     def run(self, ctx: Context) -> Result:
         try:
-            proc = subprocess.run(self.command, cwd=ctx.root, shell=True, capture_output=True, check=False,
+            command = self.command
+            shell = isinstance(command, str)
+            if not shell:
+                program = shutil.which(command[0])
+                if not program:
+                    raise SetupError(f"check '{self.name}': comando indisponivel.")
+                if sys.platform == "win32" and program.lower().endswith((".cmd", ".bat")):
+                    raise ConfigurationError("Para argumentos literais use um executável, não um arquivo de comandos.")
+                command = [program, *command[1:]]
+            proc = subprocess.run(command, cwd=ctx.root, shell=shell, capture_output=True, check=False,
                                   env={**os.environ, "QUALITY_GATES_BASE_SHA": ctx.merge_base},
                                   encoding="utf-8", errors="replace", timeout=self.timeout)
         except subprocess.TimeoutExpired as exc:
@@ -53,7 +75,10 @@ def configured_checks(config: dict) -> list[tuple[str, Callable[[Context], Resul
         command = settings.get("command")
         mode = settings.get("mode", "warn")
         timeout = settings.get("timeout_seconds", 300)
-        if not isinstance(command, str) or not command.strip():
+        if isinstance(command, str) and command.strip() and "\x00" not in command:
+            validate_shell(command)
+        elif not (isinstance(command, list) and command and
+                  all(isinstance(arg, str) and "\x00" not in arg for arg in command) and command[0].strip()):
             raise ConfigurationError(f"checks.{name}.command deve ser um comando nao vazio.")
         if mode not in ("warn", "block"):
             raise ConfigurationError(f"checks.{name}.mode deve ser 'warn' ou 'block'.")

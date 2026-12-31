@@ -43,6 +43,7 @@ class Report:
     active_gate: str | None = None
     skipped: list[str] = field(default_factory=list)
     ai_review: AIReview | None = None
+    tests: dict | None = None
 
     def record(self, gate: str, status: str, detail: list[str], hint: str | None = None) -> dict:
         detail = sanitize("\n".join(detail)).splitlines()
@@ -71,6 +72,8 @@ class Report:
                           *(["--skip", ",".join(self.skipped)] if self.skipped else [])] if self.base else None,
             "gates": list(self.checks.values()), "error": self.error,
         }
+        if self.tests is not None:
+            data["tests"] = self.tests
         if self.ai_review is not None:
             data["ai_review"] = self.ai_review.to_dict()
         temporary = None

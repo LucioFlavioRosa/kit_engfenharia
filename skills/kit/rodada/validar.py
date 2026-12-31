@@ -274,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     for saida in (sys.stdout, sys.stderr):  # um valor com acento nao pode derrubar o console do Windows
         if hasattr(saida, "reconfigure"):
-            saida.reconfigure(errors="replace")
+            saida.reconfigure(encoding="utf-8", errors="replace")
     if sys.version_info < (3, 11):  # noqa: UP036 (o arquivo e copiado para projetos com outros Pythons)
         print("validar.py precisa do Python 3.11 ou mais novo (tomllib).", file=sys.stderr)
         return 2

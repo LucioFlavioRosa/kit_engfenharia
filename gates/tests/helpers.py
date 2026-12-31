@@ -9,7 +9,7 @@ from pathlib import Path
 
 GATES_DIR = Path(__file__).resolve().parents[1]
 KIT_ROOT = GATES_DIR.parent
-CI_VARIABLES = ("GITHUB_ACTIONS", "GITHUB_BASE_REF", "GITHUB_STEP_SUMMARY",
+CI_VARIABLES = ("CI", "GITHUB_ACTIONS", "GITHUB_BASE_REF", "GITHUB_STEP_SUMMARY",
                 "TF_BUILD", "SYSTEM_PULLREQUEST_TARGETBRANCH", "AGENT_TEMPDIRECTORY")
 
 
@@ -62,7 +62,7 @@ def run_gates(repo: Path, *args: str, env: dict | None = None, commit_first: boo
     # o codigo desta copia do kit vem antes de qualquer versao instalada
     clean["PYTHONPATH"] = str(GATES_DIR) + os.pathsep + clean.get("PYTHONPATH", "")
     proc = subprocess.run([sys.executable, "-m", "quality_gates.cli", *args], cwd=repo, text=True,
-                          capture_output=True, env={**clean, **(env or {})})
+                          capture_output=True, encoding="utf-8", env={**clean, **(env or {})})
     output = proc.stdout + proc.stderr
     statuses = {name: status for status, name in
                 re.findall(r"^\[(PASSOU|FALHOU|AVISO|DESLIGADO|PULADO)\] (\S+)$", output, re.M)}

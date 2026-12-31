@@ -18,6 +18,7 @@ from pathlib import Path
 from .common import (CONFIG_FILE, ConfigurationError, Context, Result, SetupError, file_at, git, npx, project_dir,
                      quote, repo_path, report_stamp, report_target, run, tool)
 from .redaction import sanitize
+from .checks import validate_shell
 
 JSCPD = "jscpd@5.4.3"
 
@@ -55,14 +56,20 @@ HINTS = {
 
 def coverage_scope(ctx: Context) -> list[str]:
     """Padroes de `diff_coverage_include`. Lista vazia: a cobertura vale no repositorio todo."""
-    declared = ctx.config.get("diff_coverage_include") or []
+    declared = ctx.config.get("diff_coverage_include", [])
     patterns = [declared] if isinstance(declared, str) else declared
     if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
         raise ConfigurationError(f"`diff_coverage_include` em {CONFIG_FILE} deve ser uma lista de padroes, "
                          'como ["src/dominio/**"].')
+    # O glob recursivo pode devolver o próprio diretório, até inexistente no Python 3.11.
+    # Só arquivos do projeto podem satisfazer a política, inclusive fora do diff.
+    candidates = set(git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")) if patterns else set()
     for pattern in patterns:
-        # um padrao que nao casa com nada (erro de digitacao) desligaria o gate em silencio
-        if next(glob.iglob(pattern, root_dir=ctx.root, recursive=True), None) is None:
+        if (Path(pattern).anchor or ".." in Path(pattern).parts or "\\" in pattern or
+                not any(Path(key).as_posix() in candidates and (ctx.root / key).is_file()
+                        and not (ctx.root / key).is_symlink()
+                        and (ctx.root / key).resolve().is_relative_to(ctx.root)
+                        for key in glob.iglob(pattern, root_dir=ctx.root, recursive=True))):
             raise ConfigurationError(f"`diff_coverage_include` em {CONFIG_FILE}: o padrao '{pattern}' nao "
                              "casa com nenhum arquivo do repositorio.")
     return patterns
@@ -158,6 +165,7 @@ def gate_tests(ctx: Context) -> Result:
     command = ctx.config.get("test_command")
     if not command:
         return "FALHOU", [f"`test_command` nao declarado em {CONFIG_FILE}."]
+    validate_shell(command)
     scope = coverage_scope(ctx)
     files = []
     if "{changed_files}" in command:  # o projeto escolheu rodar so os testes ligados ao PR

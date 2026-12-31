@@ -33,7 +33,12 @@ def repo(tmp_path, monkeypatch):
         "def test_total():\n    assert total(2)==2\n"
     )
     Path("private/notes.py").write_text("NEVER_INCLUDE\n")
-    Path("src/link.py").symlink_to("../private/notes.py")
+    try:
+        Path("src/link.py").symlink_to("../private/notes.py")
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        pass  # O caso de link externo é exercitado nas plataformas com permissão.
     git("add", ".")
     git("commit", "-qm", "base")
     base = git("rev-parse", "HEAD")

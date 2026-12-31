@@ -107,17 +107,17 @@ def test_partial_report_on_tool_failure_preserves_lint_location(repo, tmp_path, 
 def test_optional_checks_warn_or_block(repo, tmp_path, mode, status, code):
     write(repo, "quality-gates.toml", CONFIG + f"""
 [checks.build]
-command = "node -e 'process.exit(0)'"
+command = ["node", "-e", "process.exit(0)"]
 
 [checks.typecheck]
-command = "node -e 'process.exit(5)'"
+command = ["node", "-e", "process.exit(5)"]
 mode = "{mode}"
 
 [checks.migrations]
-command = "node -e 'process.exit(0)'"
+command = ["node", "-e", "process.exit(0)"]
 
 [checks.api_contract]
-command = "node -e 'process.exit(0)'"
+command = ["node", "-e", "process.exit(0)"]
 """)
     actual, statuses, report = run_with_report(repo, tmp_path)
     assert actual == code

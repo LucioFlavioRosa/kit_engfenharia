@@ -96,6 +96,7 @@ def test_fixed_coverage_report_cannot_be_a_tracked_file(context):
     assert Path("requirements.txt").read_text() == "requests==2.31.0\n"
 
 
+@pytest.mark.skipif(__import__("sys").platform == "win32", reason="NTFS não aceita tabulação no nome via Win32")
 def test_changed_files_keeps_git_paths_with_tabs(context):
     path = "app/with\ttab.py"
     write(context.root, path, "# versão inicial\n")
