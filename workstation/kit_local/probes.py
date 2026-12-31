@@ -97,7 +97,35 @@ def validate(plan, roots):
         )
     if "browser" in plan:
         row = plan["browser"]
-        target(row, {"project", "provision", "engine"})
+        target(
+            row,
+            {
+                "project",
+                "provision",
+                "engine",
+                "url_env",
+                "dependencies",
+                "allowed_skips",
+            },
+        )
+        deps = row.get("dependencies", [])
+        require(isinstance(deps, list) and len(deps) <= 8)
+        seen = set()
+        for address in [row, *deps]:
+            if address is not row:
+                target(address, {"url_env"})
+            key = address.get("url_env", "E2E_URL" if address is row else "")
+            require(
+                isinstance(key, str)
+                and re.fullmatch(
+                    r"(?:E2E|E2E_[A-Z][A-Z0-9_]{0,36}|[A-Z][A-Z0-9_]{0,36}_(?:BASE|E2E))_URL",
+                    key,
+                )
+                and not SECRET_NAME.search(key)
+                and key not in seen | {"BASE_URL", "PLAYWRIGHT_BASE_URL"}
+            )
+            seen.add(key)
+        integration.policy({"allowed_skips": row.get("allowed_skips", [])})
         require(type(row.get("provision", False)) is bool)
         require(
             row.get("engine", "chromium") in ("chromium", "firefox", "webkit", "system")
@@ -224,7 +252,38 @@ def browser_state(root):
         return "needs_review"
 
 
+def browser_urls(row, services):
+    urls = {}
+    for entry in [row, *row.get("dependencies", [])]:
+        port = host_port(entry, services)
+        if not port:
+            return {}
+        urls[entry.get("url_env", "E2E_URL")] = f"http://127.0.0.1:{port}"
+    return urls
+
+
+def approved_skips(report, allowed, total):
+    stack = list(report.get("suites", []))
+    skipped = []
+    while stack:
+        suite = stack.pop()
+        stack.extend(suite.get("suites", []))
+        for spec in suite.get("specs", []):
+            for case in spec.get("tests", []):
+                if case.get("status") == "skipped":
+                    skipped.append(f"{spec.get('file')}:{spec.get('title')}")
+    return (
+        len(skipped) == total
+        and len(set(skipped)) == total
+        and set(skipped) <= set(allowed)
+    )
+
+
 def browser(row, services, roots):
+    validate({"browser": row}, roots)
+    urls = browser_urls(row, services)
+    if row.get("dependencies") and not urls:
+        return {"status": "missing_service"}
     root = roots[row["project"]]
     state = browser_state(root)
     if state not in ("available", "missing_runner"):
@@ -247,7 +306,13 @@ def browser(row, services, roots):
         return {"status": "incompatible_node"}
     runner = next(contained(root, c) for c in RUNNERS if contained(root, c).is_file())
     url = f"http://127.0.0.1:{port}"
-    env = {**native_env(root), "PLAYWRIGHT_BASE_URL": url, "BASE_URL": url, "CI": "1"}
+    env = {
+        **native_env(root),
+        **urls,
+        "PLAYWRIGHT_BASE_URL": url,
+        "BASE_URL": url,
+        "CI": "1",
+    }
     try:
         proc = run(
             [node, str(runner), "test", "--reporter=json", "--forbid-only"],
@@ -272,7 +337,13 @@ def browser(row, services, roots):
     elif counts["expected"] == 0:
         status = "no_tests"
     elif counts["skipped"]:
-        status = "skipped"
+        try:
+            accepted = approved_skips(
+                report, row.get("allowed_skips", []), counts["skipped"]
+            )
+        except (AttributeError, TypeError):
+            return {"status": "invalid_report"}
+        status = "passed" if accepted else "skipped"
     else:
         status = "passed"
     return {"status": status, **counts}

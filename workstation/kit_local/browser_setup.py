@@ -112,7 +112,7 @@ def provision(root, row, services, roots):
                     timeout=600,
                 )
             result = probes.browser(
-                {**row, "provision": False},
+                {k: v for k, v in row.items() if k not in ("engine", "provision")},
                 services,
                 {**roots, row["project"]: project},
             )

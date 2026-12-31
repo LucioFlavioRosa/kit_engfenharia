@@ -6,11 +6,12 @@ import threading
 import time
 from contextlib import contextmanager
 from uuid import uuid4
+from pathlib import Path
 
 from quality_gates import VERSION
 
-from . import indexing, integration, maintenance, probes, validation
-from .core import Blocked, contained, home, load, write
+from . import diagnostics, indexing, integration, maintenance, probes, validation, plans
+from .core import Blocked, contained, home, write
 from .existing import candidates, discover, local_folder
 from .platform_check import docker
 
@@ -59,7 +60,7 @@ def managed_database(planned, services, row):
 
 
 def checks(args, roots, mode):
-    plan = {} if args.input is None else probes.validate(load(args.input), roots)
+    plan = plans.select(args, roots, mode)
     if "compose_project" in plan and not args.existing:
         raise Blocked("Selecione um Compose externo somente com --existing.")
     if args.apply and (plan or args.existing) and not args.trust:
@@ -73,12 +74,18 @@ def checks(args, roots, mode):
             raise Blocked("Use uma imagem local com versão explícita.")
         if not plan.get("gates"):
             raise Blocked("Informe a imagem somente em um plano com gates.")
+        for key in roots:
+            options = plan.setdefault("projects", {}).setdefault(key, {})
+            if "build" not in options:
+                options.setdefault("image", args.image)
         plan["image"] = args.image
     return plan
 
 
 def preview(plan, roots):
     return {
+        "ci": {k: plans.inspect_ci(root) for k, root in roots.items()},
+        "plan": {k: v for k, v in plan.items() if k != "image"},
         "endpoints": len(plan.get("endpoints", [])),
         "playwright": {k: probes.browser_state(p) for k, p in roots.items()},
         "browser_provision": plan.get("browser", {}).get("provision", False),
@@ -148,11 +155,18 @@ def gates(roots, image, policies=None):
             else "failed"
             if tests in ("ERRO", "FALHOU")
             else "incomplete",
-            "image": selected,
+            "image": report.get("image", selected),
+            "image_state": report.get("image_state", "provided"),
+            "resources": report.get("resources"),
+            "attempts": report.get("attempts", []),
+            "recovered": report.get("recovered", 0),
             "counts": counts,
             "seconds": round(time.monotonic() - start, 2),
             "durations": {r["gate"]: r.get("seconds") for r in items},
         }
+        check["diagnostics"] = diagnostics.explain(
+            counts, check["status"], check["attempts"]
+        )
         location = contained(home(), "reports", "validation", uuid4().hex + ".json")
         write(
             location,
@@ -317,6 +331,13 @@ def summarize(result, plan, roots, services, *, existing=False):
         "pending": pending,
         "verified": verified,
     }
+    ci = {
+        k: plans.inspect_ci(root) for k, root in roots.items() if isinstance(root, Path)
+    }
+    result["diagnostics"] = diagnostics.summary(checks, ci, browser)
+    result["readiness"]["ci"] = ci
+    if not existing and (checks or routes or "browser" in plan):
+        record(result)
     result["ready"] = verified
     if not verified:
         if failed:
@@ -356,6 +377,27 @@ def summarize(result, plan, roots, services, *, existing=False):
             + " Tabela de referência vazia. Ofereça dados sintéticos apenas em banco novo, após autorização."
         )
     return result
+
+
+def record(result):
+    # Gravar somente após reconferir o Compose. Um drift invalida a aprovação.
+    target = contained(home(), "reports", "validation", uuid4().hex + ".json")
+    write(target, {**result["readiness"], "diagnostics": result["diagnostics"]})
+    result["validation_report"] = str(target)
+
+
+def remember_plan(args, env, roots, plan, result):
+    if (
+        args.apply
+        and args.trust
+        and env["mode"] == "docker"
+        and not result.get("issues")
+        and plan.get("gates")
+    ):
+        plans.save(
+            env["client"], roots, {k: v for k, v in plan.items() if k != "image"}
+        )
+        result["plan_saved"] = True
 
 
 def existing(args, env, roots, plan, diagnostic):
@@ -400,12 +442,14 @@ def existing(args, env, roots, plan, diagnostic):
         warnings=info["warnings"],
         projects=info.get("projects", {}),
     )
+    remember_plan(args, env, roots, plan, result)
     result = summarize(result, plan, roots, services, existing=True)
     if result["ready"]:
         # Os testes podem demorar. Não confirmar uma pilha que mudou durante o ensaio.
         _, now = discover(roots, selected, local_folder(env, roots))
         if services != now:
-            return changed(result, {}, roots, now)
+            result = changed(result, {}, roots, now)
+    record(result)
     return result
 
 

@@ -15,3 +15,8 @@ docker pull postgres:17-alpine
 docker pull mcr.microsoft.com/azure-storage/azurite:3.33.0
 KIT_RC4_SERVICES=1 KIT_TEST_IMAGE="$image" python -m pytest -q workstation/tests/test_pilot_rc4.py -k disposable_integration
 KIT_TEST_CHROME=1 python -I workstation/tests/ci_browser.py
+
+# Provar coleta real, recuperação e estabilidade sem clonar código de cliente.
+KIT_TEST_IMAGE="$image" python -I workstation/tests/ci_recovery6.py
+npm install --prefix "$folder/front-tools" --ignore-scripts --no-audit --no-fund pnpm@10.34.11
+PATH="$folder/front-tools/node_modules/.bin:$PATH" python -I workstation/tests/ci_front6.py pnpm --trust

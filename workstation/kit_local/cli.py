@@ -20,7 +20,17 @@ from quality_gates.common import SetupError
 from quality_gates.redaction import sanitize
 
 from . import experience as ex
-from . import indexing, pilot, platform_check, preparation, projects, runtime, stack
+from . import (
+    plans,
+    diagnostics,
+    indexing,
+    pilot,
+    platform_check,
+    preparation,
+    projects,
+    runtime,
+    stack,
+)
 from . import maintenance as manager
 from . import validation as gate_run
 from .core import Blocked, contained, exclusive, home, load, run
@@ -170,6 +180,23 @@ def parse(argv):
     )
     parser.add_argument("--session", help="código anônimo do ensaio")
     parser.add_argument("--input", type=Path)
+    parser.add_argument(
+        "--repeat",
+        type=int,
+        choices=range(1, 6),
+        default=1,
+        help="rodadas consecutivas de homologação de um projeto",
+    )
+    parser.add_argument(
+        "--auto-plan",
+        action="store_true",
+        help="propor novamente as verificações a partir do CI",
+    )
+    parser.add_argument(
+        "--build-images",
+        action="store_true",
+        help="incluir receitas isoladas no plano automático",
+    )
     parser.add_argument(
         "--existing",
         action="store_true",
@@ -580,13 +607,31 @@ def local_command(args, env):
         if extra:
             raise Blocked("Para gates completos use kit gates sem opções adicionais.")
         native = args.host or (env["mode"] == "native" and not args.image)
-        image = args.image or "kit-gates:" + VERSION
+        roots = projects.verified(env)
+        plan = plans.select(args, roots, env["mode"])
+        options = plan.get("projects", {}).get(choice(args, env)[0], {})
+        if native and (
+            options.get("services") or options.get("build") or options.get("image")
+        ):
+            raise Blocked(
+                "O plano requer serviços ou imagem de testes em Docker. Preserve a validação isolada."
+            )
+        if args.image and (
+            "build" in options or options.get("image", args.image) != args.image
+        ):
+            raise Blocked(
+                "Imagem diferente da aprovada. Revise a prévia do plano de preparação."
+            )
+        image = args.image or options.get("image") or "kit-gates:" + VERSION
         base = manager.policy(root).get("kit", {}).get("base", "origin/main")
         if not args.trust or not args.apply:
             return {
                 "message": "Os gates exigem scripts revisados, --apply e --trust.",
                 "base": base,
                 "runtime": "host" if native else image,
+                "options": options,
+                "rounds": args.repeat,
+                "ci": plans.inspect_ci(root),
                 "state": "prévia" if not args.apply else "bloqueado",
             }
         output = args.output
@@ -596,11 +641,31 @@ def local_command(args, env):
             raise Blocked(
                 "Selecione um arquivo novo em uma pasta existente para o relatório."
             )
+
+        def execute():
+            if native:
+                return gate_run.host(root, base, options)
+            return (
+                gate_run.isolated(root, base, image, options)
+                if options
+                else gate_run.isolated(root, base, image)
+            )
+
         report = (
-            gate_run.host(root, base)
-            if native
-            else gate_run.isolated(root, base, image)
+            execute()
+            if args.repeat == 1
+            else gate_run.stability(root, args.repeat, execute)
         )
+        report["ci"] = plans.inspect_ci(root)
+        report["diagnostics"] = diagnostics.explain(
+            report.get("tests"),
+            "passed" if report["exit_code"] == 0 else "failed",
+            report.get("attempts"),
+        )
+        if report["ci"]["version_status"] in ("different", "floating"):
+            report["diagnostics"].append(
+                diagnostics.note(report["ci"]["version_status"])
+            )
         if output:
             with output.open("x", encoding="utf-8") as f:
                 json.dump(report, f, ensure_ascii=False, indent=2)
@@ -609,6 +674,7 @@ def local_command(args, env):
             "ok": report["exit_code"] == 0,
             "code": report["exit_code"],
             "result": report,
+            "diagnostics": report["diagnostics"],
         }
     if action == "benchmark" and not args.apply:
         return {
@@ -728,6 +794,7 @@ def operate(args, env):
         if args.apply:
             indexing.progress("Conferindo projetos, políticas e plano")
         roots = projects.verified(env)
+        args.client = env["client"]
         plan = preparation.checks(args, roots, env["mode"])
         if args.existing:
             return preparation.existing(args, env, roots, plan, diagnostic)
@@ -839,6 +906,7 @@ def operate(args, env):
         services = result.get("services", {})
         if "database" in plan:
             services = preparation.managed_database(planned, services, plan["database"])
+        preparation.remember_plan(args, env, roots, plan, result)
         preparation.summarize(result, plan, roots, services)
     if action in ("up", "test", "check", "quick", "down"):
         tests = (
@@ -967,6 +1035,14 @@ def perform(args):
         raise Blocked("Use --remote apenas com kit pilot sync.")
     if args.values and args.action not in ("use", "dependencies", "pilot", "metrics"):
         raise Blocked("Argumentos inesperados. Confira kit --help.")
+    if (args.auto_plan and (args.input or args.action != "prepare")) or (
+        args.build_images and (not args.auto_plan or args.image)
+    ):
+        raise Blocked(
+            "Use --auto-plan em prepare sem --input. Para incluir receitas use também --build-images, sem --image."
+        )
+    if args.repeat != 1 and args.action != "gates":
+        raise Blocked("A repetição é exclusiva dos gates de homologação.")
     if args.no_index and args.action != "prepare":
         raise Blocked("A dispensa de índice só se aplica à preparação.")
     if args.provision:
@@ -1089,6 +1165,15 @@ def present(args, result):
         if isinstance(result.get(key), list) and result[key]:
             print("  " + ", ".join(result[key]))
     if args.level != "direct":
+        for item in result.get("diagnostics", []):
+            print(
+                "  ",
+                item.get("project", ""),
+                item["owner"],
+                "·",
+                item["cause"],
+                item["action"],
+            )
         for key, summary in result.get("readiness", {}).get("gates", {}).items():
             if isinstance(summary, dict):
                 print(f"  {key} · {summary.get('seconds', 0)} s")
@@ -1178,6 +1263,7 @@ def dispatch(argv):
         if tools.is_dir() and not tools.is_symlink():
             os.environ["PATH"] = str(tools) + os.pathsep + os.environ.get("PATH", "")
         from . import private_node
+
         private_node.activate()
         current = Path(sys.executable).parent
         if sys.prefix != sys.base_prefix and str(current) not in os.environ.get(

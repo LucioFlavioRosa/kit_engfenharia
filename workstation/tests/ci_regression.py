@@ -54,7 +54,11 @@ def prepare_tools(folder):
 def suite(workers, folder, focused):
     output = folder / f"gates-{workers}.xml"
     tests = (
-        ["gates/tests/test_pilot_rc5.py", "gates/tests/test_ci_revision.py"]
+        [
+            "gates/tests/test_pilot_rc5.py",
+            "gates/tests/test_pilot_rc6.py",
+            "gates/tests/test_ci_revision.py",
+        ]
         if focused
         else ["gates/tests"]
     )

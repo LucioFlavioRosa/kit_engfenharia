@@ -6,12 +6,12 @@ import json
 import shutil
 import sys
 from pathlib import Path
-from uuid import uuid4
+
 
 from quality_gates import VERSION
 
-from . import integration
-from .core import Blocked, contained, run, workspace
+from . import integration, resources
+from .core import Blocked, contained, run
 from .platform_check import docker
 from .projects import describe, git
 
@@ -100,13 +100,62 @@ def checked(report, head, base, code):
 
 def isolated(root, base, image, options=None):
     options = dict(integration.policy(options or {}))
-    image_id = integration.resolve(image)
-    before = describe(root)
-    base = git(root, "merge-base", "HEAD", base).stdout.strip()
-    cap = integration.capacity(options)
-    options["capacity"] = cap
-    groups = cap if options.get("parallel") else 1
-    with workspace("kg-") as tmp:
+    report = attempt(root, base, image, options)
+    data = report.get("tests") or {}
+    if (
+        options.get("parallel")
+        and data.get("reason") == "parallel_collection"
+        and data.get("worker_errors")
+        and data.get("workers", 0) > 1
+        and data.get("skipped") == data.get("executed") == data.get("failed") == 0
+        and report.get("exit_code") == 1
+        and any(
+            item.get("gate") == "testes" and item.get("status") == "FALHOU"
+            for item in report.get("gates", [])
+        )
+        and not report.get("error")
+        and all(
+            row.get("gate") == "testes"
+            or row.get("status") in ("PASSOU", "OK", "AVISO", "DESLIGADO")
+            for row in report.get("gates", [])
+        )
+    ):
+        second = attempt(root, base, image, {**options, "parallel": False})
+        second["attempts"] = [
+            {"mode": "parallel", "tests": data, "code": report["exit_code"]},
+            {
+                "mode": "serial",
+                "tests": second.get("tests"),
+                "code": second["exit_code"],
+            },
+        ]
+        if any(
+            report.get(key) != second.get(key)
+            for key in ("head_sha", "base_sha", "image_id")
+        ):
+            raise Blocked(
+                "Commit, base ou imagem mudou durante a recuperação. Repita a verificação."
+            )
+        return second
+    return report
+
+
+def attempt(root, base, image, options):
+    options = dict(options)
+    cleaned = resources.recover()
+    with resources.lease() as (operation, tmp):
+        allocation = resources.measure(options.get("workers", 4), tmp)
+        state = "provided"
+        if "build" in options:
+            from .images import prepare
+
+            image, state = prepare(root, options.pop("build"))
+        image_id = integration.resolve(image)
+        before = describe(root)
+        base = git(root, "merge-base", "HEAD", base).stdout.strip()
+        cap = allocation["cpu_limit"]
+        options["capacity"] = cap
+        groups = cap if options.get("parallel") else 1
         folder = Path(tmp).resolve() / "project"
         snapshot(root, folder)
         adapter = folder.parent / "driver"
@@ -114,8 +163,11 @@ def isolated(root, base, image, options=None):
         shutil.copyfile(
             Path(__file__).with_name("gate_driver.py"), adapter / "gate_driver.py"
         )
-        key = "kit-check-" + uuid4().hex
-        with integration.isolated_services(options, groups) as (network, services):
+        key = "kit-check-" + operation
+        with integration.isolated_services(options, groups, operation) as (
+            network,
+            services,
+        ):
             try:
                 proc = docker(
                     [
@@ -158,6 +210,10 @@ def isolated(root, base, image, options=None):
                 ).stdout.split()
                 if owned:
                     docker(["container", "rm", "--force", "-v", *owned])
+        if proc.returncode in (137, 143):
+            raise Blocked(
+                "Contêiner interrompido. Verifique a memória disponível e o registro do Docker antes de repetir."
+            )
         if not proc.stdout.strip():
             raise Blocked(
                 "O contêiner não entregou o relatório. Confira a imagem, as dependências e as permissões do Docker."
@@ -166,12 +222,18 @@ def isolated(root, base, image, options=None):
             json.loads(proc.stdout), before["commit"], base, proc.returncode
         )
         report.update(
-            image_id=image_id, capacity=cap, services=options.get("services", [])
+            image_id=image_id,
+            image=image,
+            image_state=state,
+            resources=allocation,
+            recovered=cleaned,
+            capacity=cap,
+            services=options.get("services", []),
         )
         return report
 
 
-def host(root, base):
+def host(root, base, options=None):
     before = describe(root)
     base = git(root, "merge-base", "HEAD", base).stdout.strip()
     proc = run(
@@ -181,7 +243,7 @@ def host(root, base):
             str(Path(__file__).with_name("gate_driver.py")),
             "host",
             base,
-            "{}",
+            json.dumps(integration.policy(options or {})),
         ],
         cwd=root,
         check=False,
@@ -230,3 +292,57 @@ def compare(local, ci):
             if left[key] == right[key] == "DESLIGADO"
         ),
     }
+
+
+def stability(root, number, execute):
+    """Nunca repetir até passar. Interromper no primeiro erro e registrar cada rodada."""
+    history = []
+    original = describe(root)
+    signature = None
+    if original["dirty"]:
+        raise Blocked(
+            "Use uma cópia limpa para comparar rodadas sem alterar seu trabalho."
+        )
+    for i in range(number):
+        report = execute()
+        data = report.get("tests") or {}
+        current = (
+            report.get("head_sha"),
+            report.get("base_sha"),
+            report.get("image_id"),
+            data.get("executed"),
+            data.get("skipped"),
+        )
+        signature = signature or current
+        ok = (
+            not report["exit_code"]
+            and not report.get("error")
+            and data.get("complete") is True
+            and data.get("executed", 0) > 0
+            and not data.get("failed")
+            and current == signature
+            and describe(root) == original
+            and current[0] == original["commit"]
+        )
+        history.append(
+            {
+                "round": i + 1,
+                "passed": ok,
+                "executed": data.get("executed"),
+                "skipped": data.get("skipped"),
+                "workers": data.get("workers"),
+                "reason": data.get("reason"),
+                "attempts": report.get("attempts", []),
+            }
+        )
+        if not ok:
+            report["exit_code"] = report["exit_code"] or 1
+            if not data.get("reason"):
+                report["stability_issue"] = "changed_or_incomplete"
+            break
+    report["stability"] = {
+        "requested": number,
+        "rounds": history,
+        "stable": len(history) == number and all(r["passed"] for r in history),
+    }
+    return report

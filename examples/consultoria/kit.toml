@@ -3,7 +3,7 @@ language = "python"
 source = "app"
 forbid = "app.domain:app.ui"
 mode = "docker"
-version = "2.1.1rc1"
+version = "2.1.1rc2"
 
 [services.backend]
 image = "python:3.12-slim"

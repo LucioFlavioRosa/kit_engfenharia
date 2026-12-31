@@ -15,7 +15,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        self.wfile.write(b"<h1>RC5</h1>")
+        self.wfile.write(b"<h1>RC6</h1>")
 
 
 def journey(repo):
@@ -33,8 +33,8 @@ def journey(repo):
         web / "local.spec.js"
     ).write_text("""const {test,expect}=require('@playwright/test');
 test('home',async ({page})=>{
-await page.goto(process.env.PLAYWRIGHT_BASE_URL);
-await expect(page.locator('h1')).toHaveText('RC5');});
+await page.goto(process.env.E2E_URL);\nexpect(process.env.API_BASE_URL).toBe(process.env.E2E_URL);
+await expect(page.locator('h1')).toHaveText('RC6');});
 """)
     from kit_local.core import run
 
@@ -76,6 +76,10 @@ await expect(page.locator('h1')).toHaveText('RC5');});
                 "project": "front",
                 "service": "web",
                 "port": 80,
+                "url_env": "E2E_URL",
+                "dependencies": [
+                    {"service": "web", "port": 80, "url_env": "API_BASE_URL"}
+                ],
                 "provision": True,
                 "engine": "system" if system else "chromium",
             }

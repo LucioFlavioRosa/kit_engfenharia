@@ -106,6 +106,7 @@ def fingerprint(wheels):
                     ".py",
                     ".md",
                     ".toml",
+                    ".Dockerfile",
                     ".yml",
                     ".json",
                     ".yaml",

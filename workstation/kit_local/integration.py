@@ -30,6 +30,7 @@ def valid_image(value):
 def policy(options):
     if not isinstance(options, dict) or options.keys() - {
         "image",
+        "build",
         "services",
         "database",
         "min_tests",
@@ -40,6 +41,10 @@ def policy(options):
         "driver",
     }:
         raise Blocked("Opção de validação desconhecida.")
+    from .images import MODES
+
+    if "build" in options and ("image" in options or options["build"] not in MODES):
+        raise Blocked("Selecione uma imagem existente ou uma receita aprovada.")
     services = options.get("services", [])
     if (
         not isinstance(services, list)
@@ -94,16 +99,6 @@ def budget(cpus, memory, maximum):
     return max(1, min(maximum, 4, cpus - 1, memory // (2 * 1024**3)))
 
 
-def capacity(options):
-    try:
-        cpu, mem = map(
-            int, docker(["info", "--format", "{{.NCPU}} {{.MemTotal}}"]).stdout.split()
-        )
-        return budget(cpu, mem, options.get("workers", 4))
-    except (Blocked, ValueError, OSError):
-        return 1
-
-
 def resolve(image):
     if not valid_image(image):
         raise Blocked("Selecione uma imagem local com versão explícita.")
@@ -135,14 +130,14 @@ def wait_service(container, kind):
 
 
 @contextmanager
-def isolated_services(options, groups):
+def isolated_services(options, groups, operation=None):
     """Cada worker tem serviços próprios. Só excluir recursos com rótulo desta chamada."""
     services = options.get("services", [])
     if not services:
         yield "none", []
         return
     images = {kind: resolve(CATALOG[kind]) for kind in services}
-    key = "kit-test-" + uuid4().hex
+    key = "kit-test-" + (operation or uuid4().hex)
     label = "io.kit.local=" + key
     credentials = []
     try:

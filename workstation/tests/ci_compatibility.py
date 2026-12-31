@@ -16,6 +16,7 @@ from quality_gates.cross_review import Policy
 ROOT = Path(__file__).resolve().parents[2]
 GATES = (
     "pilot_rc5",
+    "pilot_rc6",
     "windows28",
     "judge21",
     "progressive",
