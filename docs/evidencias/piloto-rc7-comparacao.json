@@ -1,0 +1,283 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "kit": {
+    "kit_consultoria": "0.1.0rc7",
+    "quality_gates": "2.1.1rc2",
+    "tag": "kit-consultoria-v0.1.0rc7",
+    "commit": "5b6850b34cb8430414c78444b8a4132ca9ecdafc",
+    "commit_matches_request": true,
+    "tag_signed": false
+  },
+  "source_sha256": {
+    "resultados-homologacao-rc7.json": "6acf0a4f39e6db6b2aa1897a72e22361f898152ca93a92bcbf0a15411389c78a",
+    "relatorio-homologacao-rc7.md": "87ead182c79cb4d3ad3692fbcbb9a96b41e288910351966922133ca7cd26818c",
+    "resultados-homologacao-rc6.json": "c30e72fca25e39323f73548893a972a14ba057a6076ee20bf6b2c78e36f06274",
+    "resultados-rc7-mac.json": "9e5ffe882bd67b12167022632a7f86c6d268f3e5cae041499ea5740b66596d7f",
+    "relatorio-rc7-mac.md": "6b2476fba5e8144d65591ff021c98e1ae8221de09a029833c9c7886264438d9d",
+    "Analise-generalizacao-RC7.md": "b608a66bc0bf1bb31fde4a5dab64448b06ac74512f302fc999d68a6969f14fa1"
+  },
+  "scope": "RC7 pilot. Evidence only. No RC8 approval.",
+  "windows": {
+    "station": {
+      "system": "Windows 11 Pro x64",
+      "powershell": "5.1",
+      "python_kit": "3.11.4",
+      "node_private": "22.24.0",
+      "codegraph": "1.6.7",
+      "docker": "29.9.3",
+      "chrome": "134.0.6998.89",
+      "edge": "159.0.4402.78",
+      "absent": [
+        "PowerShell 7",
+        "Python 3.12"
+      ]
+    },
+    "installation_seconds": 38.1,
+    "first_attempt": [
+      {
+        "step": "connect_preview",
+        "exit": 0,
+        "seconds": 0.5,
+        "result": "passed"
+      },
+      {
+        "step": "connect_apply",
+        "exit": 0,
+        "seconds": 8.8,
+        "result": "passed"
+      },
+      {
+        "step": "prepare_preview",
+        "exit": 2,
+        "seconds": 4.3,
+        "result": "blocked",
+        "issue": 1
+      },
+      {
+        "step": "prepare_apply",
+        "result": "not_run",
+        "reason": "prévia recusada"
+      }
+    ],
+    "extra_commands": [
+      {
+        "step": "qualify_preview_all",
+        "exit": 0,
+        "seconds": 3.2,
+        "result": "preview"
+      },
+      {
+        "step": "qualify_apply_all",
+        "exit": 2,
+        "seconds": 3.0,
+        "result": "blocked",
+        "issue": 3
+      },
+      {
+        "step": "prepare_only_back",
+        "exit": 2,
+        "seconds": 0.5,
+        "result": "refused"
+      },
+      {
+        "step": "gates_back",
+        "exit": 2,
+        "seconds": 2.4,
+        "result": "blocked",
+        "issue": 6
+      },
+      {
+        "step": "gates_front",
+        "exit": 2,
+        "seconds": 2.5,
+        "result": "blocked",
+        "issue": 6
+      },
+      {
+        "step": "prepare_preview_without_build",
+        "exit": 2,
+        "seconds": 4.4,
+        "result": "blocked",
+        "issue": 2
+      }
+    ],
+    "portal": "blocked",
+    "ci_parity": "unproven",
+    "issues": [
+      {
+        "id": 1,
+        "priority": "alta",
+        "title": "Recusa strictDepBuilds no pnpm-workspace e informa causa errada"
+      },
+      {
+        "id": 2,
+        "priority": "alta",
+        "title": "Não aceita container_name no Compose do back"
+      },
+      {
+        "id": 3,
+        "priority": "alta",
+        "title": "qualify não encontra projeto em subpasta"
+      },
+      {
+        "id": 4,
+        "priority": "media",
+        "title": "Um projeto sem receita impede o ensaio dos demais"
+      },
+      {
+        "id": 5,
+        "priority": "media",
+        "title": "Bloqueios aparecem um por vez"
+      },
+      {
+        "id": 6,
+        "priority": "media",
+        "title": "kit gates pede imagem sem oferecer como obtê-la"
+      },
+      {
+        "id": 7,
+        "priority": "media",
+        "title": "qualify não usa os serviços descobertos no CI"
+      },
+      {
+        "id": 8,
+        "priority": "media",
+        "title": "Sobras de imagens sem nome e de navegador no perfil"
+      },
+      {
+        "id": 9,
+        "priority": "baixa",
+        "title": "doctor não antecipa os bloqueios"
+      },
+      {
+        "id": 10,
+        "priority": "baixa",
+        "title": "Cadastro não mostra linguagem nem manifests de projeto em subpasta"
+      },
+      {
+        "id": 11,
+        "priority": "baixa",
+        "title": "Tag sem assinatura"
+      }
+    ],
+    "suites": {
+      "compatibility": {
+        "passed": 667,
+        "failed": 0,
+        "skipped": 4
+      },
+      "station_docker": {
+        "passed": 457,
+        "failed": 0,
+        "skipped": 0
+      },
+      "regression_full": {
+        "passed": 1246,
+        "failed": 0,
+        "skipped": 12
+      },
+      "rerun_with_docker": {
+        "passed": 55,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "regression_initial_skips": {
+      "docker_option_off_then_passed_on_rerun": 5,
+      "shell_script_fixture": 4,
+      "symlink_permission": 2,
+      "ntfs_filename": 1
+    },
+    "overlapping_suites": true,
+    "concurrent_suites": true,
+    "real_front_tests": false,
+    "portal_indexes_created": false
+  },
+  "mac": {
+    "python": "3.12.8",
+    "workstation": {
+      "passed": 457,
+      "rc7_included": 27,
+      "docker": true
+    },
+    "regression": {
+      "workers": 2,
+      "cases": 1258,
+      "skipped": 1,
+      "seconds": 290.12,
+      "passed": 1257
+    },
+    "compatibility": {
+      "passed": 666,
+      "skipped": [
+        "test_real_windows_shim",
+        "test_container_gates",
+        "test_disposable_integration",
+        "test_real_two_clients_and_regression",
+        "test_real_hybrid_generated_image_and_host_to_container"
+      ]
+    },
+    "capex_isolated": {
+      "passed": 1353,
+      "skipped": 32,
+      "failed": 0
+    },
+    "capex_verified": false,
+    "portal_full_stack_validated": false
+  },
+  "portal": {
+    "backend_sha": "b77071641b59d0fd92a5ff3190cbebf5c989f5ff",
+    "frontend_sha_reported_windows": "d5389c05b115fe92fa723955682d0b226881e465",
+    "same_project_revisions_as_rc6_windows": true,
+    "rc6_assisted": true,
+    "windows_rc7_qualify": {
+      "executed": 1573,
+      "passed": 1573,
+      "failed": 0,
+      "skipped": 129,
+      "kit_exit": 1,
+      "services": [],
+      "skipped_by_reason": {
+        "database": 129
+      }
+    },
+    "mac_rc7_qualify": {
+      "executed": 1573,
+      "passed": 1573,
+      "failed": 0,
+      "skipped": 129,
+      "kit_exit": 1,
+      "pytest_exit": 0,
+      "services": [],
+      "skipped_by_reason": {
+        "database": 129
+      },
+      "plan_id": "51f510410d44bb68a34ab247c48718528c491a551e316b1ad6950e79e2580304",
+      "junit_repeat": {
+        "entries": 1702,
+        "skips": 129,
+        "collect_skips": 129,
+        "with_class": 0,
+        "unique_names": 129,
+        "postgres_reason": 129,
+        "exit": 0
+      },
+      "extra_untagged_images": 1,
+      "restored_docker_inventory": true
+    },
+    "mac_rc7_gates": {
+      "executed": 4582,
+      "passed": 4582,
+      "failed": 0,
+      "skipped": 0,
+      "services": [
+        "postgres",
+        "azurite"
+      ],
+      "kit_exit": 0
+    },
+    "execution_gap": 3009,
+    "test_identity_parity_verified": false
+  }
+}
