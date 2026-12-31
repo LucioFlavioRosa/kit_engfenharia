@@ -40,6 +40,8 @@ def native_env(root):
             "PATH",
             "HOME",
             "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
             "SYSTEMROOT",
             "TMP",
             "TEMP",

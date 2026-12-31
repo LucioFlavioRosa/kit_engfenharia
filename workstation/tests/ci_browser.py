@@ -50,8 +50,12 @@ await expect(page.locator('h1')).toHaveText('RC5');});
         cwd=web,
         timeout=90,
     )
+    # Simular o checkout de um lockfile com o padrão de fim de linha do Windows.
+    lock = web / "package-lock.json"
+    lock.write_bytes(lock.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     for cmd in (
         ["init", "-q", "-b", "main"],
+        ["config", "core.autocrlf", "true"],
         ["add", "."],
         [
             "-c",

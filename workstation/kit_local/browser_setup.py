@@ -29,6 +29,11 @@ def allowed(item):
     )
 
 
+def same_lock(original, copied):
+    """O snapshot converte apenas os CRLF que o Git normalizaria."""
+    return copied == original or copied == original.replace(b"\r\n", b"\n")
+
+
 def provision(root, row, services, roots):
     from . import probes
 
@@ -39,7 +44,10 @@ def provision(root, row, services, roots):
     try:
         if lock.stat().st_size > 32_000_000:
             return {"status": "review_lock"}
-        packages = json.loads(lock.read_bytes()).get("packages")
+        if contained(folder, "npm-shrinkwrap.json").exists():
+            return {"status": "review_lock"}
+        original = lock.read_bytes()
+        packages = json.loads(original).get("packages")
         if (
             not isinstance(packages, dict)
             or not any(
@@ -58,7 +66,13 @@ def provision(root, row, services, roots):
             project = tmp / "p"
             validation.snapshot(root, project)
             work = probes.browser_root(project)
-            if contained(work, "package-lock.json").read_bytes() != lock.read_bytes():
+            if (
+                contained(work, "npm-shrinkwrap.json").exists()
+                or lock.read_bytes() != original
+                or not same_lock(
+                    original, contained(work, "package-lock.json").read_bytes()
+                )
+            ):
                 return {"status": "review_lock"}
             # Instalar fora do projeto original e sem hooks de terceiros.
             env = {

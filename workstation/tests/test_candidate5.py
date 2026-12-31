@@ -73,3 +73,13 @@ def test_forbid_nonregistry_dependencies():
 def test_worker_limits():
     assert integration.budget(2, 8 * 1024**3, 4) == 1
     assert integration.budget(12, 6 * 1024**3, 4) == 3
+
+
+def test_lock_comparison_accepts_only_git_newlines():
+    from kit_local.browser_setup import same_lock
+
+    original = b'{\r\n  "version": "1"\r\n}\r\n'
+    lf = original.replace(b"\r\n", b"\n")
+    assert same_lock(original, lf) and same_lock(original, original)
+    assert not same_lock(original, lf.replace(b"1", b"2"))
+    assert not same_lock(original, lf + b" ")
