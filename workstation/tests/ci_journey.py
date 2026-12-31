@@ -6,7 +6,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from kit_local.core import workspace
 
 
 class JourneyFailure(RuntimeError):
@@ -197,7 +197,7 @@ def journey(root, *, index=False):
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory(prefix="Jornada João ") as tmp:
+    with workspace(prefix="Jornada João ") as tmp:
         try:
             print(json.dumps(journey(Path(tmp).resolve(), index="--index" in sys.argv)))
         except JourneyFailure as exc:

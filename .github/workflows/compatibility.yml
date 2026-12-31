@@ -1,6 +1,8 @@
 name: Compatibilidade do kit
 on:
   pull_request:
+  push:
+    branches: ["release/kit-consultoria-*"]
   workflow_dispatch:
 
 permissions:
@@ -12,10 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
-        python: ["3.12"]
+        python: ["3.11", "3.12"]
         include:
           - os: windows-latest
-            python: "3.11"
+            python: "3.11.4"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:
@@ -30,19 +32,23 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - name: Conferir orientação no Windows PowerShell 5.1
+      - name: Conferir prévia em Windows PowerShell 5.1 sem pwsh
         if: runner.os == 'Windows'
-        shell: pwsh
+        shell: powershell
         run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          $log = & powershell.exe -NoProfile -NonInteractive -File .\install.ps1 -DryRun 2>&1
-          if ($LASTEXITCODE -eq 0 -or "$log" -notmatch 'PowerShell 7' -or "$log" -notmatch 'pwsh') {
-            throw "O instalador deve orientar o uso do pwsh antes de qualquer alteração."
+          $dest = Join-Path $env:RUNNER_TEMP 'Kit Area 5'
+          $preview = & .\install.ps1 -DryRun -Prefix $dest
+          if ($LASTEXITCODE -ne 0 -or -not ($preview | ConvertFrom-Json).preview -or (Test-Path $dest)) {
+            throw "A prévia precisa identificar o Python sem instalar."
           }
-          exit 0
       - run: python -m pip install ./gates ./workstation
       - name: Homologar em pasta com acentos e conferir pacote offline
         run: python workstation/tests/ci_compatibility.py "${{ runner.temp }}/kit-${{ github.run_id }}-${{ github.run_attempt }}"
+      - name: Executar regressão paralela em Windows e comparar os casos
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        run: |
+          python -m pip install pytest-xdist==3.8.0
+          python workstation/tests/ci_regression.py --focused --compare --workers 2
       - name: Validar a jornada com índice no Windows
         if: runner.os == 'Windows' && matrix.python == '3.12'
         shell: pwsh
@@ -58,7 +64,7 @@ jobs:
         if: runner.os == 'Linux'
         run: python workstation/tests/ci_runtime.py
       - name: Executar os ensaios de Docker no Linux
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.python == '3.12'
         run: sh workstation/tests/ci_container.sh
 
   universal-windows:

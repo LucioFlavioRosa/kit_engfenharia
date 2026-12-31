@@ -97,7 +97,12 @@ def validate(plan, roots):
         )
     if "browser" in plan:
         row = plan["browser"]
-        target(row, {"project"})
+        target(row, {"project", "provision", "engine"})
+        require(type(row.get("provision", False)) is bool)
+        require(
+            row.get("engine", "chromium") in ("chromium", "firefox", "webkit", "system")
+        )
+        require("engine" not in row or row.get("provision") is True)
         require(isinstance(row.get("project"), str) and row["project"] in roots)
     if "database" in plan:
         row = plan["database"]
@@ -222,12 +227,18 @@ def browser_state(root):
 def browser(row, services, roots):
     root = roots[row["project"]]
     state = browser_state(root)
-    if state != "available":
+    if state not in ("available", "missing_runner"):
         return {"status": state}
-    root = browser_root(root)
     port = host_port(row, services)
     if not port:
         return {"status": "unpublished"}
+    if row.get("provision"):
+        from .browser_setup import provision
+
+        return provision(root, row, services, roots)
+    if state != "available":
+        return {"status": state}
+    root = browser_root(root)
     # Usar instalação local, sem npx, downloads ou comandos npm arbitrários.
     node = shutil.which("node")
     if not node:

@@ -15,6 +15,7 @@ from quality_gates.cross_review import Policy
 
 ROOT = Path(__file__).resolve().parents[2]
 GATES = (
+    "pilot_rc5",
     "windows28",
     "judge21",
     "progressive",
@@ -132,6 +133,9 @@ def main():
     summary["protocol"] = policy.protocol
     checkpoint("dependencies")
     run("-m", "pip", "check")
+    from kit_local import private_node, platform_check
+    private_node.activate()
+    platform_check.ensure_node()
     checkpoint("pytest")
     report = folder / "pytest.xml"
     run(

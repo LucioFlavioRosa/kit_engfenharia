@@ -55,7 +55,7 @@ def test_no_global_change_by_default(monkeypatch):
     monkeypatch.setattr(pc.platform, "system", lambda: "Windows")
     monkeypatch.setattr(pc, "locate", lambda key: None)
     plans = pc.dependencies(["git", "node"], apply=False)
-    assert all("winget" in item["command"] for item in plans)
+    assert "winget" in plans[0]["command"] and "node-portable" in plans[1]["command"]
     assert all(not item["applied"] for item in plans)
 
 
@@ -102,4 +102,4 @@ def test_existing_npm_is_used_only_for_private_tools(monkeypatch, tmp_path):
     monkeypatch.setenv("KIT_HOME", str(tmp_path / "private"))
     monkeypatch.setattr(pc, "locate", lambda key: "npm" if key == "npm" else None)
     cmd = pc.dependency_command("node")
-    assert "--prefix" in cmd and "-g" not in cmd and "node@22.24.0" in cmd
+    assert cmd[0] == "node-portable" and "22.24.0" in cmd[1] and len(cmd[-1]) == 64

@@ -1,6 +1,6 @@
 # Ambientes de consultoria
 
-**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0rc4` oferece o comando `kit` e requer `quality-gates 2.1.0`. Os gates podem ser instalados separadamente. Consulte a [homologação da dev11 no Windows](resultado-dev11.md) e a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
+**Piloto local para avaliação.** O pacote experimental `kit-consultoria 0.1.0rc5` oferece o comando `kit` e requer `quality-gates 2.1.1rc1`. Os gates podem ser instalados separadamente. Consulte a [homologação da dev11 no Windows](resultado-dev11.md) e a [matriz de evidências e pendências](roadmap-ambientes.md) antes de distribuir.
 
 No macOS, o diagnóstico e a revisão procuram primeiro o comando `claude` no PATH. Se estiver ausente, o kit procura o CLI no diretório versionado do aplicativo Claude, começando pela versão mais recente. Para essa descoberta automática exige o binário executável, sem desvios por links simbólicos e com assinatura válida da Anthropic. Sem confirmação da assinatura, o kit ignora o candidato. Nenhum alias ou configuração de shell é criado. O login no app e a sessão do CLI podem ser diferentes. Confirme ambos os revisores com `quality-gates doctor --auth --json` em um projeto configurado para revisão cruzada.
 
@@ -12,7 +12,7 @@ Após instalar o pacote verificado, abra Claude Code ou Codex e peça o seguinte
 
 > Prepare meu ambiente de desenvolvimento com o kit de engenharia, suba os serviços e valide se estou pronto para começar a trabalhar.
 
-Na primeira vez, forneça o apelido do cliente, a pasta de destino e as URLs autorizadas. O agente tem um guia em `kit-ambiente` para executar a mesma CLI do terminal. Se necessário, indique a skill pelo nome. O cliente precisa autorizar a execução do código, a licença das ferramentas e eventuais acessos. Login, VPN e revisões que enviam código são decisões separadas.
+Na primeira vez, envie só os links autorizados na mesma mensagem. O assistente propõe o nome do cadastro e prepara o destino. O agente tem um guia em `kit-ambiente` para executar a mesma CLI do terminal. Se necessário, indique a skill pelo nome. O cliente precisa autorizar a execução do código, a licença das ferramentas e eventuais acessos. Login, VPN e revisões que enviam código são decisões separadas.
 
 ### 1. Obtenha uma distribuição verificada
 
@@ -113,7 +113,7 @@ Parta do [exemplo sintético de quatro serviços](../examples/consultoria/kit.to
 
 ```toml
 [kit]
-version = "2.1.0"
+version = "2.1.1rc1"
 mode = "docker"
 language = "python"
 source = "app"
@@ -138,7 +138,7 @@ base = "origin/main"
 A imagem de referência contém as dependências de gates para o exemplo Python. Acrescente as dependências específicas do seu projeto durante o build aprovado. Em uma pasta de build vazia, coloque apenas o wheel verificado da candidata e o [Dockerfile](../workstation/containers/Dockerfile).
 
 ```sh
-docker build -t kit-gates:2.1.0 .
+docker build -t kit-gates:2.1.1rc1 .
 kit gates --client loja --project api --apply --trust --output local.json
 kit compare --input local.json --against ci.json --json
 ```

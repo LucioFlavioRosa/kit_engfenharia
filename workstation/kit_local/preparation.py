@@ -81,6 +81,7 @@ def preview(plan, roots):
     return {
         "endpoints": len(plan.get("endpoints", [])),
         "playwright": {k: probes.browser_state(p) for k, p in roots.items()},
+        "browser_provision": plan.get("browser", {}).get("provision", False),
         "database": "database" in plan,
         "gates": plan.get("gates", False),
         "projects": plan.get("projects", {}),

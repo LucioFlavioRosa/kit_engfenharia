@@ -5,7 +5,7 @@ name: CI do kit
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/kit-consultoria-*"]
 
 permissions:
   contents: read
@@ -36,7 +36,7 @@ jobs:
           node-version: "22"
 
       - name: Instalar os gates
-        run: pip install ./gates
+        run: pip install ./gates ./workstation pytest-xdist==3.8.0
 
       - name: Preparar runtimes dos testes de regressao sinteticos
         run: |
@@ -46,7 +46,7 @@ jobs:
       - name: Suite de regressao
         env:
           KIT_DOCKER_TESTS: "1"
-        run: pytest gates/tests -q
+        run: python workstation/tests/ci_regression.py
 
   package:
     runs-on: ubuntu-latest

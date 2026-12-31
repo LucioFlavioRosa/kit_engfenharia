@@ -1177,6 +1177,8 @@ def dispatch(argv):
         tools = contained(home(), "tools", "node_modules", ".bin")
         if tools.is_dir() and not tools.is_symlink():
             os.environ["PATH"] = str(tools) + os.pathsep + os.environ.get("PATH", "")
+        from . import private_node
+        private_node.activate()
         current = Path(sys.executable).parent
         if sys.prefix != sys.base_prefix and str(current) not in os.environ.get(
             "PATH", ""

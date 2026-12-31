@@ -1,0 +1,107 @@
+"""Preparo de navegador em clone temporário, após a autorização do plano."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from urllib.parse import urlsplit
+
+from . import platform_check, validation
+from .core import Blocked, contained, run, workspace
+from .native import native_env
+
+
+def allowed(item):
+    if (
+        not isinstance(item, dict)
+        or item.get("link")
+        or not isinstance(item.get("integrity"), str)
+    ):
+        return False
+    uri = urlsplit(item.get("resolved") or "")
+    return (
+        uri.scheme == "https"
+        and uri.netloc == "registry.npmjs.org"
+        and not uri.query
+        and not uri.fragment
+        and item["integrity"].startswith(("sha512-", "sha384-", "sha256-"))
+    )
+
+
+def provision(root, row, services, roots):
+    from . import probes
+
+    folder = probes.browser_root(root)
+    lock = contained(folder, "package-lock.json")
+    if not lock.is_file():
+        return {"status": "missing_lock"}
+    try:
+        if lock.stat().st_size > 32_000_000:
+            return {"status": "review_lock"}
+        packages = json.loads(lock.read_bytes()).get("packages")
+        if (
+            not isinstance(packages, dict)
+            or not any(
+                name in packages
+                for name in ("node_modules/@playwright/test", "node_modules/playwright")
+            )
+            or any(
+                not name.startswith("node_modules/") or not allowed(item)
+                for name, item in packages.items()
+                if name
+            )
+        ):
+            return {"status": "review_lock"}
+        platform_check.ensure_node()
+        with workspace("pw-") as tmp:
+            project = tmp / "p"
+            validation.snapshot(root, project)
+            work = probes.browser_root(project)
+            if contained(work, "package-lock.json").read_bytes() != lock.read_bytes():
+                return {"status": "review_lock"}
+            # Instalar fora do projeto original e sem hooks de terceiros.
+            env = {
+                **native_env(tmp),
+                "PATH": os.environ["PATH"],
+                "CI": "1",
+                "NPM_CONFIG_USERCONFIG": os.devnull,
+                "NPM_CONFIG_GLOBALCONFIG": str(tmp / "empty.npmrc"),
+            }
+            run(
+                [
+                    "npm",
+                    "ci",
+                    "--include=dev",
+                    "--ignore-scripts",
+                    "--no-audit",
+                    "--no-fund",
+                    "--registry=https://registry.npmjs.org/",
+                ],
+                cwd=work,
+                env=env,
+                timeout=600,
+            )
+            if probes.browser_state(project) != "available":
+                return {"status": "missing_runner"}
+            runner = next(
+                contained(work, c)
+                for c in probes.RUNNERS
+                if contained(work, c).is_file()
+            )
+            engine = row.get("engine", "chromium")
+            if engine != "system":
+                run(
+                    [shutil.which("node"), str(runner), "install", engine],
+                    cwd=work,
+                    env=env,
+                    timeout=600,
+                )
+            result = probes.browser(
+                {**row, "provision": False},
+                services,
+                {**roots, row["project"]: project},
+            )
+            return {**result, "prepared": "isolated", "engine": engine}
+    except (Blocked, OSError, ValueError, KeyError, AttributeError, TypeError):
+        return {"status": "provision_failed"}

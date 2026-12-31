@@ -5,14 +5,13 @@ from __future__ import annotations
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 from uuid import uuid4
 
 from quality_gates import VERSION
 
 from . import integration
-from .core import Blocked, contained, run
+from .core import Blocked, contained, run, workspace
 from .platform_check import docker
 from .projects import describe, git
 
@@ -107,12 +106,14 @@ def isolated(root, base, image, options=None):
     cap = integration.capacity(options)
     options["capacity"] = cap
     groups = cap if options.get("parallel") else 1
-    with tempfile.TemporaryDirectory(prefix="kit-gates-") as tmp:
+    with workspace("kg-") as tmp:
         folder = Path(tmp).resolve() / "project"
         snapshot(root, folder)
         adapter = folder.parent / "driver"
         adapter.mkdir()
-        shutil.copyfile(Path(__file__).with_name("gate_driver.py"), adapter / "gate_driver.py")
+        shutil.copyfile(
+            Path(__file__).with_name("gate_driver.py"), adapter / "gate_driver.py"
+        )
         key = "kit-check-" + uuid4().hex
         with integration.isolated_services(options, groups) as (network, services):
             try:

@@ -132,7 +132,8 @@ def test_selection(folder):
         (tools / name).unlink()
     matrix.unlink()
     (tools / "python").unlink()
-    run("any", ["-3", "-3"])
+    run("any", ["-3.12", "-3.12"])
+    run("missing", ["-3.12", "-3.11", "-3.11"])
     (tools / "py").unlink()
     assert b"KIT_RUNTIME_MISSING" in run("none", [], success=False)
 

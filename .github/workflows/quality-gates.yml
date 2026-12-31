@@ -32,7 +32,7 @@ jobs:
           fetch-depth: 0 # os gates comparam com o ponto em que a branch saiu da base
 
       # A linha v2 usa a Action da versão exata desta distribuição.
-      - uses: LucioFlavioRosa/kit_engfenharia/gates@v2.1.0
+      - uses: LucioFlavioRosa/kit_engfenharia/gates@34b4bafc5ea8a90bde691d317b3c56cff7f7a32e
         with:
           python-version: ${{ inputs.python-version }}
           install-command: ${{ inputs.install-command }}

@@ -285,6 +285,9 @@ def manage(action, apply, wheels, *, prefix=None):
         "preserved": preserved,
         "launcher": str(launcher(prefix)),
         "version": digest,
+        "python": platform.python_version(),
+        "runtime_warning": "Python 3.11 ativo. Prefira 3.12 para a próxima atualização."
+        if sys.version_info[:2] == (3, 11) else None,
     }
     if not apply:
         return summary

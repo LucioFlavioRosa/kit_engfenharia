@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import tempfile
+from kit_local.core import workspace
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -303,5 +303,5 @@ def journey(base):
 if __name__ == "__main__":
     if os.getenv("KIT_DOCKER_TESTS") != "1" or not os.getenv("KIT_TEST_IMAGE"):
         raise SystemExit("Confirme Docker e uma imagem de gates de teste.")
-    with tempfile.TemporaryDirectory(prefix="kit-rc3-") as tmp:
+    with workspace(prefix="kit-rc3-") as tmp:
         print(json.dumps(journey(Path(tmp).resolve())))

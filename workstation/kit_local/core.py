@@ -143,3 +143,29 @@ def run(args, *, cwd=None, timeout=45, env=None, check=True, reason=None):
             or "Falha na ferramenta local. Confira o ambiente e execute kit doctor."
         )
     return result
+
+
+@contextmanager
+def workspace(prefix="kt-"):
+    """Use uma raiz curta em Windows sem alterar TEMP ou habilitar caminhos longos."""
+    base = None
+    if os.name == "nt":
+        options = [Path(tempfile.gettempdir()), Path.home()]
+        base = min(
+            (p for p in options if p.is_dir() and os.access(p, os.W_OK)),
+            key=lambda p: len(str(p)),
+            default=None,
+        )
+        if not base or len(str(base)) + len(prefix) > 100:
+            raise Blocked(
+                "Use uma pasta temporária curta para concluir a preparação no Windows."
+            )
+    try:
+        with tempfile.TemporaryDirectory(prefix=prefix, dir=base) as temp:
+            yield Path(temp).resolve()
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 206:
+            raise Blocked(
+                "Caminho longo no Windows. Retome em uma pasta de trabalho mais curta."
+            ) from exc
+        raise

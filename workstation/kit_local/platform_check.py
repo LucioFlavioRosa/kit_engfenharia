@@ -13,6 +13,7 @@ from pathlib import Path
 from quality_gates.executables import front_compatible, locate, missing_flags, probe
 
 from .core import Blocked, home, run
+from . import private_node
 
 MATRIX = json.loads(
     Path(__file__).with_name("compatibility.json").read_text(encoding="utf-8")
@@ -191,16 +192,12 @@ def diagnose(mode="docker", required=()):
 
 def dependency_command(key):
     os_name = platform.system()
-    if key == "node" and locate("npm"):
+    if key == "node":
         return [
-            "npm",
-            "install",
-            "--no-audit",
-            "--no-fund",
-            "--prefix",
-            str(home() / "tools"),
-            "node@22.24.0",
-            "npm@10.9.0",
+            "node-portable",
+            private_node.artifact(),
+            "SHA-256",
+            private_node.HASHES[private_node.artifact()],
         ]
     if key == "codegraph":
         return [
@@ -254,7 +251,10 @@ def dependencies(keys, *, apply=False):
             continue
         cmd = dependency_command(key)
         applied = False
-        if apply:
+        if apply and key == "node":
+            private_node.install()
+            applied = True
+        elif apply:
             if cmd[0] != "npm" and locate(key):
                 raise Blocked(
                     "Versão existente incompatível. Isole a versão no projeto ou confirme a atualização fora do kit."
@@ -280,6 +280,14 @@ def dependencies(keys, *, apply=False):
             }
         )
     return result
+
+
+def ensure_node():
+    if not usable("node"):
+        if not dependencies(["node"], apply=True)[0]["verified"]:
+            raise Blocked(
+                "O Node privado não passou na verificação de node, npm e npx."
+            )
 
 
 def authentication():

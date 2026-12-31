@@ -335,6 +335,7 @@ def test_index_failure_never_silent(env, monkeypatch):
     args = cli.parse(["prepare", "--existing", "--apply", "--trust"])
     monkeypatch.setattr(indexing.platform_check, "usable", lambda key: False)
     monkeypatch.setattr(indexing.platform_check, "software", lambda key: None)
+    monkeypatch.setattr(indexing.platform_check, "ensure_node", lambda: None)
     with pytest.raises(Blocked, match="npm"):
         indexing.prepare(args, env, projects.verified(env))
 

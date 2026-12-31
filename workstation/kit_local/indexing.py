@@ -43,6 +43,15 @@ def prepare(args, env, roots, *, tools_only=False):
             raise Blocked(
                 f"{key} · Remova o índice da lista de arquivos versionados antes de sincronizar."
             )
+    if (
+        args.apply
+        and args.trust
+        and (
+            env["mode"] != "docker"
+            or (targets and not platform_check.usable("codegraph"))
+        )
+    ):
+        platform_check.ensure_node()
     if not targets:
         return {}
     if not args.trust:

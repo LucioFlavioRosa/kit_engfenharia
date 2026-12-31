@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
+from kit_local.core import workspace
 from pathlib import Path
 
 SERVICES = [
@@ -160,7 +160,7 @@ def example(kit, root):
 if __name__ == "__main__":
     if os.environ.get("KIT_DOCKER_TESTS") != "1":
         raise SystemExit("Requer Docker local autorizado e KIT_DOCKER_TESTS=1.")
-    with tempfile.TemporaryDirectory(prefix="kit-links-") as tmp:
+    with workspace(prefix="kit-links-") as tmp:
         print(
             json.dumps(
                 example(

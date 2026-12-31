@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from kit_local.core import workspace
 
 SAMPLE = Path(__file__).resolve().parents[2] / "examples/consultoria"
 
@@ -110,5 +110,5 @@ def journey(folder):
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory(prefix="kit-flow-") as temp:
+    with workspace(prefix="kit-flow-") as temp:
         print(json.dumps(journey(Path(temp).resolve())))

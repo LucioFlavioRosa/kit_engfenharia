@@ -108,6 +108,7 @@ def test_database_empty_is_an_offer_only(monkeypatch):
 def test_browser_zero_is_not_success(tmp_path, monkeypatch):
     from kit_local import probes
 
+    monkeypatch.setattr(probes, "probe", lambda *args: "v22.24.0")
     pkg = tmp_path / "node_modules/@playwright/test/cli.js"
     pkg.parent.mkdir(parents=True)
     pkg.touch()

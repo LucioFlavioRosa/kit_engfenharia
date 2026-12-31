@@ -206,3 +206,30 @@ Avisa quando um arquivo listado em `manifests` é criado, alterado ou removido. 
 inclui mudanças de versão e lockfiles que o projeto listar. Quando o módulo
 identifica uma dependência nova, o aviso também cita o nome dela. Quem bloqueia é o revisor obrigatório desses
 arquivos ([adoção](adocao.md)).
+
+## Piloto RC5 • verificações portáveis e execução comprovada
+
+Na candidata quality-gates 2.1.1rc1, cada padrão de `diff_coverage_include` precisa alcançar um arquivo real do projeto. Diretórios vazios e padrões inválidos são erro de configuração. Uma mudança que só toque arquivos fora de um escopo válido continua permitida.
+
+Para comandos opcionais, prefira argumentos em lista. O exemplo a seguir deve reprovar o check de propósito.
+
+```toml
+[checks.typecheck]
+command = ["node", "-e", "process.exit(5)"]
+mode = "block"
+```
+
+A lista usa um executável diretamente. No Windows, arquivos de lote não são executáveis portáveis e aspas simples fora de aspas duplas no texto de comando são ambíguas. O gate devolve erro de configuração nesse caso.
+
+### Política de execução
+
+O CI da candidata detecta pytest e Vitest inclusive nos scripts npm reconhecidos. Nesse caso exige evidência da execução. Em outro executor, use o marcador `{kit_junit}` ou faça o comando produzir JUnit em `KIT_JUNIT_FILE` e declare a tabela abaixo. A tabela também ativa a validação na execução direta fora do CI.
+
+```toml
+[test_evidence]
+min_tests = 12
+required_suites = ["tests.db"]
+allowed_skips = []
+```
+
+Substitua os valores com base na suíte de referência da mesma revisão. Cada módulo exige um caso aprovado com classname igual ao nome ou filho dele. Exceções são identificadores exatos de casos. Pulos não somam no mínimo. O relatório JSON inclui contagens e motivo de bloqueio. O kit local combina a política versionada e o plano da estação com o maior mínimo e a união das suítes. Quando a tabela existe, uma exceção só vale na estação se ambas as políticas a autorizarem. Sem uma referência de casos ou módulos, um teste que desapareceu da coleta pode não ser identificável. Os projetos que continuam em v2 não recebem a candidata automaticamente.

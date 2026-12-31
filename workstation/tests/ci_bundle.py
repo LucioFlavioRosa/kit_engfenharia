@@ -32,6 +32,8 @@ def main():
     windows = os.name == "nt"
     powershell = windows or args.powershell
     pwsh = shutil.which("pwsh") if powershell else None
+    if windows and not pwsh:
+        pwsh = shutil.which("powershell.exe")
     if powershell and not pwsh:
         parser.error(
             "PowerShell 7 (pwsh) não encontrado. Inclua a pasta do pwsh no PATH "

@@ -39,10 +39,18 @@ probe() {
 }
 find_python() {
     timed_out=0
-    for python in "python$preferred" python3 python3.11 python3.13; do
-        if command -v "$python" >/dev/null 2>&1 && probe "$python" "$required"; then
-            exec "$python" -I -X utf8 "$base/workstation/bootstrap.py" "$@"
-        fi
+    versions="$required"
+    if [ "$required" = any ]; then
+        versions="3.12 3.11"
+        if [ ! -f "$base/plataformas.json" ]; then versions="$versions any"; fi
+    fi
+    for version in $versions; do
+        if [ "$version" = any ]; then candidates="python3 python3.13"; else candidates="python$version python3"; fi
+        for python in $candidates; do
+            if command -v "$python" >/dev/null 2>&1 && probe "$python" "$version"; then
+                exec "$python" -I -X utf8 "$base/workstation/bootstrap.py" "$@"
+            fi
+        done
     done
     if [ "$timed_out" = 1 ]; then exit 2; fi
 }
