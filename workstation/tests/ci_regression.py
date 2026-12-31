@@ -15,6 +15,8 @@ import psutil
 from kit_local.core import workspace
 from kit_local import private_node
 from kit_local.platform_check import usable
+from quality_gates.common import npx
+from quality_gates.core import JSCPD
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,6 +33,22 @@ def results(xml):
     if not counts or not any(k[-1] == "passed" for k in counts):
         raise ValueError("Não há testes executados no relatório.")
     return counts
+
+
+def prepare_tools(folder):
+    # Os workers de Python, JS e TypeScript usariam o mesmo cache npx vazio.
+    # O primeiro download precisa terminar antes de qualquer cenário.
+    tool = subprocess.run(
+        npx([JSCPD], "jscpd", "--version"),
+        cwd=folder,
+        check=True,
+        timeout=180,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    )
+    if JSCPD.split("@")[-1] not in tool.stdout.split():
+        raise ValueError("Versão de jscpd diferente da distribuição de testes.")
 
 
 def suite(workers, folder, focused):
@@ -102,6 +120,7 @@ def main():
     if args.compare and workers == 1:
         parser.error("Não há dois processos disponíveis para comparar.")
     with workspace("qr-") as folder:
+        prepare_tools(folder)
         actual = suite(workers, folder, args.focused)
         if args.compare and actual != suite(1, folder, args.focused):
             raise ValueError(
