@@ -137,8 +137,72 @@ def indexes(args, env, roots):
     return out
 
 
-def preview(report):
+def readiness(result):
+    """Conservar os resultados parciais da jornada, mesmo quando outra prova falha."""
+    plan = result["discovery"]
+    contract = plan.get("runtime", {}).get("fixture_contract", {})
+    checks = result.get("checks", {})
+    run = result.get("runtime", {})
+    required = set(plan.get("components", {}))
+    all_gates = (
+        bool(required)
+        and set(checks) == required
+        and all(row["status"] == "passed" for row in checks.values())
+    )
+    pending = []
+    if not all_gates:
+        pending.append("gates")
+    outcomes = {k: run.get(k, {"status": "not_run"}) for k in ("routes", "browser")}
+    if contract.get("clean_database"):
+        outcomes["exclusive_browser"] = result.get(
+            "exclusive_browser", {"status": "not_run"}
+        )
+    pending.extend(k for k, row in outcomes.items() if row["status"] != "passed")
+    if contract.get("unresolved"):
+        pending.append("fixtures")
+    failed = any(
+        row["status"] == "failed" for row in (*checks.values(), *outcomes.values())
+    )
+    verified = (
+        result.get("verified") is True
+        and not pending
+        and result.get("status") == "passed"
+    )
+    if not pending and not verified:
+        pending.append("preparation")
     return {
+        **preparation.incomplete(False),
+        "mode": "disposable",
+        "scope": "disposable",
+        "required_checks": "passed"
+        if all_gates
+        else "pending"
+        if checks
+        else "not_run",
+        "gates": checks or {"status": "not_run"},
+        **outcomes,
+        "database": {
+            **run.get("database", {}),
+            "status": "migrated"
+            if run.get("database", {}).get("tables")
+            else "unknown",
+            "offer_seed": False,
+        },
+        "pending": pending,
+        "verified": verified,
+        "decision": "approved" if verified else "failed" if failed else "incomplete",
+        "ci_equivalence": result.get("ci_parity", "unproven"),
+    }
+
+
+def preview(report):
+    missing = report.get("runtime", {}).get("fixture_contract", {}).get("unresolved")
+    return {
+        "warnings": [
+            "Dados de teste sem contrato. As verificações independentes podem rodar, mas a aprovação integral ficará pendente."
+        ]
+        if missing
+        else [],
         "scope": "disposable",
         "discovery": report,
         "plan_id": report["plan_id"],
@@ -302,5 +366,6 @@ def execute(args, env, roots, report):
             else "Ensaio incompleto. Verifique as ferramentas e o espaço local.",
         )
     finally:
+        result["readiness"] = readiness(result)
         record()
     return result

@@ -14,6 +14,10 @@ A estação candidata é `kit-consultoria 0.1.0rc8` com `quality-gates 2.1.1rc2`
 8. Comparar o inventário final, confirmar a preservação dos dados e estimar o espaço de caches mantidos. Conferir o estado Git das cópias antes e depois. Repetir em ambiente com pilha original preservada. Não usar prune. Voltar ao estado anterior somente nos recursos próprios do ensaio.
 9. Entregar Markdown e JSON sanitizados com SHA da estação e de cada componente, versões, matriz, tempos, primeira decisão e repetições, intervenções, evidências por verificação, falhas reproduzíveis, diferenças Mac/Windows, inventários e recomendação. Não incluir dumps, registros com dados pessoais, tokens, código, logs brutos, perfis do navegador, arquivos de ambiente ou pastas dos projetos. Não criar tag, PR nem merge.
 
+## Evidência de uma execução parcial
+
+Verificar o aviso de dados de ensaio na prévia. Se a preparação executar somente parte do plano, comparar os componentes em `checks` com `readiness.gates` e a lista `readiness.pending`. Separar o navegador geral da suíte com banco exclusivo. O número de linha de uma falha é apenas uma indicação. Conferir a causa na cópia local, sem repassar mensagens ou arquivos do cliente. O tempo limite configurado no Playwright não comprova que ocorreu um timeout.
+
 ## Leitura do resultado
 
 A aprovação de `qualify` vale exclusivamente para as suítes executadas. Uma prévia concluída pode ter `viable=false`. O resultado `scope=disposable` comprova apenas o ensaio encerrado. Não declarar publicação, paridade ou autonomia de uso diário a partir de uma dessas etapas isoladas. [Critérios da RC8](roadmap-piloto-rc8.md).

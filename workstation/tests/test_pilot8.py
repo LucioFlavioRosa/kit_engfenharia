@@ -3,7 +3,6 @@
 import json
 
 import pytest
-
 from kit_local import images, probes, qualification
 from kit_local.core import Blocked
 
@@ -86,3 +85,93 @@ def test_vitest_flags(tmp_path, version, legacy):
     command = qualification.recipe(tmp_path)[3]
     assert ("--minWorkers" in command) == legacy
     assert "--maxWorkers=2" in command and "--reporter=junit" in command
+
+
+@pytest.mark.parametrize(
+    "message,status,reason",
+    [
+        (
+            "TypeError: Cannot read properties of undefined (reading 'private')",
+            "failed",
+            "type_error",
+        ),
+        ("Timeout 30000ms exceeded", "timedOut", "timeout"),
+        ("Error: expect(received)", "failed", "assertion"),
+        ("Unexpected error", "failed", "test_failure"),
+    ],
+)
+def test_playwright_uses_actual_failure(message, status, reason):
+    error = {"message": message, "location": {"line": 41, "file": "private.ts"}}
+    detail = {
+        "status": status,
+        "error": error,
+        "errors": [error],
+        "stdout": [{"text": "timeout"}],
+    }
+    suite = {"specs": [{"tests": [{"results": [detail]}]}]}
+    report = {
+        "config": {"timeout": 35000},
+        "errors": [],
+        "suites": [{"suites": [suite]}],
+    }
+    actual = probes.failure_detail(report)
+    assert actual == {"reason": reason, "line": 41}
+    assert "private" not in str(actual)
+
+
+def test_disposable_result_preserves_completed_steps():
+    from kit_local.journey import preview, readiness
+
+    plan = {
+        "plan_id": "p",
+        "viable": True,
+        "components": {"api": {}, "web": {}},
+        "runtime": {
+            "fixture_contract": {
+                "unresolved": ["E2E_ITEM"],
+                "clean_database": ["one.spec.ts"],
+            }
+        },
+    }
+    result = preview(plan)
+    assert result["warnings"] and result["verified"] is False
+    result.update(
+        status="blocked",
+        checks={k: {"status": "passed"} for k in ("api", "web")},
+        runtime={
+            "browser": {"status": "skipped", "skipped": 7},
+            "database": {"applied": 69, "tables": 81},
+            "routes": {"status": "failed"},
+        },
+        exclusive_browser={"status": "failed", "reason": "type_error"},
+    )
+    summary = readiness(result)
+    assert (
+        summary["gates"] == result["checks"] and summary["required_checks"] == "passed"
+    )
+    assert summary["browser"]["skipped"] == 7 and summary["database"]["tables"] == 81
+    assert summary["mode"] == "disposable" and not summary["verified"]
+    assert set(summary["pending"]) == {
+        "routes",
+        "exclusive_browser",
+        "fixtures",
+        "browser",
+    }
+    assert summary["decision"] == "failed"
+
+
+def test_disposable_early_block_never_suggests_readiness():
+    from kit_local.journey import readiness
+
+    detail = readiness(
+        {
+            "discovery": {"components": {"a": {}, "b": {}}},
+            "checks": {"a": {"status": "passed"}},
+            "verified": False,
+        }
+    )
+    assert detail["required_checks"] == "pending" and "gates" in detail["pending"]
+    assert (
+        detail["decision"] == "incomplete" and detail["browser"]["status"] == "not_run"
+    )
+    assert not detail["verified"]

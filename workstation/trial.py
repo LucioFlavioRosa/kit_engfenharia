@@ -199,6 +199,7 @@ print(digest.hexdigest())"""
             and bool(row["plan_id"])
             and row["plan_id"] == actual.get("plan_id")
         )
+        row["pending"] = actual.get("readiness", {}).get("pending", [])
         save()
         if args.repeat and row["verified"]:
             code, again = call("repeat", *prepare, "--apply", "--trust")

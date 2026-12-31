@@ -272,6 +272,70 @@ def approved_skips(report, allowed, total):
     )
 
 
+def failure_detail(report):
+    """Classificar somente falhas. Configuração, nomes, caminhos e logs ficam de fora."""
+
+    def entries(value):
+        return value if isinstance(value, list) else []
+
+    errors = []
+    stack = list(entries(report.get("suites")))
+    while stack:
+        suite = stack.pop()
+        if not isinstance(suite, dict):
+            continue
+        stack.extend(entries(suite.get("suites")))
+        for spec in entries(suite.get("specs")):
+            if not isinstance(spec, dict):
+                continue
+            for test in entries(spec.get("tests")):
+                if not isinstance(test, dict) or test.get("status") == "expected":
+                    continue
+                for run_result in entries(test.get("results")):
+                    if not isinstance(run_result, dict) or run_result.get(
+                        "status"
+                    ) not in ("timedOut", "failed", "interrupted"):
+                        continue
+                    if run_result.get("error"):
+                        errors.append(run_result["error"])
+                    errors.extend(entries(run_result.get("errors")))
+                    if run_result.get("status") == "timedOut":
+                        errors.append("Timeout")
+    errors.extend(entries(report.get("errors")))
+    detail = {"reason": "test_failure"}
+    for error in errors:
+        message = error.get("message") if isinstance(error, dict) else error
+        if not isinstance(message, str):
+            continue
+        raw = message.lower()
+        reason = next(
+            (
+                code
+                for marker, code in (
+                    ("executable doesn't exist", "missing_browser"),
+                    ("distribution 'chrome'", "missing_browser"),
+                    ("distribution 'msedge'", "missing_browser"),
+                    ("browser was not found", "missing_browser"),
+                    ("err_connection_refused", "unreachable"),
+                    ("typeerror:", "type_error"),
+                    ("expect(", "assertion"),
+                    ("timeout", "timeout"),
+                    ("timed out", "timeout"),
+                )
+                if marker in raw
+            ),
+            "test_failure",
+        )
+        location = error.get("location") if isinstance(error, dict) else None
+        line = location.get("line") if isinstance(location, dict) else None
+        detail = {"reason": reason}
+        if type(line) is int and 0 < line < 10000000:
+            detail["line"] = line
+        if reason != "test_failure":
+            break
+    return detail
+
+
 def browser(
     row,
     services,
@@ -380,24 +444,7 @@ def browser(
         status = "passed"
     result = {"status": status, **counts}
     if status == "failed":
-        # Classificação fechada. Nunca propagar logs, URLs, cookies ou títulos livres.
-        raw = proc.stdout.lower()
-        result["reason"] = next(
-            (
-                reason
-                for marker, reason in (
-                    ("executable doesn't exist", "missing_browser"),
-                    ("distribution 'chrome'", "missing_browser"),
-                    ("distribution 'msedge'", "missing_browser"),
-                    ("browser was not found", "missing_browser"),
-                    ("err_connection_refused", "unreachable"),
-                    ("timeout", "timeout"),
-                    ("expect(", "assertion"),
-                )
-                if marker in raw
-            ),
-            "test_failure",
-        )
+        result.update(failure_detail(report))
     return result
 
 
