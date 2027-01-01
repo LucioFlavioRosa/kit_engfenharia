@@ -273,7 +273,7 @@ def approved_skips(report, allowed, total):
 
 
 def failure_detail(report):
-    """Classificar somente falhas. Configuração, nomes, caminhos e logs ficam de fora."""
+    """Somente categoria, linha e nome simples da especificação. Sem logs e caminhos."""
 
     def entries(value):
         return value if isinstance(value, list) else []
@@ -331,6 +331,12 @@ def failure_detail(report):
         detail = {"reason": reason}
         if type(line) is int and 0 < line < 10000000:
             detail["line"] = line
+        if isinstance(location, dict):
+            filename = str(location.get("file", "")).replace("\\", "/").split("/")[-1]
+            if re.fullmatch(
+                r"[\w.-]{1,100}\.spec\.[jt]sx?", filename
+            ) and not TOKEN.search(filename):
+                detail["file"] = filename
         if reason != "test_failure":
             break
     return detail

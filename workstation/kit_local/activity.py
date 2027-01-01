@@ -12,7 +12,7 @@ from . import autonomy, integration, journey, own_stack, projects, runtime, stac
 from .core import Blocked, contained, home, load, write
 
 
-def read(port, route, profile):
+def read(port, route, profile, *, health=False):
     row = {"route": route, "profile": profile, "status": "failed", "attempts": []}
     for attempt in range(2):
         connection = http.client.HTTPConnection("127.0.0.1", int(port), timeout=5)
@@ -31,6 +31,11 @@ def read(port, route, profile):
                     body = json.loads(raw)
                 except (ValueError, RecursionError):
                     return row
+                if health:
+                    signals = own_stack.health_signals(body)
+                    if signals and own_stack.healthy(signals):
+                        row["status"] = "passed"
+                    return row
                 if isinstance(body, (dict, list)) and (
                     not isinstance(body, dict)
                     or (
@@ -41,6 +46,7 @@ def read(port, route, profile):
                                 for k, v in body.items()
                                 if k.lower()
                                 in {"ok", "ready", "healthy", "success", "status"}
+                                and not (k.lower() == "status" and isinstance(v, list))
                             }
                         )
                     )
@@ -57,6 +63,42 @@ def read(port, route, profile):
             time.sleep(0.5)
             row["unstable"] = True
     return row
+
+
+def health_routes(entry):
+    """Somente os caminhos locais declarados. Não executar o texto do healthcheck."""
+    check = json.dumps((entry.get("healthcheck") or {}).get("test", []))
+    return sorted(
+        set(
+            re.findall(
+                r"https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?(/[\w/.-]*?(?:healthz?|readyz?|saude|readiness|liveness|status)(?:/[\w.-]+)*)\b",
+                check,
+                re.IGNORECASE,
+            )
+        )
+    )
+
+
+def operation(port, route, profile, paths, *, entry=None):
+    rows = {}
+    if not paths:
+        return {
+            "status": "failed",
+            "route": route,
+            "health_failed": "sem rota declarada",
+            "health": rows,
+        }
+    for path in paths:
+        probe = read(port, path, profile, health=True)
+        rows[path] = probe
+        if probe["status"] != "passed":
+            return {
+                "status": "failed",
+                "route": route,
+                "health_failed": path,
+                "health": rows,
+            }
+    return {**read(entry or port, route, profile), "health": rows}
 
 
 def identities(config, keys):
@@ -81,12 +123,17 @@ def identities(config, keys):
 
 
 def run(args):
+    if args.values in (["start", "auto"], ["resume", "auto"], ["stop", "auto"]):
+        from . import session
+
+        return session.run(args)
     if (
         len(args.values) != 2
         or args.values[0] not in ("start", "resume")
         or len(args.read_route) != 1
         or args.allow_ai
         or args.project_stack
+        or args.required_column
         or args.input
         or args.trust
         and not args.apply
@@ -175,19 +222,25 @@ def run(args):
     ports = proof.get("services", {}).get(service, {}).get("ports", {})
     if len(ports) != 1 or not proof.get("ready"):
         raise Blocked("Exija saúde de todos os serviços e uma porta de leitura local.")
-    operation = read(next(iter(ports.values())), route, args.access_profile)
+    port = next(iter(ports.values()))
+    paths = health_routes(services[service])
+    if not paths:
+        paths = own_stack.health_paths(config.paths[service])
+    proof_read = operation(port, route, args.access_profile, paths)
     if (
         ids != identities(config, keys)
         or report["plan_id"] != journey.plan(roots, env)["plan_id"]
     ):
         raise Blocked("Ambiente alterado durante a leitura. Repita a conferência.")
     output.update(
-        operation=operation,
-        session_ready=True,
-        ok=operation["status"] == "passed",
+        operation=proof_read,
+        session_ready=not proof_read.get("health_failed"),
+        ok=proof_read["status"] == "passed",
         resumed=action == "resume",
         services=proof["services"],
     )
+    if output["ok"]:
+        output["url"] = f"http://127.0.0.1:{port}"
     output["decisions"] = autonomy.decisions(output)
     output["requests"] = autonomy.requests(report, output)
     output["history"] = autonomy.record(
@@ -201,6 +254,8 @@ def run(args):
     output["message"] = (
         "Leitura comprovada no perfil local. As demais atividades e a homologação continuam separadas."
         if output["ok"]
+        else "A aplicação não confirmou prontidão. A atividade continua bloqueada."
+        if proof_read.get("health_failed")
         else "Serviços ativos. A leitura não foi comprovada."
     )
     return output

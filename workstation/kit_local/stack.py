@@ -392,6 +392,13 @@ def validate_environment(spec, services):
 
 def add_service(config, root, key, raw, env):
     identifier(key)
+    if isinstance(raw, dict) and "container_name" in raw:
+        from .own_stack import private_volume
+
+        if not private_volume({"name": raw["container_name"]}):
+            raise Blocked("Nome fixo de contêiner inválido.")
+        # O Compose gera o nome a partir do identificador privado do projeto.
+        raw = {k: v for k, v in raw.items() if k != "container_name"}
     if not isinstance(raw, dict) or raw.keys() - ALLOWED - META:
         raise Blocked(
             f"Opção de serviço não suportada em {key}. Use um Compose local restrito."
@@ -515,7 +522,11 @@ def plan(env, testing=False, *, stopping=False):
             if blob is not None:
                 config.inputs[str(root / filename)] = hashlib.sha256(blob).hexdigest()
         for volume, spec in (volumes or {}).items():
-            if spec or volume in config.compose["volumes"]:
+            from .own_stack import private_volume
+
+            if (spec and not private_volume(spec)) or volume in config.compose[
+                "volumes"
+            ]:
                 raise Blocked(
                     "Volume externo, personalizado ou duplicado. Separe os nomes por projeto."
                 )

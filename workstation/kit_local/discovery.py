@@ -339,6 +339,20 @@ def inspect(roots):
                     raise Blocked("Revise as referências do Compose.")
                 spec = yaml.safe_load(raw)
                 services = spec["services"]
+                for settings in (spec.get("volumes") or {}).values():
+                    if settings and (
+                        not isinstance(settings, dict)
+                        or set(settings) != {"name"}
+                        or not isinstance(settings["name"], str)
+                        or not re.fullmatch(
+                            r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", settings["name"]
+                        )
+                    ):
+                        issue(
+                            "compose.unsafe",
+                            "compose",
+                            "Confirmar um volume privado sem origem externa.",
+                        )
                 for name, svc in sorted(services.items()):
                     if not re.fullmatch(r"[\w.-]+", name) or not isinstance(svc, dict):
                         raise ValueError
@@ -347,12 +361,17 @@ def inspect(roots):
                         (t for t, prefix in IMAGES if image.startswith(prefix)),
                         "application" if "build" in svc else "external",
                     )
+                    if integration.postgres_image(image):
+                        kind = "postgres"
                     row["services"][name] = {
                         "role": kind,
                         "ports": "loopback_dynamic",
                         "image": image
                         if kind not in ("application", "external")
-                        and re.fullmatch(r"[\w./:-]+", image)
+                        and (
+                            integration.postgres_image(image)
+                            or re.fullmatch(r"[\w./:-]+", image)
+                        )
                         else None,
                     }
                     if row["uses"] and kind in LIBRARIES and kind not in row["uses"]:

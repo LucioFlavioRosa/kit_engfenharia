@@ -67,6 +67,10 @@ def extract(bundle, folder):
             (folder / filename).write_bytes(data)
 
 
+def windows_shell():
+    return shutil.which("pwsh") or shutil.which("powershell.exe")
+
+
 def check_docker_report(xml):
     cases = ElementTree.parse(xml).findall(".//testcase")
     present = {t.attrib["name"] for t in cases if not len(t)}
@@ -131,9 +135,12 @@ def main():
     try:
         if sys.version_info < (3, 11) or not __debug__:
             raise ValueError("Use Python 3.11+ sem -O.")
+        if os.name == "nt" and not windows_shell():
+            raise ValueError(
+                "Instale Windows PowerShell 5.1 ou PowerShell 7 e confira o PATH."
+            )
         for required in [
             "git",
-            *(["pwsh"] if os.name == "nt" else []),
             *(["codegraph"] if args.index else []),
         ]:
             if not shutil.which(required):
@@ -197,7 +204,7 @@ def main():
                 "--only-binary=:all:",
                 "--find-links",
                 wheels,
-                "kit-consultoria==0.1.0rc9",
+                "kit-consultoria==0.1.0rc10",
                 "quality-gates==2.1.1rc2",
             )
             save("compatibility")

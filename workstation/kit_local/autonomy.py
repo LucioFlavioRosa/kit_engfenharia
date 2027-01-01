@@ -194,7 +194,16 @@ def requests(report, result):
             else independent.get("projects", {})
         ).items():
             if row.get("status") != "passed":
-                add("gates." + row.get("status", "pending"), group, alias)
+                counts = row.get("counts") or row.get("tests") or {}
+                failures = counts.get("failures") or []
+                evidence = (
+                    counts.get("reason")
+                    or row.get("reason")
+                    or row.get("status", "pending")
+                )
+                if isinstance(failures, list) and failures:
+                    evidence += " · " + str(failures[0])[:180]
+                add("gates." + row.get("status", "pending"), group, alias, evidence)
             for kind, count in row.get("skipped_by_reason", {}).items():
                 if count:
                     add(
@@ -209,27 +218,63 @@ def requests(report, result):
         **result.get("runtime", {}),
         "exclusive_browser": result.get("exclusive_browser", {}),
     }.items():
-        if isinstance(row, dict) and row.get("status") in (
-            "failed",
-            "unavailable",
-            "missing_contract",
+        if (
+            isinstance(row, dict)
+            and row.get("status") in ("failed", "unavailable", "missing_contract")
+            and not row.get("differences")
         ):
-            add("browser.failed" if "browser" in key else key + ".failed", key)
+            title = (
+                row.get("file")
+                or ", ".join(
+                    str(x).replace(chr(92), "/").split("/")[-1]
+                    for x in row.get("specs", [])[:3]
+                )
+                or key
+            )
+            line = f":{row['line']}" if row.get("line") else ""
+            add(
+                "browser.failed" if "browser" in key else key + ".failed",
+                key,
+                detail=f"{title}{line} · {row.get('reason') or row['status']}",
+            )
         if isinstance(row, dict):
             for diff in row.get("differences", []):
                 add(
                     "routes." + str(diff.get("cause", "contract")),
                     key,
-                    detail=diff.get("route", ""),
+                    detail=f"{diff.get('route', '')} · HTTP {diff.get('status', '?')} · {diff.get('cause', 'contract')}",
                 )
     if result.get("index_pending"):
         add("gates.index", "impact")
-    if (independent.get("stack") or {}).get("status") in ("failed", "blocked"):
-        add("runtime.incomplete", "start")
-    if result.get("operation", {}).get("code") in (401, 403):
-        add("profile.refused", "read")
-    elif result.get("operation", {}).get("status") == "failed":
-        add("routes.failed", "read")
+    stage = independent.get("stack") or result.get("stack") or {}
+    op = result.get("operation") or {}
+    database = stage.get("database") or op.get("database") or {}
+    if database.get("missing"):
+        for col in database["missing"]:
+            add(
+                "migration.column",
+                "schema",
+                detail=f"Verificar migrações e leitura de {col}.",
+            )
+    elif op.get("health_failed"):
+        add(
+            "runtime.health",
+            "health",
+            detail="Saúde sem prontidão em " + str(op["health_failed"]),
+        )
+    elif op.get("status") == "failed" and (op.get("code") or op.get("route")):
+        detail = f"{op.get('route', 'consulta')} · HTTP {op.get('code', 'sem resposta')} · {op.get('reason') or op.get('profile', 'perfil local')}"
+        add(
+            "profile.refused" if op.get("code") in (401, 403) else "routes.failed",
+            "read",
+            detail=detail,
+        )
+    elif stage.get("status") in ("failed", "blocked"):
+        add(
+            "runtime.incomplete",
+            "start",
+            detail=stage.get("reason") or "Falha de verificação da pilha.",
+        )
     if result.get("status") == "blocked" and not issues:
         add("runtime.incomplete", "tests")
     if result.get("review", {}).get("reviewer") == "human":
@@ -265,6 +310,22 @@ def requests(report, result):
             if code != "policy.invalid"
             else "Política ou acesso requer revisão local."
         )
+        if code == "routes.media_type":
+            row.update(
+                request="Conferir o tipo de mídia declarado e a resposta da rota.",
+                acceptance="Comparar Content-Type com o contrato da rota no mesmo perfil.",
+            )
+        if code == "browser.failed":
+            row.update(
+                acceptance="Repetir a especificação e conferir o resultado com o mesmo perfil e dados autorizados."
+            )
+        if code == "migration.column":
+            row.update(
+                owner="equipe de dados do projeto",
+                request="Conferir a migração e as permissões da coluna indicada.",
+                acceptance="Repetir a leitura da coluna e a operação da aplicação.",
+            )
+        detail = detail or f"{code} · {item['operation']} em {item['project']}"
         if detail and detail not in row["evidence"]:
             row["evidence"].append(detail)
     return sorted(groups.values(), key=lambda r: (r["owner"], r["id"]))
@@ -327,6 +388,14 @@ def decisions(result):
             for x in independent.get("projects", {}).values()
         ):
             activity = "incomplete"
+        proof = independent.get("stack") or result.get("stack") or {}
+        if proof.get("status") in ("failed", "blocked", "unavailable", "interrupted"):
+            activity = proof["status"]
+        elif (
+            result.get("authorization", {}).get("reads")
+            and proof.get("status") != "passed"
+        ):
+            activity = "pending"
     mounted = (
         "active"
         if daily and result.get("session_ready")
@@ -370,8 +439,16 @@ def record(client, report, result, activity="tests", caller="standalone"):
     """Uma revisão pode gerar várias provas. Nenhuma substitui a primeira."""
     origins = {k: v[2] for k, v in report["revisions"].items()}
     project = digest(sorted(origins.values()))
-    folder = contained(home(), "activities", name(client), project, digest(activity))
+    # Chave inclui locatário, origens e atividade. Caminho curto inclusive no Windows.
+    folder = contained(home(), "act", digest([name(client), project, activity])[:40])
     head = contained(folder, "current.json")
+    if not head.exists() and contained(home(), "activities", client).is_dir():
+        legacy = contained(home(), "activities", client, project, digest(activity))
+        for filename in ("first.json", "current.json"):
+            target = contained(folder, filename)
+            old = contained(legacy, filename)
+            if not target.exists() and old.is_file():
+                write(target, load(old))
     prior = load(head, {})
     graph = report.get("requirements", {}).get("graph", {})
     versions = report["revisions"]

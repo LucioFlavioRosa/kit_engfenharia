@@ -1262,6 +1262,10 @@ def perform(args):
         )
     if args.action == "resume":
         data = ex.resume(env)
+        data.update(
+            message="Contexto recuperado. Nenhum ambiente ativo comprovado. Use work resume para conferir a sessão.",
+            can_work=False,
+        )
         if args.refresh_ci:
             from .ci import refresh
 

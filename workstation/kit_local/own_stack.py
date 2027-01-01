@@ -345,6 +345,16 @@ def reads(paths):
     return sorted(set(paths))
 
 
+def private_volume(value):
+    # Descartar nome fixo. Não importar configurações de outro volume.
+    return (
+        isinstance(value, dict)
+        and set(value) == {"name"}
+        and isinstance(value["name"], str)
+        and bool(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", value["name"]))
+    )
+
+
 def guard(file):
     try:
         raw = discovery.text(file.parent, file.name)
@@ -358,7 +368,8 @@ def guard(file):
             raise Blocked("Confira referências do Compose.")
         data = yaml.safe_load(raw)
         if set(data) - {"name", "services", "volumes", "version"} or any(
-            (data.get("volumes") or {}).values()
+            value and not private_volume(value)
+            for value in (data.get("volumes") or {}).values()
         ):
             raise Blocked("Recursos externos ou adicionais no Compose.")
         for svc in data["services"].values():
@@ -415,13 +426,19 @@ def verified_image(ref):
             ["image", "inspect", identity, "--format", "{{json .RepoDigests}}"]
         ).stdout
     )
-    repo = ref.rsplit(":", 1)[0]
-    names = {repo, "docker.io/" + repo, "docker.io/library/" + repo}
+    base, _, pinned = ref.partition("@")
+    repo = base.rsplit(":", 1)[0]
+    names = (
+        {"postgres", "docker.io/postgres", "docker.io/library/postgres"}
+        if integration.postgres_image(ref)
+        else {repo, "docker.io/" + repo, "docker.io/library/" + repo}
+    )
     valid = sorted(
         d
         for d in refs or []
         if isinstance(d, str)
         and d.partition("@")[0] in names
+        and (not pinned or d.partition("@")[2] == pinned)
         and re.fullmatch("sha256:[a-f0-9]{64}", d.partition("@")[2])
     )
     if not valid:
@@ -510,10 +527,6 @@ def schema(config, name, root, columns=()):
         (k, s)
         for k, s in config["services"].items()
         if integration.postgres_image(s.get("image"))
-        or re.fullmatch(
-            r"(?:docker[.]io/(?:library/)?)?postgres@sha256:[a-f0-9]{64}",
-            str(s.get("image", "")),
-        )
     ]
     if len(pg) > 1:
         return {"status": "ambiguous"}
@@ -524,6 +537,10 @@ def schema(config, name, root, columns=()):
     user = env.get("POSTGRES_USER") or "postgres"
     database = env.get("POSTGRES_DB") or user
     container = f"{name}-own-{key}"
+    return check_schema(container, user, database, columns)
+
+
+def check_schema(container, user, database, columns):
     end = time.monotonic() + 180
     while sql(
         container,
@@ -559,8 +576,47 @@ def schema(config, name, root, columns=()):
             query,
             check=False,
         ).returncode:
-            return {**observation, "status": "failed"}
+            return {**observation, "status": "failed", "missing": [f"{table}.{column}"]}
     return {**observation, "status": "structure_verified", "columns": len(columns)}
+
+
+def health_signals(d):
+    if not isinstance(d, dict):
+        return {"invalid": False}
+    out = {}
+    for k, v in d.items():
+        if not re.fullmatch("[A-Za-z_][A-Za-z0-9_]{0,48}", k):
+            continue
+        if isinstance(v, bool):
+            out[k] = v
+        elif k.lower() in (
+            "status",
+            "ready",
+            "health",
+            "state",
+            "ok",
+            "healthy",
+            "success",
+        ):
+            out[k] = str(v).lower() in (
+                "up",
+                "ready",
+                "healthy",
+                "ok",
+                "true",
+                "success",
+                "pass",
+                "passed",
+            )
+        elif isinstance(v, list) and k.lower() in (
+            "errors",
+            "missing",
+            "pendentes",
+            "pending",
+            "erros",
+        ):
+            out[k] = {"count": len(v)}
+    return out
 
 
 def healthy(checks):
@@ -591,7 +647,8 @@ def verdict(proof, web, expected=None):
     checks = {
         "health": bool(health)
         and all(
-            h["status"] == 200 and healthy(h.get("checks", {})) for h in health.values()
+            h["status"] == 200 and bool(h.get("checks")) and healthy(h["checks"])
+            for h in health.values()
         ),
         "web": not web
         or proof["web"]["status"] == 200
@@ -627,6 +684,74 @@ def room(minimum):
         )
 
 
+def start_compose(roots, plan, places, folder, name, profile, result, images):
+    """Normalização, plano de recursos e imagens comuns à sessão e ao ensaio."""
+    api = places[plan["api"]["project"]]
+    label = "io.kit.local=" + name
+    file = folder / "kit-compose.json"
+    empty = folder / "kit.env"
+    empty.write_text("", encoding="utf-8")
+    args = ["compose", "-p", name, "-f", str(file)]
+    indexing.progress("Montando a pilha pela receita do projeto")
+    config = render([api / f for f in plan["files"]], empty)
+    web = plan.get("web")
+    spec, built_images = transform(config, name, folder)
+    images.extend(built_images)
+    permitted = {plan["api"]["service"]}
+    if web:
+        permitted.add(web["service"])
+    if {k for k, v in spec["services"].items() if v.get("build")} != permitted:
+        raise Blocked("Não iniciar processos sem papel verificado.")
+    result["budget"] = budget(spec["services"], folder)
+    result["profile"] = profile
+    result["images"] = {}
+    probe = verified_image(PROBE)
+    mocked = False
+    for key_name, svc in spec["services"].items():
+        svc.update(service_limits(result["budget"]))
+        if not svc.get("build"):
+            result["images"][key_name] = verified_image(svc["image"])
+            svc["image"] = result["images"][key_name]["digest"]
+        mock = str((svc.get("environment") or {}).get("AUTH_MOCK", "")).lower() in {
+            "true",
+            "1",
+            "yes",
+        }
+        mocked |= mock
+        if mock and profile != "simulated":
+            raise Blocked("Confirme o perfil simulado declarado no projeto.")
+    if not mocked and profile == "simulated":
+        raise Blocked("Perfil simulado sem declaração da aplicação.")
+    write(file, spec)
+    docker([*args, "config", "--quiet"], reason="Pilha isolada inválida.")
+    docker(["network", "create", "--internal", "--label", label, name])
+    indexing.progress("Construindo as imagens do projeto")
+    # Uma imagem por vez. Em paralelo, npm e pip somam o pico de memória.
+    for service in sorted(k for k, v in spec["services"].items() if v.get("build")):
+        budget(spec["services"], folder)
+        docker(
+            [*args, "build", "-q", service],
+            timeout=1500,
+            reason="Falha ao construir a imagem de " + service + ".",
+        )
+        tag = spec["services"][service]["image"]
+        identity = integration.resolve(tag)
+        result["images"][service] = {
+            "id": identity,
+            "architecture": sandbox.architecture(identity),
+        }
+    result["build"] = "passed"
+    budget(spec["services"], folder)
+    indexing.progress("Iniciando os serviços: " + ", ".join(spec["services"]))
+    docker(
+        [*args, "up", "--no-build", "-d"],
+        timeout=900,
+        reason="Um serviço do projeto não iniciou no Docker.",
+    )
+    result["services"] = sorted(spec["services"])
+    return spec, config, probe
+
+
 def execute(
     roots, analysis, seconds=240, *, routes=(), profile="anonymous", columns=()
 ):
@@ -658,65 +783,13 @@ def execute(
             ):
                 raise Blocked("Backup excluído. Solicite uma receita sem dados reais.")
             validation.snapshot(roots[alias], places[alias], working_only=True)
-        empty = folder / "kit.env"
-        empty.write_text("", encoding="utf-8")
         api = places[plan["api"]["project"]]
         images = []
-        file = folder / "kit-compose.json"
-        args = ["compose", "-p", name, "-f", str(file)]
         try:
-            indexing.progress("Montando a pilha pela receita do projeto")
-            config = render([api / f for f in plan["files"]], empty)
-            web = plan.get("web")
-            spec, images = transform(config, name, folder)
-            permitted = {plan["api"]["service"]}
-            if web:
-                permitted.add(web["service"])
-            if {k for k, v in spec["services"].items() if v.get("build")} != permitted:
-                raise Blocked("Não iniciar processos sem papel verificado.")
-            result["budget"] = budget(spec["services"], folder)
-            result["profile"] = profile
-            result["images"] = {}
-            probe = verified_image(PROBE)
-            for key_name, svc in spec["services"].items():
-                svc.update(service_limits(result["budget"]))
-                if not svc.get("build"):
-                    result["images"][key_name] = verified_image(svc["image"])
-                    svc["image"] = result["images"][key_name]["digest"]
-                mock = str(
-                    (svc.get("environment") or {}).get("AUTH_MOCK", "")
-                ).lower() in {"true", "1", "yes"}
-                if mock and profile != "simulated":
-                    raise Blocked("Confirme o perfil simulado declarado no projeto.")
-            write(file, spec)
-            docker([*args, "config", "--quiet"], reason="Pilha isolada inválida.")
-            docker(["network", "create", "--internal", "--label", label, name])
-            indexing.progress("Construindo as imagens do projeto")
-            # Uma imagem por vez. Em paralelo, npm e pip somam o pico de memória.
-            for service in sorted(
-                k for k, v in spec["services"].items() if v.get("build")
-            ):
-                budget(spec["services"], folder)
-                docker(
-                    [*args, "build", "-q", service],
-                    timeout=1500,
-                    reason="Falha ao construir a imagem de " + service + ".",
-                )
-                tag = spec["services"][service]["image"]
-                identity = integration.resolve(tag)
-                result["images"][service] = {
-                    "id": identity,
-                    "architecture": sandbox.architecture(identity),
-                }
-            result["build"] = "passed"
-            budget(spec["services"], folder)
-            indexing.progress("Iniciando os serviços: " + ", ".join(spec["services"]))
-            docker(
-                [*args, "up", "--no-build", "-d"],
-                timeout=900,
-                reason="Um serviço do projeto não iniciou no Docker.",
+            spec, config, probe = start_compose(
+                roots, plan, places, folder, name, profile, result, images
             )
-            result["services"] = sorted(spec["services"])
+            web = plan.get("web")
             result["database"] = schema(
                 spec, name, roots[plan["api"]["project"]], columns
             )

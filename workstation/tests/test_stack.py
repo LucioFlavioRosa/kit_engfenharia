@@ -27,7 +27,7 @@ def test_existing_compose_preserved(env):
         {"volumes": ["/etc:/data"]},
         {"volumes": ["../other:/data"]},
         {"volumes": ["./data:/var/run/docker.sock"]},
-        {"container_name": "shared"},
+        {"container_name": "${EXTERNAL_NAME}"},
         {"pid": "host"},
         {"ports": ["0.0.0.0:8080:80"]},
         {"environment": {"DATABASE_URL": "postgres://example.com/common"}},

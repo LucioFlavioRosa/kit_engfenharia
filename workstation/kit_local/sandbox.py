@@ -354,6 +354,52 @@ def service(image, source, port, env, command, key):
     }
 
 
+def applications(plan, built, tmp, config, key):
+    """Mesmos processos e ligação entre API e interface nos dois ciclos de vida."""
+    api, web = plan["api"], plan["web"]
+    ui = discovery.application(tmp / web)
+    web_image = built[web][0]
+    services = {}
+    for i, profile in enumerate(plan["profiles"]):
+        env = {
+            "AMBIENTE": "local",
+            "AUTH_MOCK": "true",
+            "AUTH_MOCK_PERFIL": profile,
+            "AUTH_MOCK_NOME": f"Pessoa Teste {i}",
+            "DOCS_PUBLICOS": "true",
+            "SESSAO_SECRETA": secrets.token_hex(48),
+            "BANCO_URL": config["DATABASE_URL"].replace(
+                "postgresql:", "postgresql+psycopg2:"
+            ),
+            **plan["flags"],
+        }
+        if "BLOB_URL_TESTE" in config:
+            env["BLOB_URL"] = config["BLOB_URL_TESTE"]
+        services[f"api{i}"] = service(
+            built[api][0],
+            tmp / api,
+            8000,
+            env,
+            "exec python -m uvicorn main:app --host 0.0.0.0 --port 8000 --no-access-log",
+            key,
+        )
+        settings = {"API_PROXY_TARGET": f"http://api{i}:8000"} if plan["proxy"] else {}
+        if plan["pacing"]:
+            services[f"pace{i}"] = limiter(web_image, key, i, plan["pacing"])
+            settings["API_PROXY_TARGET"] = f"http://pace{i}:8080"
+        if plan["full_menu"]:
+            settings["VITE_MENU_MVP"] = "false"
+        services[f"web{i}"] = service(
+            web_image,
+            ui,
+            5173,
+            settings,
+            "cp -a /opt/kit-js/node_modules . && exec node_modules/.bin/vite --host 0.0.0.0 --port 5173 --strictPort",
+            key,
+        )
+    return services
+
+
 def exercise(roots, analysis, plan, built, *, clean=False):
     api, web = plan["api"], plan["web"]
     proof = {}
@@ -404,46 +450,8 @@ def exercise(roots, analysis, plan, built, *, clean=False):
             reason="Falha nos tipos ou no build do front.",
         )
         proof["build"] = "passed"
-        services = {}
-        for i, profile in enumerate(plan["profiles"]):
-            env = {
-                "AMBIENTE": "local",
-                "AUTH_MOCK": "true",
-                "AUTH_MOCK_PERFIL": profile,
-                "AUTH_MOCK_NOME": f"Pessoa Teste {i}",
-                "DOCS_PUBLICOS": "true",
-                "SESSAO_SECRETA": secrets.token_hex(48),
-                "BANCO_URL": config["DATABASE_URL"].replace(
-                    "postgresql:", "postgresql+psycopg2:"
-                ),
-                **plan["flags"],
-            }
-            if "BLOB_URL_TESTE" in config:
-                env["BLOB_URL"] = config["BLOB_URL_TESTE"]
-            services[f"api{i}"] = service(
-                built[api][0],
-                tmp / api,
-                8000,
-                env,
-                "exec python -m uvicorn main:app --host 0.0.0.0 --port 8000 --no-access-log",
-                key,
-            )
-            settings = (
-                {"API_PROXY_TARGET": f"http://api{i}:8000"} if plan["proxy"] else {}
-            )
-            if plan["pacing"]:
-                services[f"pace{i}"] = limiter(web_image, key, i, plan["pacing"])
-                settings["API_PROXY_TARGET"] = f"http://pace{i}:8080"
-            if plan["full_menu"]:
-                settings["VITE_MENU_MVP"] = "false"
-            services[f"web{i}"] = service(
-                web_image,
-                ui,
-                5173,
-                settings,
-                "cp -a /opt/kit-js/node_modules . && exec node_modules/.bin/vite --host 0.0.0.0 --port 5173 --strictPort",
-                key,
-            )
+        resources.measure(1, tmp)
+        services = applications(plan, built, tmp, config, key)
         file = tmp / "kit-compose.json"
         write(
             file,
@@ -512,6 +520,7 @@ def exercise(roots, analysis, plan, built, *, clean=False):
             if i == 0:
                 proof["routes"] = routes(w if plan["proxy"] else a)
         proof["profiles"] = len(targets)
+        resources.measure(1, tmp)
         browser = {
             "project": web,
             "service": "web0",

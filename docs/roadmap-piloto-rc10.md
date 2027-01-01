@@ -30,3 +30,11 @@ O consultor informa links e a atividade. O kit descobre o procedimento local do 
 - O ambiente diário usa uma cópia privada da revisão declarada. Atividade autorizada é leitura no perfil observado. Mudanças de código exigem nova validação, gates determinísticos e revisão independente conforme a política. Não iniciar integrações de produção, tarefas de negócio ou cargas reais.
 - A equipe pode informar uma rota autorizada, um perfil ou uma coluna necessária. Se faltar um contrato, indicar o responsável e propor a verificação mínima. Não transferir operação de terminal para o consultor.
 - Manter os dez critérios de publicação do roteiro anterior. O Portal é reservado para validação externa desta rodada e já conhecido historicamente. Não contabilizá-lo como projeto inédito. Uma branch candidata e um CI verde não encerram a homologação.
+
+## Escopo da candidata e repetição
+
+A integração do assistente segue o [procedimento de sessão](../workstation/kit_local/SKILL.md). O [roteiro do Windows](homologar-piloto-rc10-windows.md) mantém a primeira prova pelos links separada de uma rodada com perfil fornecido. A instalação, a preparação descartável, o acesso à aplicação e a aprovação de uma mudança têm evidências independentes.
+
+O modo automático cobre receitas completas do Compose reconhecidas pelo kit e a composição parcial com API ASGI, Vite e PostgreSQL com migrações, incluindo o perfil compatível de armazenamento local. O modo parcial usa o primeiro perfil simulado declarado na receita e o mostra na prévia. Autorização para um perfil não se estende a outros. A identificação de uma leitura segura e do contrato vem do projeto. Quando houver ambiguidade, é necessário confirmar a operação. Um HTTP 200 sem sinal reconhecido de saúde não basta. A entrega de HTML pelo kit e a renderização no navegador são provas distintas. A validação da consulta não garante que toda a interface funcione.
+
+A suíte inclui os controles [da sessão e do histórico](../workstation/tests/test_rc10.py), [do Compose](../workstation/tests/test_own_stack.py) e [do serviço real](../workstation/tests/test_activity9.py). Em caso de mudança da revisão, encerre a sessão temporária autorizada e valide a nova cópia. A sessão não sincroniza edições em tempo real. Os gates permanecem em 2.1.1rc2.

@@ -20,6 +20,8 @@ from kit_local.core import Blocked
         (200, b'{"ready":false}', "application/json", False),
         (200, b'{"error":"pending"}', "application/json", False),
         (200, b'{"status":"degraded"}', "application/json", False),
+        (200, b'{"status":["available"]}', "application/json", True),
+        (200, b'{"status":["available"],"ready":false}', "application/json", False),
         (200, b"not json", "application/json", False),
         (200, b"<html>", "text/html", False),
         (403, b"{}", "application/json", False),
@@ -237,13 +239,26 @@ def test_daily_docker(source):
   readapi:
     image: python:3.12-slim
     ports: ['8000']
-    command: ["python","-m","http.server","8000"]
+    command: ["python","-B","server.py"]
     working_dir: /data
     volumes: ["./app:/data:ro"]
     healthcheck:
-      test: ["CMD","python","-c","import urllib.request as u;u.urlopen('http://localhost:8000/')"]
+      test: ["CMD","python","-c","import urllib.request as u;u.urlopen('http://localhost:8000/ready')"]
       interval: 2s
       retries: 8
+""")
+    (
+        source / "app" / "server.py"
+    ).write_text("""from http.server import HTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path!='/ready': return super().do_GET()
+        self.send_response(200)
+        self.send_header('Content-Type','application/json')
+        self.end_headers()
+        self.wfile.write(b'{"ready":false}' if Path('/tmp/unready').exists() else b'{"ready":true}')
+HTTPServer(('',8000), Handler).serve_forever()
 """)
     (source / "app" / "list.json").write_text("[]")
     for cmd in [
@@ -286,6 +301,23 @@ def test_daily_docker(source):
             assert output["decisions"]["can_work"] and not output["verified"]
             assert output["resumed"] == (verb == "resume")
             assert not projects.describe(projects.verified(env)["lib"])["dirty"]
+        from kit_local import stack
+
+        cfg = stack.plan(env)
+        ident = activity.identities(cfg, ["readapi"])["readapi"][0]
+        runtime.docker(
+            [
+                "exec",
+                ident,
+                "python",
+                "-c",
+                "from pathlib import Path; Path('/tmp/unready').touch()",
+            ]
+        )
+        refused = activity.run(args)
+        assert not refused["ok"] and not refused["decisions"]["can_work"]
+        assert refused["operation"]["health_failed"] == "/ready"
+        assert "url" not in refused
     finally:
         runtime.execute(env, "down")
 

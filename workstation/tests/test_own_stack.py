@@ -122,7 +122,7 @@ def test_unsafe_recipe_is_refused(tmp_path, extra):
 
 def proof(**change):
     return {
-        "health": {"/readyz": {"status": 200, "checks": {}}},
+        "health": {"/readyz": {"status": 200, "checks": {"ready": True}}},
         "web": {"status": 200, "media": "text/html"},
         "routes": [
             ["/api/a", 200, "application/json"],
@@ -130,6 +130,12 @@ def proof(**change):
         ],
         **change,
     }
+
+
+def test_empty_health_does_not_prove_readiness():
+    empty = proof(health={"/readyz": {"status": 200, "checks": {}}})
+    result = own_stack.verdict(empty, True, expected={"/api/b": 403})
+    assert result["status"] == "failed" and not result["checks"]["health"]
 
 
 def test_verdict():

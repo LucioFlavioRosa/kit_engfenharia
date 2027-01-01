@@ -262,6 +262,13 @@ def preview(report):
     return {
         "requests": report.get("requests", []),
         "activity": "tests",
+        "daily": {
+            "available_recipe": bool(
+                report.get("runtime") or report.get("project_recipe", {}).get("api")
+            ),
+            "preview": "work start auto",
+            "requires": "Leitura e perfil local autorizados. Confirme o plano antes de executar.",
+        },
         "decisions": autonomy.decisions({}),
         "warnings": [
             "Dados de teste sem contrato. As verificações independentes podem rodar, mas a aprovação integral ficará pendente."
@@ -479,6 +486,7 @@ def execute(args, env, roots, report):
         indexing.progress(
             "Validando migrações, API, front e navegador em ambiente descartável"
         )
+        resources.measure(1, home())
         contract = report["runtime"]["fixture_contract"]
         if contract["clean_database"]:
             indexing.progress("Suíte com banco exclusivo em outra pilha temporária")

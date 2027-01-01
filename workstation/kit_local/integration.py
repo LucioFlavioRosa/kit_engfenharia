@@ -20,7 +20,11 @@ IMAGE = r"[a-z0-9][a-z0-9./_-]*(?::[\w.-]+|@sha256:[a-f0-9]{64})"
 
 
 def postgres_image(value):
-    """Imagem oficial com versão explícita. O projeto escolhe a versão, o kit não impõe uma."""
+    """Aceitar versões suportadas e digests completos do repositório oficial."""
+    if isinstance(value, str) and re.fullmatch(
+        r"(?:docker[.]io/(?:library/)?)?postgres@sha256:[0-9a-f]{64}", value
+    ):
+        return True
     return isinstance(value, str) and bool(
         re.fullmatch(
             r"postgres:(?:1[2-9]|2\d)(?:\.\d+)?(?:-(?:alpine|bookworm|bullseye|trixie)(?:\d+\.\d+)?)?",
@@ -144,6 +148,82 @@ def wait_service(container, kind):
     raise Blocked(f"Serviço de teste indisponível · {kind}.")
 
 
+def start_dependencies(options, groups, key, images):
+    label = "io.kit.local=" + key
+    credentials = []
+    docker(["network", "create", "--internal", "--label", label, key])
+    for i in range(groups):
+        config = {}
+        for kind, image in images.items():
+            alias = kind + str(i)
+            if kind == "postgres":
+                db = options.get("database", "kit_test")
+                password = secrets.token_hex(20)
+                args = [
+                    "-e",
+                    "POSTGRES_PASSWORD=" + password,
+                    "-e",
+                    "POSTGRES_DB=" + db,
+                    image,
+                ]
+                dsn = f"postgresql://postgres:{password}@{alias}:5432/{db}"
+                config.update(
+                    DATABASE_URL=dsn,
+                    PGHOST=alias,
+                    PGPORT="5432",
+                    PGUSER="postgres",
+                    PGPASSWORD=password,
+                    PGDATABASE=db,
+                    EXIGIR_BANCO_NOS_TESTES="1",
+                    BANCO_URL_TESTE=dsn.replace(
+                        "postgresql:", options.get("driver", "postgresql") + ":"
+                    ),
+                )
+            else:
+                token = base64.b64encode(secrets.token_bytes(64)).decode("ascii")
+                args = [
+                    "-e",
+                    "AZURITE_ACCOUNTS=kittest:" + token,
+                    image,
+                    "azurite-blob",
+                    "--blobHost",
+                    "0.0.0.0",
+                    "--skipApiVersionCheck",
+                ]
+                connection = (
+                    "DefaultEndpointsProtocol=http;AccountName=kittest;AccountKey="
+                    + token
+                    + f";BlobEndpoint=http://{alias}:10000/kittest;"
+                )
+                config.update(
+                    BLOB_URL_TESTE=connection,
+                    AZURE_STORAGE_CONNECTION_STRING=connection,
+                )
+            container = docker(
+                [
+                    "run",
+                    "-d",
+                    "--name",
+                    key + "-" + alias,
+                    "--label",
+                    label,
+                    "--network",
+                    key,
+                    "--network-alias",
+                    alias,
+                    "--security-opt",
+                    "no-new-privileges",
+                    *args,
+                ],
+                timeout=60,
+            ).stdout.strip()
+            if not re.fullmatch("[a-f0-9]{64}", container):
+                raise Blocked("Não foi possível identificar o serviço descartável.")
+            wait_service(container, kind)
+        credentials.append(config)
+    return credentials
+
+
 @contextmanager
 def isolated_services(options, groups, operation=None, *, postgres=None):
     """Cada worker tem serviços próprios. Só excluir recursos com rótulo desta chamada."""
@@ -159,78 +239,8 @@ def isolated_services(options, groups, operation=None, *, postgres=None):
     }
     key = "kit-test-" + (operation or uuid4().hex)
     label = "io.kit.local=" + key
-    credentials = []
     try:
-        docker(["network", "create", "--internal", "--label", label, key])
-        for i in range(groups):
-            config = {}
-            for kind, image in images.items():
-                alias = kind + str(i)
-                if kind == "postgres":
-                    db = options.get("database", "kit_test")
-                    password = secrets.token_hex(20)
-                    args = [
-                        "-e",
-                        "POSTGRES_PASSWORD=" + password,
-                        "-e",
-                        "POSTGRES_DB=" + db,
-                        image,
-                    ]
-                    dsn = f"postgresql://postgres:{password}@{alias}:5432/{db}"
-                    config.update(
-                        DATABASE_URL=dsn,
-                        PGHOST=alias,
-                        PGPORT="5432",
-                        PGUSER="postgres",
-                        PGPASSWORD=password,
-                        PGDATABASE=db,
-                        EXIGIR_BANCO_NOS_TESTES="1",
-                        BANCO_URL_TESTE=dsn.replace(
-                            "postgresql:", options.get("driver", "postgresql") + ":"
-                        ),
-                    )
-                else:
-                    token = base64.b64encode(secrets.token_bytes(64)).decode("ascii")
-                    args = [
-                        "-e",
-                        "AZURITE_ACCOUNTS=kittest:" + token,
-                        image,
-                        "azurite-blob",
-                        "--blobHost",
-                        "0.0.0.0",
-                        "--skipApiVersionCheck",
-                    ]
-                    connection = (
-                        "DefaultEndpointsProtocol=http;AccountName=kittest;AccountKey="
-                        + token
-                        + f";BlobEndpoint=http://{alias}:10000/kittest;"
-                    )
-                    config.update(
-                        BLOB_URL_TESTE=connection,
-                        AZURE_STORAGE_CONNECTION_STRING=connection,
-                    )
-                container = docker(
-                    [
-                        "run",
-                        "-d",
-                        "--name",
-                        key + "-" + alias,
-                        "--label",
-                        label,
-                        "--network",
-                        key,
-                        "--network-alias",
-                        alias,
-                        "--security-opt",
-                        "no-new-privileges",
-                        *args,
-                    ],
-                    timeout=60,
-                ).stdout.strip()
-                if not re.fullmatch("[a-f0-9]{64}", container):
-                    raise Blocked("Não foi possível identificar o serviço descartável.")
-                wait_service(container, kind)
-            credentials.append(config)
+        credentials = start_dependencies(options, groups, key, images)
         yield key, credentials
     finally:
         ids = docker(
