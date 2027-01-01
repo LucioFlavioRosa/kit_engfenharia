@@ -42,7 +42,9 @@ SAFE = {
 }
 BUILD = {"context", "dockerfile", "args", "target"}
 PROBE = "python:3.12-slim"
-SCRIPT = """
+SCRIPT = (
+    Path(__file__).with_name("health.py").read_text(encoding="utf-8")
+    + """
 import json,re,sys,time,urllib.request,urllib.error
 spec=json.loads(sys.argv[1])
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -59,15 +61,7 @@ def get(base,path):
 def body(raw):
     try: d=json.loads(raw)
     except Exception: return {"invalid":False}
-    if not isinstance(d,dict): return {"invalid":False}
-    out={}
-    for k,v in d.items():
-        if not re.fullmatch('[A-Za-z_][A-Za-z0-9_]{0,48}',k): continue
-        if isinstance(v,bool): out[k]=v
-        elif k.lower() in ('status','ready','health','state','ok','healthy','success'):
-            out[k]=str(v).lower() in ('up','ready','healthy','ok','true','success','pass','passed')
-        elif isinstance(v,list) and k.lower() in ("errors","missing","pendentes","pending","erros"): out[k]={'count':len(v)}
-    return out
+    return health_signals(d)
 end=time.monotonic()+spec['seconds']
 health={}
 while True:
@@ -100,6 +94,7 @@ if doc and spec['routes']:
 out['routes']=rows; out['contract']=bool(doc)
 print(json.dumps(out))
 """
+)
 
 
 def compose_files(root):
@@ -578,45 +573,6 @@ def check_schema(container, user, database, columns):
         ).returncode:
             return {**observation, "status": "failed", "missing": [f"{table}.{column}"]}
     return {**observation, "status": "structure_verified", "columns": len(columns)}
-
-
-def health_signals(d):
-    if not isinstance(d, dict):
-        return {"invalid": False}
-    out = {}
-    for k, v in d.items():
-        if not re.fullmatch("[A-Za-z_][A-Za-z0-9_]{0,48}", k):
-            continue
-        if isinstance(v, bool):
-            out[k] = v
-        elif k.lower() in (
-            "status",
-            "ready",
-            "health",
-            "state",
-            "ok",
-            "healthy",
-            "success",
-        ):
-            out[k] = str(v).lower() in (
-                "up",
-                "ready",
-                "healthy",
-                "ok",
-                "true",
-                "success",
-                "pass",
-                "passed",
-            )
-        elif isinstance(v, list) and k.lower() in (
-            "errors",
-            "missing",
-            "pendentes",
-            "pending",
-            "erros",
-        ):
-            out[k] = {"count": len(v)}
-    return out
 
 
 def healthy(checks):

@@ -274,7 +274,7 @@ def wait(port, path, media):
             if media == "application/json":
                 from .activity import read
 
-                if read(port, path, "simulated")["status"] == "passed":
+                if read(port, path, "simulated", health=True)["status"] == "passed":
                     return
             elif probes.request(port, path) == (200, media):
                 return

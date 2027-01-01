@@ -10,6 +10,7 @@ import time
 
 from . import autonomy, integration, journey, own_stack, projects, runtime, stack
 from .core import Blocked, contained, home, load, write
+from .health import health_signals
 
 
 def read(port, route, profile, *, health=False):
@@ -32,7 +33,7 @@ def read(port, route, profile, *, health=False):
                 except (ValueError, RecursionError):
                     return row
                 if health:
-                    signals = own_stack.health_signals(body)
+                    signals = health_signals(body)
                     if signals and own_stack.healthy(signals):
                         row["status"] = "passed"
                     return row

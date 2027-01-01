@@ -323,3 +323,26 @@ def test_browser_evidence_strips_private_path():
     (draft,) = autonomy.requests({"viable": True}, result)
     assert "order.spec.ts:158" in draft["evidence"][0]
     assert "alguem" not in str(draft)
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"situacao": "ok", "ambiente": "local"}, True),
+        ({"situação": "saudável"}, True),
+        ({"estado": "pronto", "debug": False}, True),
+        ({"situacao": "ok", "ready": False}, False),
+        ({"status": "UP", "pronto": "não"}, False),
+        ({"status": "UP", "checks": {"db": {"status": "DOWN"}}}, False),
+        ({"status": "UP", "erros": ["falha"]}, False),
+        ({"status": "UP", "erro": "falha"}, False),
+        ({"debug": True}, False),
+        ({"errors": []}, False),
+        ({}, False),
+    ],
+)
+def test_localized_health_contract(body, expected):
+    from kit_local.health import health_signals
+
+    signals = health_signals(body)
+    assert (bool(signals) and own_stack.healthy(signals)) is expected
