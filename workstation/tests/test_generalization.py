@@ -4,7 +4,6 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-
 from kit_local import cli, discovery, projects, qualification, sandbox
 from kit_local.core import Blocked
 
@@ -135,6 +134,8 @@ def test_w04_progressive(tmp_path, monkeypatch):
         projects, "describe", lambda root: {"commit": "c", "dirty": False}
     )
     monkeypatch.setattr(projects, "check_credentials", lambda root: None)
+    monkeypatch.setattr(qualification.resources, "measure", lambda *a: {"cpu_limit": 2})
+    monkeypatch.setattr(qualification.sandbox, "architecture", lambda *a: "linux/arm64")
     monkeypatch.setattr(qualification, "build", lambda *a: "allowed")
     monkeypatch.setattr(qualification, "execute", lambda *a: {"status": "passed"})
     monkeypatch.setattr(

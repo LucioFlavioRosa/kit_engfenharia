@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from uuid import uuid4
 
 from . import (
+    autonomy,
     discovery,
     indexing,
     maintenance,
+    own_stack,
     plans,
     preparation,
     projects,
@@ -31,14 +34,27 @@ def applicable(args, env, roots):
             maintenance.policy(r) or contained(r, "kit.validation.toml").exists()
             for r in roots.values()
         )
-        and len(roots) > 1
+        and (
+            len(roots) > 1
+            or not any((p / "quality-gates.toml").is_file() for p in roots.values())
+        )
     )
 
 
-def plan(roots, env):
+def plan(roots, env, args=None):
     report = discovery.inspect(roots)
     report["revisions"] = {}
-    report["schema"] = 1
+    report["schema"] = 2
+    report["requirements"] = autonomy.inventory(roots, report)
+    report["project_recipe"] = own_stack.dossier(roots, report)["stack"]
+    report["activity"] = "tests"
+    if getattr(args, "project_stack", False):
+        report["authorization"] = {
+            "columns": own_stack.required_columns(args.required_column),
+            "reads": own_stack.reads(args.read_route),
+            "profile": args.access_profile,
+        }
+
     options = {}
     for alias, root in sorted(roots.items()):
         state = projects.describe(root)
@@ -113,6 +129,7 @@ def plan(roots, env):
         "browser": "temporary",
         "approval": "never",
     }
+    report["requests"] = autonomy.requests(report, {})
     report["plan_id"] = hashlib.sha256(
         json.dumps(report, sort_keys=True).encode()
     ).hexdigest()
@@ -128,7 +145,7 @@ def indexes(args, env, roots):
     for alias, root in sorted(roots.items()):
         with resources.lease() as (_, tmp):
             target = tmp / "project"
-            validation.snapshot(root, target)
+            validation.snapshot(root, target, exclude_data=True)
             indexing.synchronize(target)
             result = indexing.index_check(target, True)
             if result["status"] != "ok":
@@ -195,9 +212,34 @@ def readiness(result):
     }
 
 
+def levels(report):
+    """Separar o que cada repositório comprova sozinho do que depende da pilha integrada."""
+    blockers = report.get("blockers", [])
+    # Mesma regra de qualify sem --integrated. A falta de política impede adoção, não o teste.
+    stopped = {
+        b["project"]
+        for b in blockers
+        if b["operation"] in ("resolve", "build", "tests")
+        and b["code"] != "gates.missing"
+    }
+    names = sorted(report.get("components", {}))
+    if "*" in stopped or not report.get("order", names):
+        stopped.update(names)
+    return {
+        "repositories": {k: "blocked" if k in stopped else "available" for k in names},
+        "integration": "available" if report["viable"] else "blocked",
+        "integration_blockers": sorted({b["code"] for b in blockers}),
+    }
+
+
 def preview(report):
+    stages = levels(report)
+    independent = [k for k, v in stages["repositories"].items() if v == "available"]
     missing = report.get("runtime", {}).get("fixture_contract", {}).get("unresolved")
     return {
+        "requests": report.get("requests", []),
+        "activity": "tests",
+        "decisions": autonomy.decisions({}),
         "warnings": [
             "Dados de teste sem contrato. As verificações independentes podem rodar, mas a aprovação integral ficará pendente."
         ]
@@ -207,10 +249,46 @@ def preview(report):
         "discovery": report,
         "plan_id": report["plan_id"],
         "viable": report["viable"],
+        "levels": stages,
         "verified": False,
         "message": "Confira os impedimentos antes da execução."
+        + (
+            " Ao aplicar, o kit tenta as suítes permitidas sem conceder aprovação. A pilha exige autorização própria. Projetos: "
+            + ", ".join(independent)
+            + "."
+            if independent
+            else ""
+        )
         if not report["viable"]
         else "Ensaio com índices, imagens locais, banco descartável, testes e navegador. Nenhum serviço persistente.",
+    }
+
+
+def independent(args, report):
+    """Sem receita aprovada, ainda testar e montar o projeto. Nunca vira aprovação."""
+    from argparse import Namespace
+
+    from . import qualification
+
+    blank = ("repos", "input", "workspace", "project", "root", "host", "image")
+    done = qualification.run(
+        Namespace(
+            **{
+                **vars(args),
+                **dict.fromkeys(blank),
+                "integrated": True,
+                "approved_plan": None,
+                "excluded": [
+                    k
+                    for k, v in levels(report)["repositories"].items()
+                    if v == "blocked"
+                ],
+            }
+        )
+    )
+    return {
+        k: done.get(k)
+        for k in ("mode", "suite_decision", "projects", "dossier", "stack")
     }
 
 
@@ -218,6 +296,22 @@ def execute(args, env, roots, report):
     result = preview(report)
     if not args.apply:
         return result
+    if any(
+        x["code"]
+        in ("git.dirty", "policy.invalid", "plan.invalid", "contract.revision")
+        for x in report["blockers"]
+    ):
+        raise Blocked(
+            "Preserve o checkout. Confira origem, revisão, permissões e política antes de executar."
+        )
+    if getattr(args, "approved_plan", None) and args.approved_plan != report["plan_id"]:
+        raise Blocked("A prévia mudou. Revise o plano antes de executar.")
+    if getattr(args, "project_stack", False) and not getattr(
+        args, "approved_plan", None
+    ):
+        raise Blocked(
+            "Confirme a identidade da prévia para ensaiar a receita do projeto."
+        )
     if (
         not args.trust
         or not args.build_images
@@ -248,6 +342,22 @@ def execute(args, env, roots, report):
             "decision": result["status"],
             "first": first,
             "blockers": sorted({x["code"] for x in report["blockers"]}),
+            # Registro parcial para diagnóstico. Nunca é reutilizado como aprovação.
+            "components": {
+                k: {
+                    "status": row["status"],
+                    "seconds": row.get("seconds"),
+                    "counts": {
+                        c: (row.get("counts") or {}).get(c)
+                        for c in ("executed", "passed", "failed", "skipped")
+                    },
+                }
+                for k, row in (
+                    result.get("checks")
+                    or result.get("independent", {}).get("projects")
+                    or {}
+                ).items()
+            },
         }
         write(log, data)
         if first:
@@ -257,6 +367,18 @@ def execute(args, env, roots, report):
     record()
     try:
         if not report["viable"]:
+            if "available" in result["levels"]["repositories"].values():
+                result["recovered"] = resources.recover()
+                try:
+                    result["indexes"] = indexes(args, env, roots)
+                except (ValueError, OSError) as e:
+                    result["index_pending"] = (
+                        str(e) if isinstance(e, Blocked) else "Verifique o índice."
+                    )
+                result["independent"] = independent(args, report)
+                raise Blocked(
+                    "Sem aprovação integral. Veja os ensaios por componente e os pedidos técnicos."
+                )
             raise Blocked(
                 "Prévia incompleta. Consulte os impedimentos de cada projeto."
             )
@@ -314,6 +436,7 @@ def execute(args, env, roots, report):
                     if isinstance(exc, Blocked)
                     else "Verifique ferramentas e dependências.",
                 }
+            record()
         if set(built) != set(roots) or not all(
             c["status"] == "passed" for c in checks.values()
         ):
@@ -335,9 +458,12 @@ def execute(args, env, roots, report):
         contract = report["runtime"]["fixture_contract"]
         if contract["clean_database"]:
             indexing.progress("Suíte com banco exclusivo em outra pilha temporária")
-            result["exclusive_browser"] = sandbox.exercise(
-                roots, report, report["runtime"], built, clean=True
-            )["browser"]
+            result["exclusive_browser"] = {
+                **sandbox.exercise(roots, report, report["runtime"], built, clean=True)[
+                    "browser"
+                ],
+                "specs": contract["clean_database"],
+            }
         run = sandbox.exercise(roots, report, report["runtime"], built)
         result["runtime"] = run
         if (
@@ -350,7 +476,7 @@ def execute(args, env, roots, report):
             raise Blocked(
                 "Integração do front, rotas ou testes do navegador sem comprovação integral."
             )
-        if plan(roots, env) != report:
+        if plan(roots, env, args) != report:
             raise Blocked("O plano mudou durante a execução. Repita a prévia.")
         result.update(
             ok=True,
@@ -367,5 +493,17 @@ def execute(args, env, roots, report):
         )
     finally:
         result["readiness"] = readiness(result)
+        if "independent" in result:
+            result["readiness"]["native"] = result["independent"].get("projects", {})
+            result["readiness"]["project_stack"] = result["independent"].get("stack")
+        result["decisions"] = autonomy.decisions(result)
+        result["requests"] = autonomy.requests(report, result)
         record()
+        if report.get("revisions"):
+            result["history"] = autonomy.record(
+                env["client"],
+                report,
+                result,
+                caller=os.environ.get("KIT_CALLER", "standalone"),
+            )
     return result

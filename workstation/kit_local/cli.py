@@ -48,6 +48,7 @@ COMMANDS = (
     "init",
     "connect",
     "qualify",
+    "work",
     "profile",
     "prepare",
     "env",
@@ -93,6 +94,32 @@ def parse(argv):
         "values",
         nargs="*",
         help="cliente, ferramentas, operação de env, pilot ou metrics",
+    )
+    parser.add_argument(
+        "--human-review",
+        action="store_true",
+        help="gerar um pedido local de revisão humana sem envio",
+    )
+    parser.add_argument(
+        "--required-column",
+        action="append",
+        default=[],
+        help="tabela.coluna do contrato local",
+    )
+    parser.add_argument("--approved-plan", help="identidade da prévia autorizada")
+    parser.add_argument(
+        "--project-stack",
+        action="store_true",
+        help="ensaio isolado de Compose previamente conferido",
+    )
+    parser.add_argument(
+        "--read-route",
+        action="append",
+        default=[],
+        help="GET JSON autorizado do projeto local",
+    )
+    parser.add_argument(
+        "--access-profile", choices=("anonymous", "simulated"), default="anonymous"
     )
     parser.add_argument("--client", help="identificador local do cliente")
     parser.add_argument(
@@ -285,13 +312,16 @@ def checked(result, *, message="Operação concluída.", state="concluído"):
     return result
 
 
-def discovery_for(env):
+def discovery_for(env, args=None):
     from . import discovery, journey
 
     roots = projects.verified(env)
     return (
-        journey.plan(roots, env)
-        if len(roots) > 1
+        journey.plan(roots, env, args)
+        if (
+            len(roots) > 1
+            or not any((p / "quality-gates.toml").is_file() for p in roots.values())
+        )
         and env["mode"] == "docker"
         and not any(
             manager.policy(r) or (r / "kit.validation.toml").exists()
@@ -299,6 +329,16 @@ def discovery_for(env):
         )
         else discovery.inspect(roots)
     )
+
+
+def discovery_preview(env, args=None):
+    """Manter o contrato da prévia integral mesmo quando faltam ferramentas na estação."""
+    from . import journey
+
+    report = (
+        discovery_for(env, args) if args and args.project_stack else discovery_for(env)
+    )
+    return journey.preview(report) if "plan_id" in report else {"discovery": report}
 
 
 def diagnostic(env, mode=None, auth=False):
@@ -611,6 +651,35 @@ def local_command(args, env):
     action = args.action
     manager.compatible(root, env, action)
     if action == "review":
+        if args.human_review:
+            from . import autonomy
+            from .core import write
+
+            if args.allow_ai or extra or args.pr is not None:
+                raise Blocked(
+                    "O pedido de revisão humana não inicia IA nem publica comentários."
+                )
+            state = projects.describe(root)
+            result = {
+                "review": autonomy.review_route(None, set(), True),
+                "commit": state["commit"],
+                "dirty": state["dirty"],
+                "verified": False,
+                "message": "Revisão pendente. Encaminhe ao revisor autorizado pelo canal do cliente.",
+            }
+            result["requests"] = autonomy.requests({}, result)
+            if args.apply:
+                write(
+                    contained(
+                        home(),
+                        "reviews",
+                        env["client"],
+                        choice(args, env)[0],
+                        str(time.time_ns()) + ".json",
+                    ),
+                    result,
+                )
+            return result
         allowed = {"--author", "--risk", "--spec", "--grave", "--dispute", "--sample"}
         if any(k.startswith("-") and k.split("=")[0] not in allowed for k in extra):
             raise Blocked(
@@ -852,7 +921,11 @@ def operate(args, env):
         from . import journey
 
         if journey.applicable(args, env, roots):
-            return journey.execute(args, env, roots, journey.plan(roots, env))
+            return journey.execute(args, env, roots, journey.plan(roots, env, args))
+        if args.approved_plan or args.project_stack:
+            raise Blocked(
+                "Confira a política de preparação do projeto. Não substituir o plano existente."
+            )
         plan = preparation.checks(args, roots, env["mode"])
         if args.existing:
             return preparation.existing(args, env, roots, plan, diagnostic)
@@ -1003,6 +1076,19 @@ def idle(env, minutes):
 
 
 def perform(args):
+    if args.human_review and args.action != "review":
+        raise Blocked("A solicitação de revisão é exclusiva de review.")
+    if args.action == "work":
+        from . import activity
+
+        return activity.run(args)
+    if (
+        args.project_stack or args.approved_plan or args.read_route
+    ) and args.action not in ("prepare", "qualify"):
+        raise Blocked("O plano de ensaio só se aplica a prepare e qualify.")
+    if (args.read_route or args.required_column) and not args.project_stack:
+        raise Blocked("Confirme a pilha do projeto para autorizar a leitura.")
+
     if (args.retry_pending or args.ci_evidence) and args.action != "prepare":
         raise Blocked("Use --retry-pending e --ci-evidence apenas com prepare.")
     if args.existing and (
@@ -1140,7 +1226,7 @@ def perform(args):
             if not args.apply or not all(item["verified"] for item in changes):
                 return {
                     **(
-                        {"discovery": discovery_for(known)}
+                        discovery_preview(known, args)
                         if not (args.root or args.repos) and args.auto_plan
                         else {}
                     ),

@@ -20,6 +20,7 @@ from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTAINERS = {
+    "test_daily_docker",
     "test_real_two_clients_and_regression",
     "test_container_gates",
     "test_real_hybrid_generated_image_and_host_to_container",
@@ -196,7 +197,7 @@ def main():
                 "--only-binary=:all:",
                 "--find-links",
                 wheels,
-                "kit-consultoria==0.1.0rc8",
+                "kit-consultoria==0.1.0rc9",
                 "quality-gates==2.1.1rc2",
             )
             save("compatibility")
@@ -241,6 +242,7 @@ def main():
                         "-rs",
                         f"--junitxml={xml}",
                         "workstation/tests/test_runtime.py",
+                        "workstation/tests/test_activity9.py::test_daily_docker",
                         "workstation/tests/test_gate_runtime.py",
                     )
                     summary["docker"] = check_docker_report(xml)

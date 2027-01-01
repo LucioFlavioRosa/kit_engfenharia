@@ -116,8 +116,15 @@ def blueprint(roots, report):
     apis = [k for k, r in items.items() if r["role"] == "api"]
     webs = [k for k, r in items.items() if r["role"] == "web"]
     if len(apis) != 1 or len(webs) != 1 or len(items) != 2:
+        others = sorted(set(items) - set(apis) - set(webs))
+        found = "; ".join(
+            label + ": " + (", ".join(sorted(names)) or "nenhum")
+            for label, names in (("API", apis), ("front", webs), ("outros", others))
+        )
         raise Blocked(
-            "Não há uma dupla inequívoca de API e front. Revisar os componentes e dependências."
+            "A pilha integrada exige exatamente uma API e um front. Encontrados · "
+            + found
+            + "."
         )
     api, web = apis[0], webs[0]
     back, front = items[api], items[web]
@@ -136,8 +143,7 @@ def blueprint(roots, report):
     pg = [s["image"] for s in back["services"].values() if s["role"] == "postgres"]
     if (
         len(pg) != 1
-        or pg[0]
-        not in ("postgres:16-alpine", "postgres:17-alpine", "postgres:18-alpine")
+        or not integration.postgres_image(pg[0])
         or set(roles) - {"postgres", "azurite"}
         or not set(back["requirements"]) <= set(roles)
         or front["services"]
@@ -265,7 +271,12 @@ def wait(port, path, media):
     end = time.monotonic() + 100
     while time.monotonic() < end:
         try:
-            if probes.request(port, path) == (200, media):
+            if media == "application/json":
+                from .activity import read
+
+                if read(port, path, "simulated")["status"] == "passed":
+                    return
+            elif probes.request(port, path) == (200, media):
                 return
         except (OSError, http.client.HTTPException):
             pass
@@ -311,6 +322,7 @@ def routes(port):
             counts["failed"] += 1
             mismatches.append(
                 {
+                    "route": path,
                     "expected": expected,
                     "status": code,
                     "cause": "status" if code != expected else "media_type",

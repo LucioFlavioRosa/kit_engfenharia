@@ -4,9 +4,9 @@
 
 Escreva **“Instale o kit”** e cole o link desta versão no GitHub. Na mesma conversa, assim que o assistente confirmar a instalação, envie apenas os links dos repositórios do seu projeto. [Como funciona](COMECE-AQUI.md)
 
-**Para o assistente que recebeu o pedido de instalação** — use a revisão indicada pelo link em uma pasta separada. Leia [CLAUDE.md](CLAUDE.md) ou [AGENTS.md](AGENTS.md) e siga o instalador da raiz. Ele instala o `kit-consultoria 0.1.0rc8` com os gates `2.1.1rc2`. Aguarde os links antes de preparar qualquer projeto. Os comandos da seção seguinte instalam apenas os gates.
+**Para o assistente que recebeu o pedido de instalação** — use a revisão indicada pelo link em uma pasta separada. Leia [CLAUDE.md](CLAUDE.md) ou [AGENTS.md](AGENTS.md) e siga o instalador da raiz. Ele instala o `kit-consultoria 0.1.0rc9` com os gates `2.1.1rc2`. Aguarde os links antes de preparar qualquer projeto. Os comandos da seção seguinte instalam apenas os gates.
 
-[Homologar a RC8 no Windows antes da tag](docs/homologar-piloto-rc8-windows.md) · [Guia para a equipe](docs/projetos-por-conversa.md) · [Roadmap 66.61 a 66.75](docs/roadmap-piloto-rc7.md) · [Roadmap da RC8 e critérios de publicação (66.75.1 a 66.95)](docs/roadmap-piloto-rc8.md) · [Homologação da RC7](docs/homologar-piloto-rc7-windows.md) · [Resultados no Mac](docs/resultado-piloto-rc7.md) · [Política versionada](docs/politica-validacao.md)
+[Homologar a RC9 no Windows antes da tag](docs/homologar-piloto-rc9-windows.md) · [Roadmap RC9 e critérios por atividade](docs/roadmap-piloto-rc9.md) · [Guia para a equipe](docs/projetos-por-conversa.md) · [Roadmap 66.61 a 66.75](docs/roadmap-piloto-rc7.md) · [Roadmap da RC8 e critérios de publicação (66.75.1 a 66.95)](docs/roadmap-piloto-rc8.md) · [Homologação da RC7](docs/homologar-piloto-rc7-windows.md) · [Resultados no Mac](docs/resultado-piloto-rc7.md) · [Política versionada](docs/politica-validacao.md)
 
 ## Instalação independente dos gates
 

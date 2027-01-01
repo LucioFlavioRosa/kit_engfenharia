@@ -1,0 +1,364 @@
+"""Decisões e pedidos locais por atividade. Não executa comandos do inventário."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+import time
+from uuid import uuid4
+
+from . import discovery
+from .core import contained, home, load, name, write
+
+BASE = (
+    "tests",
+    "change_coverage",
+    "lint",
+    "duplication",
+    "complexity",
+    "dead_code",
+    "dependencies",
+    "architecture",
+)
+OWNERS = {
+    "gates": (
+        "engenharia da consultoria",
+        "Mapear a política e executar os controles equivalentes em cópia isolada.",
+    ),
+    "runtime": (
+        "engenharia da consultoria",
+        "Conferir o procedimento local e fornecer o adaptador compatível.",
+    ),
+    "policy": (
+        "engenharia da consultoria",
+        "Conferir política, origem e permissão sem desabilitar proteções.",
+    ),
+    "context": (
+        "equipe do projeto",
+        "Confirmar a origem e o vínculo correto do componente de build.",
+    ),
+    "fixture": (
+        "equipe de testes",
+        "Fornecer contrato e massa sintética autorizada para o cenário.",
+    ),
+    "profile": (
+        "gestor de acessos",
+        "Confirmar o perfil de teste e conceder acesso pelo canal seguro.",
+    ),
+    "service": (
+        "infraestrutura",
+        "Confirmar serviços, dependências, versões e perfil local autorizado.",
+    ),
+    "image": (
+        "infraestrutura",
+        "Disponibilizar imagem verificável compatível com a plataforma.",
+    ),
+    "migration": (
+        "equipe de dados",
+        "Confirmar migrações oficiais e estrutura mínima para a leitura.",
+    ),
+    "browser": (
+        "equipe de testes",
+        "Reproduzir o cenário com o perfil declarado e conferir as asserções.",
+    ),
+    "review": (
+        "responsável pela revisão",
+        "Designar revisor independente autorizado e registrar o parecer.",
+    ),
+    "routes": (
+        "equipe da API",
+        "Conferir status, autorização e tipo de resposta do contrato.",
+    ),
+}
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def topology(edges):
+    """Fecho transitivo por nó. Ciclos não interrompem componentes disjuntos."""
+    out = {}
+    for node in sorted(edges):
+        seen = set()
+        pending = list(edges[node])
+        while pending:
+            target = pending.pop()
+            if target in seen:
+                continue
+            seen.add(target)
+            pending.extend(edges.get(target, ()))
+        out[node] = {
+            "direct": sorted(set(edges[node])),
+            "requires": sorted(seen - {node}),
+            "cycle": node in seen,
+            "absent": sorted(seen - set(edges)),
+        }
+    return out
+
+
+def inventory(roots, report):
+    from .own_stack import compose_files
+
+    catalog = {}
+    graph = {}
+    for alias, root in sorted(roots.items()):
+        component = report["components"][alias]
+        graph[alias] = component.get("dependencies", [])
+        apps = {}
+        try:
+            for directory in discovery.candidates(root):
+                technologies = []
+                if (directory / "package.json").is_file():
+                    technologies.append("node")
+                if any((directory / f).is_file() for f in discovery.MANIFESTS[1:5]):
+                    technologies.append("python")
+                apps[directory.relative_to(root).as_posix()] = technologies
+        except (OSError, ValueError):
+            apps = {"?": []}
+        variants = {}
+        for filename, services in compose_files(root).items():
+            if not all(isinstance(k, str) for k in services):
+                continue
+            local = {}
+            profiles = {}
+            for key, svc in services.items():
+                deps = svc.get("depends_on") or []
+                local[key] = (
+                    [d for d in deps if isinstance(d, str)]
+                    if isinstance(deps, (list, dict))
+                    else ["?"]
+                )
+                profiles[key] = (
+                    sorted(p for p in (svc.get("profiles") or []) if isinstance(p, str))
+                    if isinstance(svc.get("profiles"), list)
+                    else []
+                )
+            variants[filename] = {"graph": topology(local), "profiles": profiles}
+        policy = (root / "quality-gates.toml").is_file()
+        catalog[alias] = {
+            "applications": apps,
+            "compose": variants,
+            "purpose": component.get("lifecycle", "unknown"),
+            "sources": component.get("manifests", []),
+            "confidence": "declared" if apps or variants else "unknown",
+            "indications": sorted(component.get("uses", {})),
+            "controls": {
+                technology: {
+                    "consulting": list(BASE),
+                    "client": "additive" if policy else "unmapped",
+                    "adapter": "quality-gates"
+                    if policy and technology != "unknown"
+                    else "qualification_only",
+                    "gaps": [] if policy and technology != "unknown" else list(BASE),
+                    "review": "independent_required",
+                }
+                for technology in sorted(
+                    {t for techs in apps.values() for t in techs} or {"unknown"}
+                )
+            },
+            "policy_digest": digest(discovery.text(root, "quality-gates.toml")),
+        }
+    return {"catalog": catalog, "graph": topology(graph)}
+
+
+def requests(report, result):
+    issues = list(report.get("blockers", []))
+
+    def add(code, op, alias="*", detail=""):
+        issues.append(
+            {"project": alias, "code": code, "operation": op, "action": detail}
+        )
+
+    for item in (
+        report.get("runtime", {}).get("fixture_contract", {}).get("unresolved", [])
+    ):
+        add("fixture.missing", "browser", detail=str(item))
+    stack = report.get("project_recipe", {})
+    if not report.get("viable") and stack.get("reason"):
+        add(
+            "context.missing" if "repositório" in stack["reason"] else "runtime.recipe",
+            "start",
+            detail=stack["reason"],
+        )
+    independent = result.get("independent", {})
+    for group in ("checks", "native"):
+        for alias, row in (
+            result.get("checks", {})
+            if group == "checks"
+            else independent.get("projects", {})
+        ).items():
+            if row.get("status") != "passed":
+                add("gates." + row.get("status", "pending"), group, alias)
+            for kind, count in row.get("skipped_by_reason", {}).items():
+                if count:
+                    add(
+                        {"database": "migration.skips", "fixture": "fixture.skips"}.get(
+                            kind, "gates.skips"
+                        ),
+                        group,
+                        alias,
+                        f"{kind} ({count})",
+                    )
+    for key, row in {
+        **result.get("runtime", {}),
+        "exclusive_browser": result.get("exclusive_browser", {}),
+    }.items():
+        if isinstance(row, dict) and row.get("status") in (
+            "failed",
+            "unavailable",
+            "missing_contract",
+        ):
+            add("browser.failed" if "browser" in key else key + ".failed", key)
+        if isinstance(row, dict):
+            for diff in row.get("differences", []):
+                add(
+                    "routes." + str(diff.get("cause", "contract")),
+                    key,
+                    detail=diff.get("route", ""),
+                )
+    if independent.get("stack", {}).get("status") in ("failed", "blocked"):
+        add("runtime.incomplete", "start")
+    if result.get("operation", {}).get("code") in (401, 403):
+        add("profile.refused", "read")
+    elif result.get("operation", {}).get("status") == "failed":
+        add("routes.failed", "read")
+    if result.get("status") == "blocked" and not issues:
+        add("runtime.incomplete", "tests")
+    if result.get("review", {}).get("reviewer") == "human":
+        add("review.required", "contribution")
+    groups = {}
+    for item in issues:
+        code = item["code"]
+        owner, what = OWNERS.get(
+            code.split(".")[0],
+            (
+                "equipe técnica",
+                "Confirmar o requisito e o procedimento local autorizado.",
+            ),
+        )
+        key = digest([item["project"], item["operation"], code])[:16]
+        row = groups.setdefault(
+            key,
+            {
+                "id": key,
+                "project": item["project"],
+                "blocked": item["operation"],
+                "code": code,
+                "owner": owner,
+                "request": what,
+                "evidence": [],
+                "state": "draft",
+                "sent": False,
+                "acceptance": "Repetir a operação no plano atualizado e conferir a evidência.",
+            },
+        )
+        detail = (
+            item.get("action", "")
+            if code != "policy.invalid"
+            else "Política ou acesso requer revisão local."
+        )
+        if detail and detail not in row["evidence"]:
+            row["evidence"].append(detail)
+    return sorted(groups.values(), key=lambda r: (r["owner"], r["id"]))
+
+
+def decisions(result):
+    independent = result.get("independent", {})
+    confirmed = (
+        result.get("verified") is True
+        and result.get("status") == "passed"
+        and result.get("readiness", {}).get("verified") is True
+    )
+    daily = result.get("scope") == "persistent"
+    operation = result.get("operation", {})
+    activity = operation.get("status", "not_run")
+    if not daily:
+        activity = independent.get(
+            "suite_decision",
+            result.get("readiness", {}).get("required_checks", "not_run"),
+        )
+        if activity == "passed" and any(
+            x.get("tests", {}).get("skipped")
+            for x in independent.get("projects", {}).values()
+        ):
+            activity = "incomplete"
+    mounted = (
+        "active"
+        if daily and result.get("session_ready")
+        else "blocked"
+        if daily
+        else "discarded"
+        if result.get("runtime") or independent.get("stack", {}).get("services")
+        else "not_proven"
+    )
+    return {
+        "environment": mounted,
+        "activity": activity,
+        "can_work": mounted == "active" and activity == "passed",
+        "contribution": "failed"
+        if any(v.get("status") == "failed" for v in result.get("checks", {}).values())
+        else "pending",
+        "homologation": "passed"
+        if confirmed
+        else "failed"
+        if result.get("readiness", {}).get("decision") == "failed"
+        else "pending",
+        "ci": result.get("ci_parity", "unproven"),
+        "publication": "requires_authorization",
+    }
+
+
+def review_route(author, allowed, human=False):
+    reviewer = {"claude": "codex", "codex": "claude"}.get(author)
+    return {
+        "reviewer": reviewer
+        if reviewer and reviewer in allowed
+        else "human"
+        if human
+        else None,
+        "status": "pending",
+        "approved": False,
+    }
+
+
+def record(client, report, result, activity="tests", caller="standalone"):
+    """Uma revisão pode gerar várias provas. Nenhuma substitui a primeira."""
+    origins = {k: v[2] for k, v in report["revisions"].items()}
+    project = digest(sorted(origins.values()))
+    folder = contained(home(), "activities", name(client), project, digest(activity))
+    head = contained(folder, "current.json")
+    prior = load(head, {})
+    graph = report.get("requirements", {}).get("graph", {})
+    versions = report["revisions"]
+    changed = {k for k in versions if prior.get("revisions", {}).get(k) != versions[k]}
+    changed.update(k for k, v in graph.items() if changed.intersection(v["requires"]))
+    if prior.get("plan_id") != report["plan_id"] and not changed:
+        changed.update(versions)
+    pending = requests(report, result)
+    before = {r["id"] for r in prior.get("requests", [])}
+    open_ids = {r["id"] for r in pending}
+    decision = decisions(result)
+    row = {
+        "project": project,
+        "activity": activity,
+        "revisions": versions,
+        "requests": pending,
+        "plan_id": report["plan_id"],
+        "decisions": decision,
+        "caller": caller,
+        "platform": platform.system(),
+        "time": time.time(),
+        "changed": sorted(changed),
+        "repeat": bool(prior),
+        "previous_requests_to_recheck": sorted(before - open_ids),
+        "evidence": "fresh_only",
+        "id": uuid4().hex,
+    }
+    write(contained(folder, row["id"] + ".json"), row)
+    first = contained(folder, "first.json")
+    if not first.exists():
+        write(first, row)
+    write(head, row)
+    return {**row, "first_decisions": load(first)["decisions"]}

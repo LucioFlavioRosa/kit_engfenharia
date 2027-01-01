@@ -31,7 +31,7 @@ def linux_text(info, automatic):
     )
 
 
-def snapshot(root, folder):
+def snapshot(root, folder, *, working_only=False, exclude_data=False):
     files = git(
         root, "ls-files", "--cached", "--others", "--exclude-standard", "--eol", "-z"
     ).stdout.split("\0")
@@ -43,6 +43,10 @@ def snapshot(root, folder):
             continue
         info, _, key = row.partition("\t")
         path = contained(root, key)
+        if (working_only or exclude_data) and key.lower().endswith(
+            (".dump", ".backup", ".bak", ".sql.gz", ".sqlite", ".sqlite3", ".db")
+        ):
+            continue
         if (
             path.name in (".env", ".npmrc", ".netrc", ".pypirc")
             or path.name.startswith(".env.")
@@ -59,6 +63,20 @@ def snapshot(root, folder):
                 "Use checkout sem submódulos nem atalhos para os gates descartáveis."
             )
         paths.append((path, contained(folder, key), linux_text(info, automatic)))
+    if working_only:
+        folder.mkdir(parents=True, exist_ok=False)
+    else:
+        checkout_snapshot(root, folder)
+    for path, target, text in paths:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if text:
+            target.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+            shutil.copystat(path, target)
+        else:
+            shutil.copy2(path, target)
+
+
+def checkout_snapshot(root, folder):
     git(
         root,
         "clone",
@@ -72,14 +90,6 @@ def snapshot(root, folder):
     )
     git(folder, "config", "remote.origin.url", ".")
     git(folder, "read-tree", "HEAD")
-    for path, target, text in paths:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if text:
-            # O contêiner não herda core.autocrlf e veria o arquivo inteiro alterado.
-            target.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
-            shutil.copystat(path, target)
-        else:
-            shutil.copy2(path, target)
 
 
 def checked(report, head, base, code):

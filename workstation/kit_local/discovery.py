@@ -38,6 +38,36 @@ SKIP = {
     "__pycache__",
     "target",
 }
+# O manifesto Python indica o que o código usa. O Compose indica a versão.
+LIBRARIES = {
+    "postgres": {
+        "psycopg",
+        "psycopg2",
+        "psycopg2-binary",
+        "psycopg-binary",
+        "asyncpg",
+        "pg8000",
+    },
+    "azurite": {"azure-storage-blob"},
+    "servicebus": {"azure-servicebus"},
+    "redis": {"redis"},
+    "rabbitmq": {"pika", "aio-pika"},
+    "kafka": {"confluent-kafka", "kafka-python", "aiokafka"},
+    "sqlserver": {"pyodbc", "pymssql", "aioodbc"},
+    "mysql": {"pymysql", "mysqlclient", "mysql-connector-python", "aiomysql"},
+    "mongodb": {"pymongo", "motor"},
+}
+IMAGES = (
+    ("postgres", "postgres:"),
+    ("redis", "redis:"),
+    ("azurite", "mcr.microsoft.com/azure-storage/azurite:"),
+    ("servicebus", "mcr.microsoft.com/azure-messaging/servicebus-emulator:"),
+    ("sqlserver", "mcr.microsoft.com/azure-sql-edge:"),
+    ("sqlserver", "mcr.microsoft.com/mssql/server:"),
+    ("rabbitmq", "rabbitmq:"),
+    ("mysql", "mysql:"),
+    ("mongodb", "mongo:"),
+)
 COMPOSE = ("compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml")
 
 
@@ -48,6 +78,23 @@ def text(root, relative):
     if path.stat().st_size > 2_000_000:
         raise Blocked("Arquivo de configuração muito grande.")
     return path.read_text(encoding="utf-8-sig")
+
+
+def uses(root):
+    """Serviços externos que o código Python declara, com a biblioteca que os revela."""
+    entries = []
+    for name in ("requirements.txt", "requirements-prod.txt", "requirements-dev.txt"):
+        entries.extend(text(root, name).splitlines())
+    project = tomllib.loads(text(root, "pyproject.toml")).get("project", {})
+    entries.extend(d for d in project.get("dependencies", []) if isinstance(d, str))
+    declared = {
+        re.sub(r"[-_.]+", "-", m[0]).lower()
+        for e in entries
+        if (m := re.match(r"[A-Za-z0-9][\w.-]*", e.strip()))
+    }
+    return {
+        k: sorted(libs & declared) for k, libs in LIBRARIES.items() if libs & declared
+    }
 
 
 def candidates(root):
@@ -111,7 +158,7 @@ def metadata(root):
 
 
 def inspect(roots):
-    from . import images, plans
+    from . import images, integration, plans
 
     rows = {}
     issues = []
@@ -127,6 +174,7 @@ def inspect(roots):
         row = rows[k] = {
             **metadata(root),
             "services": {},
+            "uses": {},
             "resolved": [],
             "role": "unknown",
             "requirements": [],
@@ -139,6 +187,7 @@ def inspect(roots):
                 p.relative_to(root).as_posix() for p in candidates(root)
             ]
             app = application(root)
+            row["uses"] = uses(app)
             pkg = load(contained(app, "package.json"), {})
             if not isinstance(pkg, dict):
                 raise TypeError
@@ -295,26 +344,33 @@ def inspect(roots):
                         raise ValueError
                     image = svc.get("image", "")
                     kind = next(
-                        (
-                            t
-                            for t, prefix in (
-                                ("postgres", "postgres:"),
-                                ("redis", "redis:"),
-                                ("azurite", "mcr.microsoft.com/azure-storage/azurite:"),
-                            )
-                            if image.startswith(prefix)
-                        ),
+                        (t for t, prefix in IMAGES if image.startswith(prefix)),
                         "application" if "build" in svc else "external",
                     )
                     row["services"][name] = {
                         "role": kind,
                         "ports": "loopback_dynamic",
                         "image": image
-                        if kind in ("postgres", "redis", "azurite")
+                        if kind not in ("application", "external")
                         and re.fullmatch(r"[\w./:-]+", image)
                         else None,
                     }
-                    if (
+                    if row["uses"] and kind in LIBRARIES and kind not in row["uses"]:
+                        row["resolved"].append("service.indirect_or_unknown:" + name)
+                    if kind == "azurite" and image.endswith(":latest"):
+                        # O ensaio usa a versão fixada no catálogo, nunca a móvel do projeto.
+                        row["resolved"].append("azurite.catalog_version")
+                    elif kind in LIBRARIES and kind not in integration.CATALOG:
+                        issue(
+                            "service.no_recipe",
+                            "start",
+                            "Sem receita local para "
+                            + kind
+                            + " ("
+                            + name
+                            + "). Ficam pendentes só a pilha integrada e os testes que o usam.",
+                        )
+                    elif (
                         kind == "external"
                         or image.endswith(":latest")
                         or not image

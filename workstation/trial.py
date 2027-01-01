@@ -55,15 +55,54 @@ def decision(sha, proof):
 def metrics(rows):
     samples = {}
     for row in rows:
-        key = (row["platform"], row["caller"], row["sha"], row["case"])
+        key = (
+            row["platform"],
+            row["caller"],
+            row["sha"],
+            row.get("project", row["case"]),
+            row.get("activity", "tests"),
+            row.get("cohort", "links"),
+        )
         if row["eligible"]:
             samples.setdefault(key, row)
-    ok = sum(r["verified"] and not r["interventions"] for r in samples.values())
+    ok = sum(
+        r["verified"]
+        and r.get("preserved", False)
+        and not r["interventions"]
+        and r.get("cohort", "links") == "links"
+        for r in samples.values()
+    )
     return {
         "autonomous": ok,
         "eligible": len(samples),
         "percent": round(100 * ok / len(samples), 2) if samples else None,
     }
+
+
+def cohort_metrics(rows):
+    first = {}
+    for row in rows:
+        first.setdefault(
+            (
+                row["project"],
+                row["activity"],
+                row["platform"],
+                row["caller"],
+                row["sha"],
+            ),
+            row,
+        )
+    out = {}
+    for sample in first.values():
+        label = sample["cohort"]
+        stats = out.setdefault(
+            label, {"presented": 0, "eligible": 0, "approved": 0, "requests": 0}
+        )
+        stats["presented"] += 1
+        stats["eligible"] += int(sample["eligible"])
+        stats["approved"] += int(sample["verified"] and sample.get("preserved", False))
+        stats["requests"] += sample.get("requests", 0)
+    return out
 
 
 def run(args):
@@ -104,9 +143,23 @@ print(digest.hexdigest())"""
         "sha": sha,
         "installation": content,
         "case": args.case,
+        "project": hashlib.sha256(
+            json.dumps(
+                sorted(s.strip().rstrip("/").removesuffix(".git") for s in args.links)
+            ).encode()
+        ).hexdigest(),
+        "activity": "tests",
+        "cohort": "assisted"
+        if args.interventions
+        else "profile"
+        if args.read_route
+        else args.cohort,
+        "criteria": list(CHECKS),
+        "cache": "fresh_checkout_existing_docker_cache",
+        "mode": "authorized_recipe" if args.read_route else "disposable",
         "platform": platform.system(),
         "caller": env.get("KIT_CALLER", "standalone"),
-        "eligible": MATRIX[args.case] == "full",
+        "eligible": MATRIX[args.case] in ("full", "independent"),
         "verified": False,
         "interventions": args.interventions,
     }
@@ -125,7 +178,11 @@ print(digest.hexdigest())"""
     def save():
         row.update(seconds=round(time.monotonic() - start, 2))
         (root / "summary.json").write_text(
-            json.dumps({**row, "metrics": metrics([row])}, indent=2), encoding="utf-8"
+            json.dumps(
+                {**row, "metrics": metrics([row]), "cohorts": cohort_metrics([row])},
+                indent=2,
+            ),
+            encoding="utf-8",
         )
 
     def inventory():
@@ -169,7 +226,15 @@ print(digest.hexdigest())"""
             "--build-images",
             "--provision",
         ]
+        if args.read_route:
+            prepare.extend(["--project-stack", "--access-profile", args.access_profile])
+            for path in args.read_route:
+                prepare.extend(["--read-route", path])
+            for column in args.required_column:
+                prepare.extend(["--required-column", column])
         code, preview = call("preview", *prepare)
+        row["preview_viable"] = preview.get("viable")
+        row["requests"] = len(preview.get("requests", []))
         row["plan_id"] = preview.get("plan_id")
         row["causes"] = sorted(
             {p["code"] for p in preview.get("discovery", {}).get("blockers", [])}
@@ -188,11 +253,21 @@ print(digest.hexdigest())"""
         if (
             code
             or not all(row["channels"].values())
-            or preview.get("viable") is not True
+            or not row["plan_id"]
+            or not (
+                preview.get("viable") is True
+                or "available"
+                in preview.get("levels", {}).get("repositories", {}).values()
+            )
             or not args.execute
         ):
             return False
-        code, actual = call("outcome", *prepare, "--apply", "--trust")
+        authorized = [*prepare, "--apply", "--trust", "--approved-plan", row["plan_id"]]
+        code, actual = call("outcome", *authorized)
+        row["decisions"] = actual.get("decisions", {})
+        row["requests"] = len(actual.get("requests", []))
+        row["first_exit"] = code
+        row["first_decision"] = actual.get("status", "blocked")
         row["verified"] = (
             code == 0
             and actual.get("verified") is True
@@ -201,8 +276,14 @@ print(digest.hexdigest())"""
         )
         row["pending"] = actual.get("readiness", {}).get("pending", [])
         save()
-        if args.repeat and row["verified"]:
-            code, again = call("repeat", *prepare, "--apply", "--trust")
+        if args.repeat:
+            code, second_plan = call("preview-repeat", *prepare)
+            row["same_plan"] = not code and second_plan.get("plan_id") == row["plan_id"]
+            if not row["same_plan"]:
+                return False
+        if args.repeat and (row["verified"] or args.repeat_blocked):
+            code, again = call("repeat", *authorized)
+            row["repeat_decisions"] = again.get("decisions", {})
             row["repeated"] = (
                 not code
                 and again.get("verified") is True
@@ -233,6 +314,17 @@ if __name__ == "__main__":
         "--execute", action="store_true", help="Autoriza receitas e scripts revisados"
     )
     parser.add_argument("--repeat", action="store_true")
+    parser.add_argument("--repeat-blocked", action="store_true")
+    parser.add_argument(
+        "--cohort",
+        choices=("links", "profile", "assisted", "unsupported"),
+        default="links",
+    )
+    parser.add_argument("--read-route", action="append", default=[])
+    parser.add_argument("--required-column", action="append", default=[])
+    parser.add_argument(
+        "--access-profile", choices=("anonymous", "simulated"), default="anonymous"
+    )
     parser.add_argument("--interventions", type=int, default=0)
     parser.add_argument("links", nargs="+")
     args = parser.parse_args()

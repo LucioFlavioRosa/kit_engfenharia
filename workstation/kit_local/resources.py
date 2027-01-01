@@ -133,7 +133,7 @@ def recover():
                     if prefix == "kit-check-"
                     else re.fullmatch(
                         name
-                        + r"(?:-(?:postgres[0-3]|azurite[0-3]|edge)|[-_](?:api|web|pace)[01][-_]1)",
+                        + r"(?:-(?:postgres[0-3]|azurite[0-3]|edge)|[-_](?:api|web|pace)[01][-_]1|-own-[\w.-]+)",
                         alias,
                     )
                 ):
@@ -156,6 +156,21 @@ def recover():
                         "[a-f0-9]{64}", ident
                     ):
                         docker(["network", "rm", ident])
+        if (path / "project" / "kit-compose.json").is_file():
+            stack = "kit-test-" + key
+            tagged = docker(
+                [
+                    "image",
+                    "ls",
+                    "--filter",
+                    "label=io.kit.local=" + stack,
+                    "--format",
+                    "{{.Repository}}:{{.Tag}}",
+                ]
+            )
+            for tag in tagged.stdout.splitlines():
+                if re.fullmatch(r"kit-own:" + key + r"-[a-z0-9][a-z0-9_.-]*", tag):
+                    docker(["image", "rm", tag], timeout=120)
         cleanup(path)
         recovered += 1
     return recovered

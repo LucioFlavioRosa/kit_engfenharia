@@ -19,6 +19,16 @@ CATALOG = {
 IMAGE = r"[a-z0-9][a-z0-9./_-]*(?::[\w.-]+|@sha256:[a-f0-9]{64})"
 
 
+def postgres_image(value):
+    """Imagem oficial com versão explícita. O projeto escolhe a versão, o kit não impõe uma."""
+    return isinstance(value, str) and bool(
+        re.fullmatch(
+            r"postgres:(?:1[2-9]|2\d)(?:\.\d+)?(?:-(?:alpine|bookworm|bullseye|trixie)(?:\d+\.\d+)?)?",
+            value,
+        )
+    )
+
+
 def valid_image(value):
     return (
         isinstance(value, str)
@@ -141,11 +151,7 @@ def isolated_services(options, groups, operation=None, *, postgres=None):
     if not services:
         yield "none", []
         return
-    if postgres and postgres not in {
-        "postgres:17-alpine",
-        "postgres:18-alpine",
-        "postgres:16-alpine",
-    }:
+    if postgres and not postgres_image(postgres):
         raise Blocked("Versão do PostgreSQL sem receita aprovada.")
     images = {
         kind: resolve(postgres if kind == "postgres" and postgres else CATALOG[kind])

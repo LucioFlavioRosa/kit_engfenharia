@@ -19,9 +19,12 @@ from . import (
     images,
     integration,
     maintenance,
+    own_stack,
     plans,
     probes,
     projects,
+    resources,
+    sandbox,
     validation,
 )
 from .core import Blocked, contained, name, workspace
@@ -202,7 +205,7 @@ def build(recipe, label):
 def execute(root, image, command, options, network="none", credentials=None):
     with workspace("baseline-") as tmp:
         project = tmp / "project"
-        validation.snapshot(root, project)
+        validation.snapshot(root, project, working_only=True)
         out = tmp / "out"
         out.mkdir()
         container = "kit-baseline-" + uuid4().hex
@@ -225,7 +228,7 @@ def execute(root, image, command, options, network="none", credentials=None):
                     "--security-opt",
                     "no-new-privileges",
                     "--cpus",
-                    "2",
+                    str(options.get("_cpu_limit", 2)),
                     "--memory",
                     "3g",
                     "--pids-limit",
@@ -246,7 +249,10 @@ def execute(root, image, command, options, network="none", credentials=None):
             )
         finally:
             docker(["rm", "-f", container], check=False)
-        report = evidence(out / "tests.xml", options)
+        xml = contained(out, "tests.xml")
+        if not xml.is_file() or xml.stat().st_size > 64 * 1024 * 1024:
+            raise Blocked("Relatório de testes ausente ou fora do limite.")
+        report = evidence(xml, options)
         if report["skipped"]:
             collection = sum(
                 s.get("message") == "collection skipped"
@@ -310,16 +316,18 @@ def run(args):
             info[alias]["issue"] = (
                 str(exc) if isinstance(exc, Blocked) else "Política inválida."
             )
+    for alias in getattr(args, "excluded", ()):
+        recipes.pop(alias, None)
     for problem in analysis["blockers"]:
         alias = problem["project"]
-        if alias in info and (
-            problem["operation"] in ("resolve", "build", "tests")
-            or args.integrated
-            and problem["operation"] in ("image", "compose", "migrate")
-        ):
+        if alias in info and (problem["operation"] in ("resolve", "build", "tests")):
             recipes.pop(alias, None)
             info[alias]["issue"] = problem["action"]
     plan["integrated"] = args.integrated
+    plan["project_stack"] = getattr(args, "project_stack", False)
+    plan["columns"] = own_stack.required_columns(getattr(args, "required_column", []))
+    plan["reads"] = own_stack.reads(getattr(args, "read_route", []))
+    plan["access_profile"] = getattr(args, "access_profile", "anonymous")
     if not analysis["order"]:
         recipes.clear()
     for alias in analysis["order"]:
@@ -351,8 +359,16 @@ def run(args):
         "verified": False,
         "message": "Ensaios isolados dos repositórios. A aprovação do ambiente exige kit prepare e as políticas do projeto.",
     }
+    if args.integrated:
+        result["dossier"] = own_stack.dossier(roots, analysis)
     if not args.apply:
         return result
+    if getattr(args, "approved_plan", None) and args.approved_plan != signature:
+        raise Blocked("A prévia expirou. Confira as revisões novamente.")
+    if plan["project_stack"] and not (
+        getattr(args, "approved_plan", None) or hasattr(args, "excluded")
+    ):
+        raise Blocked("Confirme o plano antes do ensaio da receita do projeto.")
     if not args.trust:
         raise Blocked(
             "Confira a prévia, os scripts e dependências antes de autorizar a homologação com --apply --trust."
@@ -369,7 +385,9 @@ def run(args):
         start = time.monotonic()
         label = "io.kit.baseline=" + uuid4().hex
         try:
+            row["resources"] = resources.measure(2, root)
             image = build(recipes[alias], label)
+            row["architecture"] = sandbox.architecture(image)
             opts = plan["projects"][alias]
             services = analysis["components"][alias]["services"]
             versions = [
@@ -380,26 +398,38 @@ def run(args):
             pg = None
             if args.integrated:
                 requested = opts.setdefault("services", [])
+                if any(s not in integration.CATALOG for s in requested):
+                    raise Blocked("Dependência de teste sem receita verificada.")
                 for item in services.values():
                     if (
                         item["role"] in integration.CATALOG
                         and item["role"] not in requested
                     ):
                         requested.append(item["role"])
+                # O manifesto revela o serviço mesmo sem Compose neste repositório.
+                requested.extend(
+                    s
+                    for s in analysis["components"][alias].get("uses", {})
+                    if s in integration.CATALOG and s not in requested
+                )
                 if len(versions) > 1:
                     raise Blocked("Escolher o banco de teste no contrato.")
                 pg = versions[0] if versions else None
-                if pg and pg not in {
-                    "postgres:16-alpine",
-                    "postgres:17-alpine",
-                    "postgres:18-alpine",
-                }:
+                if pg and not integration.postgres_image(pg):
                     raise Blocked("PostgreSQL sem versão aprovada.")
                 for dep in requested:
                     ref = pg if dep == "postgres" and pg else integration.CATALOG[dep]
                     if docker(["image", "inspect", ref], check=False).returncode:
                         docker(["pull", ref], timeout=600)
+                    row.setdefault("dependencies", {})[dep] = {
+                        "id": integration.resolve(ref),
+                        "arch": sandbox.architecture(ref),
+                    }
                 row["services"] = requested
+                if "postgres" in requested and "asyncpg" in analysis["components"][
+                    alias
+                ].get("uses", {}).get("postgres", []):
+                    opts.setdefault("driver", "postgresql+asyncpg")
             with integration.isolated_services(
                 opts if args.integrated else {}, 1, postgres=pg
             ) as (network, configs):
@@ -408,7 +438,7 @@ def run(args):
                         root,
                         image,
                         recipes[alias][3],
-                        opts,
+                        {**opts, "_cpu_limit": row["resources"]["cpu_limit"]},
                         network,
                         configs[0] if configs else {},
                     )
@@ -442,14 +472,47 @@ def run(args):
             or projects.describe(root)["commit"] != row["commit"]
         ):
             raise Blocked("A cópia mudou durante a homologação.")
-    ok = all(
+    ok = suites = all(
         s["status"] == "passed" and s.get("cleanup") != "retained"
         for s in info.values()
     )
+    # Prova complementar. Não altera a decisão das suítes nem concede aprovação.
+    if plan["project_stack"]:
+        try:
+            if (
+                not args.integrated
+                or analysis["blockers"]
+                or set(recipes) != set(roots)
+                or getattr(args, "excluded", [])
+            ):
+                raise Blocked(
+                    "Pilha com pré-requisito não verificado. Confira a ficha."
+                )
+            if any(
+                projects.describe(root)["dirty"]
+                or projects.describe(root)["commit"] != info[alias]["commit"]
+                for alias, root in roots.items()
+            ):
+                raise Blocked("O checkout mudou. Refaça a prévia.")
+            result["stack"] = own_stack.execute(
+                roots,
+                analysis,
+                routes=plan["reads"],
+                profile=plan["access_profile"],
+                columns=plan["columns"],
+            )
+        except (Blocked, OSError) as e:
+            result["stack"] = {
+                "status": "blocked",
+                "reason": str(e)
+                if isinstance(e, Blocked)
+                else "Conferir recursos locais.",
+            }
+        ok = ok and result["stack"]["status"] == "passed"
     return {
         **result,
         "ok": ok,
-        "suite_decision": "passed" if ok else "failed",
+        "suite_decision": "passed" if suites else "failed",
         "decision": "incomplete" if ok else "failed",
         "state": "parcial" if ok else "bloqueado",
     }

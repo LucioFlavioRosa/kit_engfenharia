@@ -28,6 +28,7 @@ GATES = (
     "rc6",
 )
 DOCKER = {
+    "test_daily_docker",
     "test_container_gates",
     "test_disposable_integration",
     "test_real_two_clients_and_regression",
