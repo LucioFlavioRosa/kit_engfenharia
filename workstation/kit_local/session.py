@@ -298,6 +298,34 @@ def validate_live(ticket):
             raise Blocked("Porta local da sessão mudou. Não use a URL anterior.")
 
 
+def discard_retired(ticket):
+    """Só imagens substituídas nesta sessão, sem referências e ainda com o rótulo original."""
+    if not ticket.get("retired"):
+        return
+    label = "label=io.kit.local=" + ticket["name"]
+    dangling = docker(
+        [
+            "image",
+            "ls",
+            "--no-trunc",
+            "--quiet",
+            "--filter",
+            label,
+            "--filter",
+            "dangling=true",
+        ]
+    ).stdout.split()
+    for ident in sorted(set(ticket["retired"]).intersection(dangling)):
+        if re.fullmatch(r"sha256:[0-9a-f]{64}", ident):
+            status = docker(
+                ["image", "rm", "--no-prune", ident], check=False, timeout=120
+            )
+            if status.returncode:
+                raise Blocked(
+                    "A imagem anterior ainda está em uso. Os serviços foram encerrados. Confira antes de repetir a limpeza da sessão."
+                )
+
+
 def end(ticket, marker):
     """Remover por identificador após conferir rótulo, nome e vínculo com o registro."""
     name = ticket["name"]
@@ -336,6 +364,7 @@ def end(ticket, marker):
     for tag in tags:
         if re.fullmatch("kit-own:" + name[-32:] + r"-[a-zA-Z0-9][a-zA-Z0-9_.-]*", tag):
             docker(["image", "rm", tag], timeout=120)
+    discard_retired(ticket)
     folder = contained(marker.parent, name)
     if folder.exists():
         resources.cleanup(folder)

@@ -172,6 +172,11 @@ def update(ticket, roots, folder, spec, report, updates, owned, marker):
         raise Blocked(
             "Uma identidade inesperada apareceu durante a atualização. Preserve os recursos e confira o Docker."
         )
+    if not generated:
+        # Guardar IDs observados no serviço anterior. Uma etiqueta sozinha não prova a origem.
+        retired = set(ticket.get("retired", []))
+        retired.update(prior[k][1] for k in expected if prior[k][1] != current[k][1])
+        ticket["retired"] = sorted(retired)
     ticket["ids"] = current
     if generated:
         stored = load(file)

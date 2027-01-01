@@ -365,3 +365,26 @@ def test_draft_output_text(capsys):
         },
     )
     assert "api, web" in capsys.readouterr().out
+
+
+def test_discard_only_retired_images_from_verified_session(monkeypatch):
+    from types import SimpleNamespace
+
+    own = "sha256:" + "1" * 64
+    tagged = "sha256:" + "2" * 64
+    other = "sha256:" + "3" * 64
+    name = "kit-day-" + "a" * 32
+    changes = []
+
+    def fake(args, **kwargs):
+        if args[:2] == ["image", "ls"]:
+            assert "dangling=true" in args and "label=io.kit.local=" + name in args
+            return SimpleNamespace(stdout=own + "\n" + other + "\n")
+        if args[:2] == ["image", "rm"]:
+            changes.append(args)
+            return SimpleNamespace(returncode=0)
+        pytest.fail(str(args))
+
+    monkeypatch.setattr(session, "docker", fake)
+    session.discard_retired({"name": name, "retired": [tagged, own]})
+    assert changes == [["image", "rm", "--no-prune", own]]
