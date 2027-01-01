@@ -386,6 +386,11 @@ def guard(file):
         raise Blocked("Receita inválida.") from e
 
 
+def service_limits(allocation):
+    """O contrato do Compose JSON exige um número em cpus."""
+    return {"cpus": allocation["cpu_limit"], "mem_limit": "1536m", "pids_limit": 384}
+
+
 def budget(services, folder):
     n = sum(bool(s.get("build")) for s in services.values())
     needed = 0.5 + 0.25 * len(services) + 0.5 * bool(n)
@@ -504,7 +509,11 @@ def schema(config, name, root, columns=()):
     pg = [
         (k, s)
         for k, s in config["services"].items()
-        if str(s.get("image", "")).startswith("postgres:")
+        if integration.postgres_image(s.get("image"))
+        or re.fullmatch(
+            r"(?:docker[.]io/(?:library/)?)?postgres@sha256:[a-f0-9]{64}",
+            str(s.get("image", "")),
+        )
     ]
     if len(pg) > 1:
         return {"status": "ambiguous"}
@@ -670,11 +679,7 @@ def execute(
             result["images"] = {}
             probe = verified_image(PROBE)
             for key_name, svc in spec["services"].items():
-                svc.update(
-                    cpus=str(result["budget"]["cpu_limit"]),
-                    mem_limit="1536m",
-                    pids_limit=384,
-                )
+                svc.update(service_limits(result["budget"]))
                 if not svc.get("build"):
                     result["images"][key_name] = verified_image(svc["image"])
                     svc["image"] = result["images"][key_name]["digest"]

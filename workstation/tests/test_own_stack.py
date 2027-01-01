@@ -197,3 +197,21 @@ def test_recovery_only_removes_own_stack(tmp_path, monkeypatch, suffix, removed)
     monkeypatch.setattr(resources, "docker", docker)
     assert resources.recover() == 1
     assert sum(c[:2] == ["container", "rm"] for c in calls) == removed
+
+
+def test_compose_resource_types():
+    """Compose JSON requires numbers for cpus, including whole CPUs."""
+    params = own_stack.service_limits({"cpu_limit": 2})
+    assert type(params["cpus"]) in (int, float)
+    assert params["cpus"] == 2
+    assert params["pids_limit"] > 0 and params["mem_limit"]
+
+
+@pytest.mark.parametrize("repo", ["postgres", "docker.io/library/postgres"])
+def test_pinned_postgres_never_disappears(monkeypatch, repo):
+    from types import SimpleNamespace
+
+    cfg = {"services": {"db": {"image": repo + "@sha256:" + "d" * 64}}}
+    monkeypatch.setattr(own_stack, "sql", lambda *a, **k: SimpleNamespace(returncode=0))
+    monkeypatch.setattr(own_stack, "tables", lambda *a: 0)
+    assert own_stack.schema(cfg, "temp", None)["status"] == "missing"
