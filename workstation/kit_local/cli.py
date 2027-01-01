@@ -106,6 +106,16 @@ def parse(argv):
         default=[],
         help="tabela.coluna do contrato local",
     )
+    parser.add_argument(
+        "--develop",
+        action="store_true",
+        help="sessão de desenvolvimento isolada, sem homologação",
+    )
+    parser.add_argument(
+        "--approve-migration",
+        action="store_true",
+        help="autorizar migração aditiva revisada nesta prévia",
+    )
     parser.add_argument("--approved-plan", help="identidade da prévia autorizada")
     parser.add_argument(
         "--project-stack",
@@ -559,8 +569,11 @@ def metrics(args, env):
         )
         if record is not None and args.apply:
             ex.clock_path(client).unlink(missing_ok=True)
+        from .autonomy import activity_totals
+
         return {
             "sessions": sessions,
+            "activities": activity_totals(client),
             "timings": ex.timings(client),
             "assessment": ex.assessment(sessions),
         }
@@ -1078,6 +1091,10 @@ def idle(env, minutes):
 def perform(args):
     if args.human_review and args.action != "review":
         raise Blocked("A solicitação de revisão é exclusiva de review.")
+    if (args.develop or args.approve_migration) and (
+        args.action != "work" or args.values[-1:] != ["auto"]
+    ):
+        raise Blocked("A edição isolada exige uma sessão de trabalho automática.")
     if args.action == "work":
         from . import activity
 
@@ -1381,7 +1398,15 @@ def present(args, result):
                 if check.get("status") in ("failed", "error", "blocked", "fail"):
                     print(f"  {key} · {check.get('message', 'Confira kit doctor.')}")
         print("  Use --json para o diagnóstico completo.")
-    for key, info in result.get("services", {}).items():
+    services = result.get("services", {})
+    if isinstance(services, list):
+        print(
+            "Serviços ativos · " + ", ".join(services)
+            if result.get("can_work")
+            else "Serviços verificados · " + ", ".join(services)
+        )
+        services = {}
+    for key, info in services.items():
         print(
             key,
             info.get("state", info.get("role", "")),

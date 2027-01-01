@@ -124,7 +124,13 @@ def identities(config, keys):
 
 
 def run(args):
-    if args.values in (["start", "auto"], ["resume", "auto"], ["stop", "auto"]):
+    if args.values in (
+        ["start", "auto"],
+        ["resume", "auto"],
+        ["stop", "auto"],
+        ["sync", "auto"],
+        ["seed", "auto"],
+    ):
         from . import session
 
         return session.run(args)

@@ -90,7 +90,7 @@ def plan(roots, env, args=None):
                     "project": alias,
                     "code": "git.dirty",
                     "operation": "resolve",
-                    "action": "Usar clone limpo separado.",
+                    "action": f"Há alterações sem commit em {alias}. Use uma sessão de desenvolvimento para editá-las e uma cópia limpa para homologar.",
                 }
             )
         if not (root / "quality-gates.toml").is_file():
@@ -327,9 +327,15 @@ def execute(args, env, roots, report):
     result = preview(report)
     if not args.apply:
         return result
+    dirty = sorted(b["project"] for b in report["blockers"] if b["code"] == "git.dirty")
+    if dirty:
+        raise Blocked(
+            "Há alterações sem commit em "
+            + ", ".join(dirty)
+            + ". Preserve as edições na sessão de desenvolvimento e use uma cópia limpa para homologar."
+        )
     if any(
-        x["code"]
-        in ("git.dirty", "policy.invalid", "plan.invalid", "contract.revision")
+        x["code"] in ("policy.invalid", "plan.invalid", "contract.revision")
         for x in report["blockers"]
     ):
         raise Blocked(

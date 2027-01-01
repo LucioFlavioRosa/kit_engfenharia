@@ -79,6 +79,48 @@ def metrics(rows):
     }
 
 
+def activity_metrics(rows):
+    """A primeira atividade não pode virar sucesso por causa de uma repetição."""
+    first = {}
+    for r in rows:
+        if r.get("eligible"):
+            first.setdefault(
+                tuple(
+                    r.get(k)
+                    for k in (
+                        "platform",
+                        "caller",
+                        "sha",
+                        "project",
+                        "activity",
+                        "cohort",
+                    )
+                ),
+                r,
+            )
+    stats = {}
+    for row in first.values():
+        kind = row.get("activity", "tests")
+        counter = stats.setdefault(
+            kind, {"attempted": 0, "successful": 0, "homologated": 0, "assisted": 0}
+        )
+        preserved = row.get("preserved") is True
+        assisted = bool(row.get("interventions")) or row.get("cohort") != "links"
+        decision = row.get("decisions", {})
+        success = (
+            row.get("can_work", decision.get("can_work")) is True
+            if kind in {"open", "edit", "resume", "sync", "start"}
+            else decision.get("contribution") == "passed"
+            if kind == "contribution"
+            else row.get("verified") is True
+        )
+        counter["attempted"] += 1
+        counter["assisted"] += int(assisted)
+        counter["successful"] += int(preserved and success and not assisted)
+        counter["homologated"] += int(preserved and row.get("verified") is True)
+    return stats
+
+
 def cohort_metrics(rows):
     first = {}
     for row in rows:
@@ -179,7 +221,12 @@ print(digest.hexdigest())"""
         row.update(seconds=round(time.monotonic() - start, 2))
         (root / "summary.json").write_text(
             json.dumps(
-                {**row, "metrics": metrics([row]), "cohorts": cohort_metrics([row])},
+                {
+                    **row,
+                    "metrics": metrics([row]),
+                    "cohorts": cohort_metrics([row]),
+                    "activities": activity_metrics([row]),
+                },
                 indent=2,
             ),
             encoding="utf-8",

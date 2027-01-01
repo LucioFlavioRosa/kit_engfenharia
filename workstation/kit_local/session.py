@@ -1,4 +1,4 @@
-"""Sessões de leitura a partir dos mesmos adaptadores da homologação.
+"""Sessões de leitura e desenvolvimento a partir dos mesmos adaptadores da homologação.
 
 A pasta, o rótulo e a rede pertencem a uma única sessão. Nenhum processo do kit
 precisa permanecer rodando. Apenas o encaminhador sem segredos toca a rede local.
@@ -15,11 +15,14 @@ from uuid import uuid4
 from . import (
     activity,
     autonomy,
+    draft,
     images,
     integration,
     journey,
+    local_data,
     own_stack,
     projects,
+    refresh,
     resources,
     sandbox,
     validation,
@@ -62,9 +65,23 @@ def recipe(roots, report):
         if r["code"] not in {"runtime.unresolved", "gates.missing"}
     ]
     if blockers:
+        dirty = sorted(r["project"] for r in blockers if r["code"] == "git.dirty")
+        if dirty:
+            raise Blocked(
+                "Há alterações sem commit em "
+                + ", ".join(dirty)
+                + ". Posso abrir uma cópia de desenvolvimento para testar as edições."
+            )
         raise Blocked(
-            "Reveja os pré-requisitos da sessão em prepare: "
-            + ", ".join(sorted({r["code"] for r in blockers}))
+            "A sessão precisa de uma verificação. "
+            + " ".join(
+                dict.fromkeys(
+                    str(r.get("project", "projeto"))
+                    + " · "
+                    + r.get("action", "Verifique o procedimento local.")
+                    for r in blockers
+                )
+            )
         )
     if report.get("runtime") and not report.get("project_recipe", {}).get("api"):
         plan = report["runtime"]
@@ -178,6 +195,9 @@ def generated_services(roots, folder, name, report):
         svc["command"][-1] = svc["command"][-1].replace(
             "mkdir /tmp/app", "mkdir -p /tmp/app"
         )
+    if report.get("develop"):
+        refresh.vite(services["web0"])
+        refresh.template(folder / "kit-compose.json", services, name)
     file = folder / "run.json"
     write(
         file,
@@ -400,7 +420,17 @@ def run(args):
     if action == "stop":
         if not previous:
             return {"message": "Não há sessão automática aberta.", "can_work": False}
-        token = autonomy.digest(["stop", client, previous["name"]])
+        if getattr(args, "approve_migration", False) or getattr(args, "develop", False):
+            raise Blocked("Confira o encerramento da sessão sem parâmetros de edição.")
+        token = autonomy.digest(
+            [
+                "stop",
+                client,
+                previous["name"],
+                previous.get("content"),
+                previous.get("seeded"),
+            ]
+        )
         if args.apply:
             if args.approved_plan != token or not args.trust:
                 raise Blocked("Confira a sessão e a prévia antes de encerrar.")
@@ -412,7 +442,7 @@ def run(args):
             if args.apply
             else "Encerrar apenas os serviços e dados temporários desta sessão.",
         }
-    if action == "resume" and (not previous or "ids" not in previous):
+    if action in ("resume", "sync", "seed") and (not previous or "ids" not in previous):
         raise Blocked(
             "Nenhuma sessão ativa comprovada. Confira a sessão anterior e inicie novamente."
         )
@@ -420,8 +450,25 @@ def run(args):
         raise Blocked("Sessão automática exige o perfil Docker.")
     roots = projects.verified(env)
     report = journey.plan(roots, env)
+    develop = getattr(args, "develop", False) or previous.get("develop", False)
+    if (
+        previous
+        and bool(previous.get("develop")) != develop
+        or action in ("sync", "seed")
+        and not develop
+    ):
+        raise Blocked(
+            "Para editar, inicie uma sessão de desenvolvimento separada. Preserve a consulta existente."
+        )
+    if develop:
+        report["blockers"] = [r for r in report["blockers"] if r["code"] != "git.dirty"]
+        report["develop"] = True
     spec = recipe(roots, report)
-    if action == "resume" and not args.read_route and not args.required_column:
+    report["project_recipe"] = spec
+    report["blockers"] = [
+        r for r in report["blockers"] if r["code"] != "runtime.unresolved"
+    ]
+    if previous and not args.read_route and not args.required_column:
         goal = previous["goal"]
     else:
         paths = own_stack.reads(args.read_route)
@@ -443,36 +490,124 @@ def run(args):
     if spec["kind"] == "generated" and goal["profile"] != "simulated":
         raise Blocked("A receita local declara perfil simulado. Confirme a simulação.")
     token = autonomy.digest([client, report["plan_id"], spec, goal])
+    state = {}
+    rows = []
+    sample = action == "seed"
+    if develop:
+        if previous and previous.get("goal") != goal:
+            raise Blocked(
+                "A consulta ou perfil mudou. Confira o objetivo da sessão ativa."
+            )
+        state = draft.describe(roots, report, spec, previous)
+        if previous.get("pending"):
+            draft.retry_changes(state, previous, spec)
+        if sample:
+            if (
+                previous.get("seeded")
+                or previous.get("edited")
+                or state["updates"]
+                or len(state["samples"]) != 1
+            ):
+                raise Blocked(
+                    "Os exemplos exigem uma sessão privada nova, uma única fonte de dados fictícios e nenhuma edição."
+                )
+            alias, path = state["samples"][0]
+            if path in draft.initial_changes(roots[alias]):
+                raise Blocked(
+                    "A fonte de exemplos mudou. Use os dados fictícios originais revisados."
+                )
+            rows = local_data.plan(roots, state["samples"], True)
+        elif state["migrations"]:
+            rows = local_data.plan(roots, state["migrations"], False)
+        token = autonomy.digest(
+            [
+                token,
+                action,
+                previous.get("name"),
+                previous.get("content"),
+                previous.get("pending"),
+                state["content"],
+                rows,
+                args.no_index,
+            ]
+        )
+    if getattr(args, "approve_migration", False) and not (
+        develop and rows and not sample and args.apply
+    ):
+        raise Blocked("A autorização só vale para a migração aditiva na prévia atual.")
     result = {
         "scope": "persistent",
         "recipe": spec,
         "activity": goal,
         "plan_id": token,
         "verified": False,
-        "requests": report["requests"],
+        "requests": autonomy.requests(report, {}),
+        "draft": develop,
+        "purpose": "development" if develop else "read",
+        "action": action,
         "can_work": False,
     }
-    if previous and previous.get("plan_id") != token:
+    if develop:
+        result.update(
+            content_id=state["content"],
+            updates={
+                k: {
+                    "service": d["service"],
+                    "kinds": d["kinds"],
+                    "changes": {kind: len(v) for kind, v in d["changes"].items()},
+                }
+                for k, d in state["updates"].items()
+            },
+            samples=len(state["samples"]),
+            sample_candidates=state["sample_candidates"],
+            migration="approval_required" if state["migrations"] else "none",
+        )
+        if rows:
+            result["database_action"] = {
+                "kind": "sample" if sample else "additive_migration",
+                "statements": len(rows),
+            }
+    if previous and not develop and previous.get("plan_id") != token:
         raise Blocked(
             "A origem, a revisão ou a operação mudou. Encerre a sessão anterior e revalide."
         )
     if not args.apply:
+        if develop:
+            result["message"] = (
+                "Revise os dados fictícios antes de autorizar a carga local."
+                if sample
+                else "Confirme a migração aditiva antes de atualizar o banco temporário."
+                if rows
+                else "Confira as alterações para a sessão de desenvolvimento. A entrega continuará pendente."
+            )
         return result
     if not args.trust or args.approved_plan != token:
         raise Blocked("Examine e autorize a prévia atual antes de iniciar.")
     if previous and "ids" not in previous:
         raise Blocked("Sessão interrompida. Use work stop auto antes de reiniciar.")
-    ticket = previous or {
+    if develop and state["migrations"] and not args.approve_migration:
+        raise Blocked(
+            "Confirme a migração aditiva com a equipe antes de aplicá-la na base privada."
+        )
+    ticket = dict(previous) or {
         "name": "kit-day-" + uuid4().hex,
         "client": client,
+        "develop": develop,
         "goal": goal,
         "health": spec["health"],
         "plan_id": token,
     }
+    folder = contained(marker.parent, ticket["name"])
+    if develop:
+        targets = state["updates"] if previous else roots
+        result["indexes"] = (
+            draft.index_changes(args, env, roots, targets) if targets else {}
+        )
+        if draft.describe(roots, report, spec, previous)["content"] != state["content"]:
+            raise Blocked("O conteúdo mudou após a prévia. Confira a edição e repita.")
     try:
         if not previous:
             write(marker, ticket)
-            folder = contained(marker.parent, ticket["name"])
             folder.mkdir(mode=0o700)
             if spec["kind"] == "compose":
                 launch = compose_services(
@@ -483,11 +618,42 @@ def run(args):
             ticket["launch"] = launch
             ticket["ports"] = relay(ticket["name"], launch)
             ticket["ids"] = owned(ticket["name"])
+            if develop:
+                ticket["template"] = autonomy.digest(load(folder / "kit-compose.json"))
             write(marker, ticket)
+        elif develop:
+            result["recovered"] = refresh.recover(ticket, owned(ticket["name"]))
         validate_live(ticket)
-        op = readiness(ticket, not previous)
+        if develop:
+            if previous and state["updates"]:
+                ticket["pending"] = draft.intent(state)
+                write(marker, ticket)
+                result["refreshed"] = refresh.update(
+                    ticket, roots, folder, spec, report, state["updates"], owned, marker
+                )
+                ticket["edited"] = True
+                validate_live(ticket)
+            if rows:
+                result["database_action"] = local_data.apply(ticket, rows, sample)
+                if sample:
+                    ticket["seeded"] = True
+            ticket.update(
+                tree=state["tree"],
+                content=state["content"],
+                contract=state["contract"],
+                plan_id=token,
+            )
+            ticket.pop("pending", None)
+            write(marker, ticket)
+        op = readiness(
+            ticket,
+            not previous or bool(result.get("refreshed") or result.get("recovered")),
+        )
         validate_live(ticket)
-        if journey.plan(roots, env)["plan_id"] != report["plan_id"]:
+        if journey.plan(roots, env)["plan_id"] != report["plan_id"] or (
+            develop
+            and any(draft.files(root) != state["tree"][k] for k, root in roots.items())
+        ):
             raise Blocked("O projeto mudou durante a prova da atividade.")
     except Exception:
         if not previous and marker.exists():
@@ -506,31 +672,55 @@ def run(args):
         result["stack"] = op
     result["decisions"] = autonomy.decisions(result)
     result["can_work"] = result["decisions"]["can_work"]
-    # A receita foi executada. Uma falha de prova deve indicar a operação,
-    # sem reapresentar como pendente a descoberta da receita alternativa.
-    report = {
-        **report,
-        "project_recipe": spec,
-        "blockers": [
-            b for b in report["blockers"] if b["code"] != "runtime.unresolved"
-        ],
-    }
     result["requests"] = autonomy.requests(report, result)
+    if develop:
+        report["plan_id"] = token
+    category = (
+        "edit" if result.get("updates") else "open" if action == "start" else action
+    )
+    result["activity_type"] = category
     result["history"] = autonomy.record(
-        client, report, result, goal, os.environ.get("KIT_CALLER", "standalone")
+        client,
+        report,
+        result,
+        {**goal, "mode": result["purpose"], "activity": category},
+        os.environ.get("KIT_CALLER", "standalone"),
     )
     if result["can_work"]:
         result["url"] = "http://127.0.0.1:" + str(
             ticket["ports"].get("8001", ticket["ports"]["8000"])
         )
         result["message"] = (
-            "Sessão ativa. Consulta confirmada em "
+            (
+                "Rascunho ativo. Consulta confirmada em "
+                if develop
+                else "Sessão ativa. Consulta confirmada em "
+            )
             + result["url"]
             + ". Homologação e contribuição exigem provas próprias."
         )
+        if (
+            develop
+            and state["samples"]
+            and not ticket.get("edited")
+            and not ticket.get("seeded")
+        ):
+            result["message"] += (
+                " Encontrei uma possível carga de exemplo. Confira os dados fictícios antes de autorizar."
+            )
+        elif develop and state["sample_candidates"]:
+            result["message"] += (
+                " Há uma possível carga do projeto para revisão técnica. Nenhum script foi executado pelo assistente de carga."
+            )
     else:
-        result["message"] = (
-            "A sessão não comprovou a atividade. Confira saúde, estrutura, perfil e pedidos técnicos."
+        relevant = [
+            r
+            for r in result["requests"]
+            if r["blocked"] in {"read", "health", "web", "schema", "start"}
+        ]
+        result["message"] = "A sessão não comprovou a atividade. " + (
+            " ".join(r["evidence"][0] + " · " + r["request"] for r in relevant)
+            or "Confira a leitura e a disponibilidade da aplicação com a equipe técnica."
         )
         if not previous:
             end(ticket, marker)

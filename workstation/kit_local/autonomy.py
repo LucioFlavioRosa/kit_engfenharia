@@ -164,7 +164,21 @@ def inventory(roots, report):
 
 
 def requests(report, result):
-    issues = list(report.get("blockers", []))
+    stage = result.get("independent", {}).get("stack") or result.get("stack") or {}
+    resolved = stage.get("status") in {"passed", "failed"} and (
+        bool(
+            stage.get("checks")
+            or stage.get("health")
+            or stage.get("routes")
+            or stage.get("database")
+        )
+        or stage.get("status") == "passed"
+    )
+    issues = [
+        i
+        for i in report.get("blockers", [])
+        if not (resolved and i["code"] == "runtime.unresolved")
+    ]
 
     def add(code, op, alias="*", detail=""):
         issues.append(
@@ -180,7 +194,7 @@ def requests(report, result):
             if not adapter.get("independent"):
                 add("gates.no_adapter", "tests", alias, adapter.get("reason", ""))
     stack = report.get("project_recipe", {})
-    if not report.get("viable") and stack.get("reason"):
+    if not resolved and not report.get("viable") and stack.get("reason"):
         add(
             "context.missing" if "repositório" in stack["reason"] else "runtime.recipe",
             "start",
@@ -246,7 +260,6 @@ def requests(report, result):
                 )
     if result.get("index_pending"):
         add("gates.index", "impact")
-    stage = independent.get("stack") or result.get("stack") or {}
     op = result.get("operation") or {}
     database = stage.get("database") or op.get("database") or {}
     if database.get("missing"):
@@ -260,7 +273,14 @@ def requests(report, result):
         add(
             "runtime.health",
             "health",
-            detail="Saúde sem prontidão em " + str(op["health_failed"]),
+            detail="Saúde sem prontidão em "
+            + str(op["health_failed"])
+            + " · HTTP "
+            + str(
+                op.get("health", {})
+                .get(op["health_failed"], {})
+                .get("code", "sem resposta")
+            ),
         )
     elif op.get("status") == "failed" and (op.get("code") or op.get("route")):
         detail = f"{op.get('route', 'consulta')} · HTTP {op.get('code', 'sem resposta')} · {op.get('reason') or op.get('profile', 'perfil local')}"
@@ -270,11 +290,37 @@ def requests(report, result):
             detail=detail,
         )
     elif stage.get("status") in ("failed", "blocked"):
-        add(
-            "runtime.incomplete",
-            "start",
-            detail=stage.get("reason") or "Falha de verificação da pilha.",
-        )
+        count = len(issues)
+        for route, probe in (stage.get("health") or {}).items():
+            checks = probe.get("checks") or {}
+            from .own_stack import healthy
+
+            if probe.get("status") != 200 or not checks or not healthy(checks):
+                add(
+                    "runtime.health",
+                    "health",
+                    detail=f"{route} · HTTP {probe.get('status', 0)} · serviço sem prontidão",
+                )
+        for route, code in (stage.get("routes") or {}).get("failed", []):
+            add(
+                "profile.refused" if code in (401, 403) else "routes.failed",
+                "read",
+                detail=f"{route} · HTTP {code}",
+            )
+        if stage.get("checks", {}).get("web") is False:
+            add(
+                "runtime.web",
+                "web",
+                detail="A página inicial não respondeu com HTML válido.",
+            )
+        if len(issues) == count:
+            add(
+                "runtime.incomplete",
+                "start",
+                detail=stage.get("reason")
+                or "Confira a saúde, as rotas e o contrato da aplicação.",
+            )
+
     if result.get("status") == "blocked" and not issues:
         add("runtime.incomplete", "tests")
     if result.get("review", {}).get("reviewer") == "human":
@@ -371,7 +417,9 @@ def control_evidence(result):
 def decisions(result):
     independent = result.get("independent", {})
     confirmed = (
-        result.get("verified") is True
+        not result.get("draft")
+        and result.get("scope") != "persistent"
+        and result.get("verified") is True
         and result.get("status") == "passed"
         and result.get("readiness", {}).get("verified") is True
     )
@@ -463,6 +511,10 @@ def record(client, report, result, activity="tests", caller="standalone"):
     row = {
         "project": project,
         "activity": activity,
+        "category": result.get("activity_type", "validation"),
+        "draft": bool(result.get("draft")),
+        "content_id": result.get("content_id"),
+        "client_id": digest(name(client)),
         "revisions": versions,
         "requests": pending,
         "plan_id": report["plan_id"],
@@ -482,3 +534,40 @@ def record(client, report, result, activity="tests", caller="standalone"):
         write(first, row)
     write(head, row)
     return {**row, "first_decisions": load(first)["decisions"]}
+
+
+def activity_totals(client):
+    """Ler só as provas locais deste cadastro. Não estimar autonomia nem assistência."""
+    groups = {}
+    for item in contained(home(), "act").glob("*/*.json"):
+        if item.parent.is_symlink() or item.stem in ("current", "first"):
+            continue
+        row = load(item)
+        if (
+            not row
+            or row.get("client_id") != digest(name(client))
+            or row.get("id") != item.stem
+        ):
+            continue
+        key = row["category"]
+        counts = groups.setdefault(
+            key,
+            {
+                "attempts": 0,
+                "retests": 0,
+                "available": 0,
+                "contribution": 0,
+                "homologated": 0,
+            },
+        )
+        counts["attempts"] += 1
+        counts["retests"] += int(bool(row.get("repeat")))
+        decisions = row["decisions"]
+        counts["available"] += int(decisions["can_work"] is True)
+        counts["contribution"] += int(
+            decisions["contribution"] == "passed" and not row.get("draft")
+        )
+        counts["homologated"] += int(
+            decisions["homologation"] == "passed" and not row.get("draft")
+        )
+    return groups
