@@ -48,6 +48,25 @@ def plan(roots, env, args=None):
     report["requirements"] = autonomy.inventory(roots, report)
     report["project_recipe"] = own_stack.dossier(roots, report)["stack"]
     report["activity"] = "tests"
+    report["adapters"] = {}
+    from . import qualification
+
+    for alias, root in sorted(roots.items()):
+        try:
+            recipe = qualification.recipe(root)
+            report["adapters"][alias] = {
+                "manifest": recipe[0],
+                "test_image": recipe[2].splitlines()[0].split()[1],
+                "test_scope": "native",
+                "independent": True,
+            }
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            report["adapters"][alias] = {
+                "independent": False,
+                "reason": str(exc)
+                if isinstance(exc, Blocked)
+                else "Revisar manifesto.",
+            }
     if getattr(args, "project_stack", False):
         report["authorization"] = {
             "columns": own_stack.required_columns(args.required_column),
@@ -223,6 +242,10 @@ def levels(report):
         and b["code"] != "gates.missing"
     }
     names = sorted(report.get("components", {}))
+    if not report["viable"]:
+        stopped.update(
+            k for k, row in report.get("adapters", {}).items() if not row["independent"]
+        )
     if "*" in stopped or not report.get("order", names):
         stopped.update(names)
     return {
@@ -289,6 +312,7 @@ def independent(args, report):
     return {
         k: done.get(k)
         for k in ("mode", "suite_decision", "projects", "dossier", "stack")
+        if k in done
     }
 
 
@@ -497,6 +521,7 @@ def execute(args, env, roots, report):
             result["readiness"]["native"] = result["independent"].get("projects", {})
             result["readiness"]["project_stack"] = result["independent"].get("stack")
         result["decisions"] = autonomy.decisions(result)
+        result["controls"] = autonomy.control_evidence(result)
         result["requests"] = autonomy.requests(report, result)
         record()
         if report.get("revisions"):

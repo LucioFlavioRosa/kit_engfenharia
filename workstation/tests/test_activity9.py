@@ -1,6 +1,7 @@
 """Cenários da matriz congelada, independentes dos nomes de clientes."""
 
 import importlib.util
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -334,3 +335,106 @@ def test_both_channels_preview_and_policy(source, monkeypatch):
         snapshots.append(journey.plan({"x": source}, env))
     assert snapshots[0] == snapshots[1]
     assert snapshots[0]["projects"]["x"]["min_tests"] == 20
+
+
+def test_no_recipe_never_masks_native_results(monkeypatch, env):
+    from kit_local import qualification
+
+    roots = projects.verified(env)
+    args = cli.parse(
+        [
+            "prepare",
+            "--client",
+            "loja",
+            "--auto-plan",
+            "--build-images",
+            "--provision",
+            "--apply",
+            "--trust",
+        ]
+    )
+    monkeypatch.setattr(journey.resources, "recover", lambda: 0)
+    monkeypatch.setattr(journey, "indexes", lambda *a: {})
+    monkeypatch.setattr(
+        qualification,
+        "run",
+        lambda a: {
+            "projects": {
+                "api": {"status": "passed", "tests": {"passed": 12, "skipped": 0}}
+            },
+            "suite_decision": "passed",
+        },
+    )
+    report = journey.plan(roots, env)
+    report["adapters"] = {"api": {"independent": True}}
+    row = journey.execute(args, env, roots, report)
+    assert row["decisions"]["activity"] == "passed"
+    assert (
+        not row["verified"]
+        and row["readiness"]["native"]["api"]["tests"]["passed"] == 12
+    )
+
+
+def test_declared_interpreter(tmp_path):
+    from kit_local import qualification
+
+    (tmp_path / "requirements.txt").write_text("pytest==8.3.4")
+    (tmp_path / "Dockerfile").write_text("FROM python:3.13-slim AS base")
+    assert qualification.recipe(tmp_path)[2].startswith("FROM python:3.13-slim")
+    (tmp_path / ".python-version").write_text("3.12")
+    with pytest.raises(Blocked):
+        qualification.recipe(tmp_path)
+
+
+def test_no_silent_control_exemption():
+    row = autonomy.control_evidence(
+        {
+            "checks": {
+                "web": {
+                    "checks": {
+                        "testes": "PASSOU",
+                        "lint": "DESLIGADO",
+                        "complexidade": "AVISO",
+                    }
+                }
+            }
+        }
+    )
+    assert row["web"]["tests"] == "passed"
+    assert row["web"]["lint"] == "disabled"
+    assert row["web"]["complexity"] == "warning"
+    assert row["web"]["change_coverage"] == "unproven"
+
+
+def test_image_identity_requires_registry(monkeypatch):
+    monkeypatch.setattr(
+        own_stack.integration, "resolve", lambda ref: "sha256:" + "d" * 64
+    )
+    monkeypatch.setattr(own_stack.sandbox, "architecture", lambda ref: "linux/amd64")
+    result = SimpleNamespace(returncode=0, stdout='["wrong@sha256:' + "a" * 64 + '"]')
+    monkeypatch.setattr(own_stack, "docker", lambda *a, **k: result)
+    with pytest.raises(Blocked):
+        own_stack.verified_image("postgres:16-alpine")
+    result.stdout = '["postgres@sha256:' + "a" * 64 + '"]'
+    assert (
+        own_stack.verified_image("postgres:16-alpine")["digest"]
+        == json.loads(result.stdout)[0]
+    )
+
+
+def test_mandatory_health_not_silently_ignored():
+    proof = {
+        "health": {
+            "/ready": {"status": 404, "checks": {}},
+            "/alive": {"status": 200, "checks": {"ready": True}},
+        },
+        "routes": [["/list", 200, "application/json"]],
+    }
+    assert own_stack.verdict(proof, False)["status"] == "failed"
+
+
+def test_handoff_never_automatically_sent(env):
+    plan = journey.plan(projects.verified(env), env)
+    rows = autonomy.requests(plan, {"operation": {"code": 403, "status": "failed"}})
+    assert rows and all(not item["sent"] for item in rows)
+    assert "profile.refused" in {row["code"] for row in rows}

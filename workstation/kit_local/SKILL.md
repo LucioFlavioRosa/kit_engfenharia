@@ -32,6 +32,8 @@ Para uma consulta local autorizada em um serviço Docker compatível, utilize `k
 
 Durante a alteração, respeite as políticas, use testes de reprodução, análise de impacto, gates e revisão independente. Adicione os controles do cliente aos mínimos da consultoria. Declare lacunas de equivalência. Se IA externa for vedada, use `kit review --human-review --client APELIDO --project PROJETO --json` para preparar uma solicitação local. O parecer continua pendente. Nunca libere a publicação só por um resultado local.
 
+Quando o projeto já tiver um perfil técnico revisado e aprovado, use `kit profile` para guardá-lo fora do clone. Só aceite o perfil correspondente ao cliente, à origem e à revisão. Classifique essa rodada como perfil prévio. Não peça ao analista que escreva o arquivo.
+
 ## Retomada
 
 Use `kit start` e `kit resume` com o cliente correto. Ao terminar, use `kit finish` conforme autorização. Não apague volumes ou publique alterações por conta própria.

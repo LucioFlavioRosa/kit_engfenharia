@@ -50,6 +50,56 @@ def sources(entries):
     return dict(sorted(roots.items()))
 
 
+def runtime_image(root, technology):
+    """Fixar a família declarada. O ensaio deriva uma imagem de testes sem executar o Dockerfile."""
+    if technology == "python":
+        pattern = r"3\.(?:11|12|13|14)"
+        source = ".python-version"
+        fallback = "3.12"
+    else:
+        pattern = r"(?:18|20|22|24)"
+        source = ".nvmrc"
+        fallback = "22"
+    versions = set()
+    pin = discovery.text(root, source).strip()
+    if pin:
+        match = re.fullmatch("v?(" + pattern + r")(?:\.\d+){0,2}", pin)
+        if not match:
+            raise Blocked("Confirme a versão local exigida em " + source + ".")
+        versions.add(match[1])
+    for tag in re.findall(
+        r"(?im)^\s*FROM\s+" + technology + r":(\S+)", discovery.text(root, "Dockerfile")
+    ):
+        match = re.fullmatch(
+            "(" + pattern + r")(?:\.\d+){0,2}(?:-[a-zA-Z0-9.-]+)?", tag
+        )
+        if not match:
+            raise Blocked("Confirme o runtime versionado do Dockerfile.")
+        versions.add(match[1])
+    if len(versions) > 1:
+        raise Blocked("Versões locais divergentes. Confirme o perfil de testes.")
+    version = next(iter(versions), fallback)
+    if technology == "python":
+        import tomllib
+
+        from packaging.specifiers import InvalidSpecifier, SpecifierSet
+
+        project = tomllib.loads(discovery.text(root, "pyproject.toml")).get(
+            "project", {}
+        )
+        required = project.get("requires-python", "")
+        try:
+            if not isinstance(required, str) or (
+                required and not SpecifierSet(required).contains(version + ".0")
+            ):
+                raise Blocked(
+                    "Versão do Python incompatível com o manifesto. Confirme a imagem de testes."
+                )
+        except InvalidSpecifier as exc:
+            raise Blocked("Confira o requisito de Python no manifesto.") from exc
+    return technology + ":" + version + "-slim"
+
+
 def recipe(root):
     root = probes.browser_root(root)
     if contained(root, "package.json").is_file():
@@ -88,7 +138,9 @@ def recipe(root):
         return (
             mode,
             files,
-            "FROM node:22-slim\nWORKDIR /work\nCOPY . ./\nRUN " + install + "\n",
+            f"FROM {runtime_image(root, 'node')}\nWORKDIR /work\nCOPY . ./\nRUN "
+            + install
+            + "\n",
             " && ".join(steps),
         )
     for filename in (
@@ -118,7 +170,7 @@ def recipe(root):
         return (
             filename,
             files,
-            f"FROM python:3.12-slim\nWORKDIR /work\nCOPY {filename} ./\nRUN python -m pip install --no-cache-dir --only-binary=:all: {flags} -r {filename}\n",
+            f"FROM {runtime_image(root, 'python')}\nWORKDIR /work\nCOPY {filename} ./\nRUN python -m pip install --no-cache-dir --only-binary=:all: {flags} -r {filename}\n",
             "python -m pytest -q --junitxml=/out/tests.xml",
         )
     raise Blocked("Não há receita de testes independente para este projeto.")
@@ -169,6 +221,7 @@ def inspect(roots):
             row.update(discovery.metadata(root))
             recipes[alias] = recipe(root)
             row["recipe"] = recipes[alias][0]
+            row["runtime_image"] = recipes[alias][2].splitlines()[0].split()[1]
         except (ValueError, OSError) as exc:
             row["issue"] = (
                 str(exc) if isinstance(exc, Blocked) else "Manifesto inválido."
@@ -421,10 +474,9 @@ def run(args):
                     ref = pg if dep == "postgres" and pg else integration.CATALOG[dep]
                     if docker(["image", "inspect", ref], check=False).returncode:
                         docker(["pull", ref], timeout=600)
-                    row.setdefault("dependencies", {})[dep] = {
-                        "id": integration.resolve(ref),
-                        "arch": sandbox.architecture(ref),
-                    }
+                    row.setdefault("dependencies", {})[dep] = own_stack.verified_image(
+                        ref
+                    )
                 row["services"] = requested
                 if "postgres" in requested and "asyncpg" in analysis["components"][
                     alias

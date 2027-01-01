@@ -175,6 +175,10 @@ def requests(report, result):
         report.get("runtime", {}).get("fixture_contract", {}).get("unresolved", [])
     ):
         add("fixture.missing", "browser", detail=str(item))
+    if not report.get("viable"):
+        for alias, adapter in report.get("adapters", {}).items():
+            if not adapter.get("independent"):
+                add("gates.no_adapter", "tests", alias, adapter.get("reason", ""))
     stack = report.get("project_recipe", {})
     if not report.get("viable") and stack.get("reason"):
         add(
@@ -218,7 +222,9 @@ def requests(report, result):
                     key,
                     detail=diff.get("route", ""),
                 )
-    if independent.get("stack", {}).get("status") in ("failed", "blocked"):
+    if result.get("index_pending"):
+        add("gates.index", "impact")
+    if (independent.get("stack") or {}).get("status") in ("failed", "blocked"):
         add("runtime.incomplete", "start")
     if result.get("operation", {}).get("code") in (401, 403):
         add("profile.refused", "read")
@@ -264,6 +270,43 @@ def requests(report, result):
     return sorted(groups.values(), key=lambda r: (r["owner"], r["id"]))
 
 
+def control_evidence(result):
+    """Ausência, exceção e aviso não são provas de aprovação."""
+    mapping = {
+        "testes": "tests",
+        "duplicacao": "duplication",
+        "lint": "lint",
+        "complexidade": "complexity",
+        "arquitetura": "architecture",
+        "sem-uso": "dead_code",
+        "dependencias": "dependencies",
+    }
+    outcomes = {
+        "PASSOU": "passed",
+        "OK": "passed",
+        "AVISO": "warning",
+        "DESLIGADO": "disabled",
+        "FALHOU": "failed",
+        "ERRO": "failed",
+    }
+    native = result.get("independent", {}).get("projects", {})
+    checks = result.get("checks", {})
+    names = (
+        set(result.get("discovery", {}).get("components", {}))
+        | set(checks)
+        | set(native)
+    )
+    rows = {}
+    for alias in sorted(names):
+        row = dict.fromkeys((*BASE, "independent_review"), "unproven")
+        for key, value in checks.get(alias, {}).get("checks", {}).items():
+            row[mapping.get(key, "client." + key)] = outcomes.get(value, "unproven")
+        if alias in native:
+            row["native_suite"] = native[alias].get("status", "not_run")
+        rows[alias] = row
+    return rows
+
+
 def decisions(result):
     independent = result.get("independent", {})
     confirmed = (
@@ -290,7 +333,7 @@ def decisions(result):
         else "blocked"
         if daily
         else "discarded"
-        if result.get("runtime") or independent.get("stack", {}).get("services")
+        if result.get("runtime") or (independent.get("stack") or {}).get("services")
         else "not_proven"
     )
     return {

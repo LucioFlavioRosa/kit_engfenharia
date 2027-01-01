@@ -74,9 +74,9 @@ while True:
     health={p:get(spec['api'],p) for p in spec['health']}
     web=get(spec['web'],'/') if spec['web'] else (0,'',b'')
     ready=[p for p,(c,m,_) in health.items() if c==200]
-    if (len(ready)==len([1 for c,_,_ in health.values() if c!=404]) and ready and (web[0]==200 or not spec['web'])) or time.monotonic()>end: break
+    if (len(ready)==len(health) and ready and (web[0]==200 or not spec['web'])) or time.monotonic()>end: break
     time.sleep(3)
-out={'health':{p:{'status':c,'checks':body(b)} for p,(c,m,b) in health.items() if c!=404},
+out={'health':{p:{'status':c,'checks':body(b)} for p,(c,m,b) in health.items()},
      'web':{'status':web[0],'media':web[1]}}
 doc=None
 for p in ('/openapi.json','/api/openapi.json'):
@@ -87,11 +87,14 @@ if doc and spec['routes']:
     base=spec['web'] or spec['api']
     for p,item in sorted(doc.get('paths',{}).items()):
         e=item.get('get')
-        if p not in spec['routes'] or not e or '{' in p or any(w in p for w in ('login','logout','auth','token','callback')): continue
+        if p not in spec['routes'] or not e or "200" not in e.get("responses",{}) or '{' in p or any(w in p for w in ('login','logout','auth','token','callback')): continue
         if any(x.get('required') for x in e.get('parameters',[])+item.get('parameters',[])): continue
         if len(rows)>=200: break
         c,m,b=get(base,p)
-        try: json.loads(b)
+        try:
+            data=json.loads(b)
+            if not isinstance(data,(list,dict)) or isinstance(data,dict) and (data.get("error") or data.get("success") is False or data.get("ok") is False):
+                m="invalid"
         except Exception: m='invalid'
         rows.append([p,c,m]); time.sleep(0.12)
 out['routes']=rows; out['contract']=bool(doc)
@@ -402,7 +405,30 @@ def verified_image(ref):
     if docker(["image", "inspect", ref], check=False).returncode:
         docker(["pull", ref], timeout=600)
     identity = integration.resolve(ref)
-    return {"id": identity, "architecture": sandbox.architecture(identity)}
+    refs = json.loads(
+        docker(
+            ["image", "inspect", identity, "--format", "{{json .RepoDigests}}"]
+        ).stdout
+    )
+    repo = ref.rsplit(":", 1)[0]
+    names = {repo, "docker.io/" + repo, "docker.io/library/" + repo}
+    valid = sorted(
+        d
+        for d in refs or []
+        if isinstance(d, str)
+        and d.partition("@")[0] in names
+        and re.fullmatch("sha256:[a-f0-9]{64}", d.partition("@")[2])
+    )
+    if not valid:
+        raise Blocked(
+            "Imagem local sem referência de origem verificável. Confira a imagem autorizada."
+        )
+    return {
+        "ref": ref,
+        "digest": valid[0],
+        "id": identity,
+        "architecture": sandbox.architecture(identity),
+    }
 
 
 def render(files, empty):
@@ -427,6 +453,15 @@ def health_paths(root):
         r"https?://(?:localhost|127\.0\.0\.1)(?::\d+)?(/[\w/.-]+)",
         discovery.text(root, "Dockerfile"),
     )
+    required = sorted(
+        {
+            p
+            for p in found
+            if re.fullmatch(r"/(?:api/)?(?:health|ready|readyz|healthz|saude)", p)
+        }
+    )
+    if required:
+        return required
     code = projects.git(
         root,
         "grep",
@@ -642,7 +677,7 @@ def execute(
                 )
                 if not svc.get("build"):
                     result["images"][key_name] = verified_image(svc["image"])
-                    svc["image"] = result["images"][key_name]["id"]
+                    svc["image"] = result["images"][key_name]["digest"]
                 mock = str(
                     (svc.get("environment") or {}).get("AUTH_MOCK", "")
                 ).lower() in {"true", "1", "yes"}
